@@ -1,6 +1,0 @@
-interface:
-  display_name: "Git Commit"
-  short_description: "Atomic staging, conventional commit messages, and history alignment"
-
-policy:
-  allow_implicit_invocation: false
