@@ -47,22 +47,27 @@ class QuickEntryStateTest {
     }
 
     @Test
-    fun bodyweightExerciseFocusesSetsAndSupportsMultiGroupCompound() {
-        val state = QuickEntryState.forNew(pullUpDef, lastEntry = null)
-        assertEquals(EntryField.SETS, state.focusedField)
-        assertEquals(WeightBasis.BODYWEIGHT, state.basis)
-
-        val composed = state
+    fun bodyweightExerciseSupportsMultiGroupAndSwitchingBackToEditFirstGroup() {
+        val composed = QuickEntryState.forNew(pullUpDef, lastEntry = null)
             .inputDigit('4')
             .focus(EntryField.REPS)
             .inputDigit('6')
-            .addGroup() // locks 4×6, prefills 2×5
+            .addGroup() // locks 4×6, adds 2×5 as index 1
 
+        assertEquals(2, composed.groups.size)
+        assertEquals(1, composed.activeGroupIndex)
         assertEquals("4×6 + 2×5", composed.previewSummary())
-        val entry = composed.toExerciseEntry()
+
+        // Switch back to group 0 and bump sets from 4 to 5
+        val tweaked = composed
+            .selectGroup(0)
+            .focus(EntryField.SETS)
+            .step(1)
+
+        assertEquals("5×6 + 2×5", tweaked.previewSummary())
+        val entry = tweaked.toExerciseEntry()
         assertNotNull(entry)
-        assertEquals(2, entry!!.groups.size)
-        assertEquals(SetGroup(Load.Bodyweight, 4, RepsSpec.Uniform(6)), entry.groups[0])
+        assertEquals(SetGroup(Load.Bodyweight, 5, RepsSpec.Uniform(6)), entry!!.groups[0])
         assertEquals(SetGroup(Load.Bodyweight, 2, RepsSpec.Uniform(5)), entry.groups[1])
     }
 
@@ -73,7 +78,7 @@ class QuickEntryStateTest {
             .inputDigit('2')
             .inputDecimal()
             .inputDigit('5')
-            .inputDecimal() // duplicate decimal ignored
+            .inputDecimal()
             .focus(EntryField.SETS)
             .inputDigit('3')
             .focus(EntryField.REPS)
@@ -88,7 +93,7 @@ class QuickEntryStateTest {
     }
 
     @Test
-    fun forEditRoundTripsMultiGroupEntry() {
+    fun forEditRoundTripsAndRemoveGroupKeepsAtLeastOne() {
         val original = QuickEntryState.forNew(pullUpDef, lastEntry = null)
             .inputDigit('4')
             .focus(EntryField.REPS)
@@ -98,9 +103,15 @@ class QuickEntryStateTest {
 
         val editing = QuickEntryState.forEdit(original, pullUpDef)
         assertTrue(editing.isEditingExisting)
-        assertEquals(1, editing.extraGroups.size)
-        assertEquals("2", editing.setsText)
-        assertEquals("5", editing.repsText)
+        assertEquals(2, editing.groups.size)
         assertEquals("4×6 + 2×5", editing.previewSummary())
+
+        val afterRemove = editing.removeGroup(1)
+        assertEquals(1, afterRemove.groups.size)
+        assertEquals("4×6", afterRemove.previewSummary())
+
+        // Removing the last remaining group is a no-op
+        val stillOne = afterRemove.removeGroup(0)
+        assertEquals(1, stillOne.groups.size)
     }
 }

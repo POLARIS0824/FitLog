@@ -120,19 +120,20 @@ fun TodayRoute(
 
     val quickEntryActions = remember(viewModel) {
         QuickEntryActions(
+            onTogglePicker = viewModel::toggleQuickPicker,
             onSelectExercise = viewModel::selectQuickExercise,
             onApplyLast = viewModel::applyLastForQuickExercise,
-            onToggleSearch = viewModel::toggleQuickSearch,
             onSearchQueryChange = viewModel::updateQuickSearch,
             onQuickCreateExercise = viewModel::quickCreateAndSelectExercise,
             onSetBasis = viewModel::setQuickBasis,
+            onSelectGroup = viewModel::selectQuickGroup,
+            onAddGroup = viewModel::addQuickGroup,
+            onRemoveGroup = viewModel::removeQuickGroup,
             onFocusField = viewModel::focusQuickField,
             onDigit = viewModel::inputQuickDigit,
             onDecimal = viewModel::inputQuickDecimal,
             onBackspace = viewModel::backspaceQuick,
             onStep = viewModel::stepQuick,
-            onAddGroup = viewModel::addQuickGroup,
-            onRemoveExtraGroup = viewModel::removeQuickExtraGroup,
             onCommit = viewModel::commitQuickEntry,
             onRemoveEditing = viewModel::removeEditingExercise,
             onCollapse = viewModel::closeQuickEntry,
@@ -515,7 +516,14 @@ private fun SentenceEditContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    draft.exercises.forEach { entry ->
+                    draft.exercises.forEachIndexed { index, entry ->
+                        if (index > 0) {
+                            Text(
+                                text = "、",
+                                style = FitLogTokens.type.sentenceScaffold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         val isBeingEdited = quickEntry?.editingLocalId == entry.localId
                         val summary = if (isBeingEdited) {
                             quickEntry.previewSummary()
@@ -527,44 +535,28 @@ private fun SentenceEditContent(
                         } else {
                             entry.canonicalName
                         }
-                        val pillLabel = if (summary.isNotBlank()) {
-                            "$displayName · $summary"
-                        } else {
-                            displayName
-                        }
-                        InlineSlotPill(
-                            text = pillLabel,
-                            containerColor = if (isBeingEdited) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            },
-                            contentColor = if (isBeingEdited) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            border = if (isBeingEdited) {
-                                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                            } else {
-                                null
-                            },
+                        ExerciseLogPill(
+                            name = displayName,
+                            stat = summary,
+                            highlighted = isBeingEdited,
+                            completed = false,
                             onClick = { onEditExercise(entry) },
                         )
                     }
 
                     if (quickEntry != null && !quickEntry.isEditingExisting) {
-                        val previewSummary = quickEntry.previewSummary()
-                        val activeLabel = if (previewSummary.isNotBlank()) {
-                            "${quickEntry.selectedExercise.canonicalName} · $previewSummary"
-                        } else {
-                            quickEntry.selectedExercise.canonicalName
+                        if (draft.exercises.isNotEmpty()) {
+                            Text(
+                                text = "、",
+                                style = FitLogTokens.type.sentenceScaffold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                        InlineSlotPill(
-                            text = activeLabel,
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+                        ExerciseLogPill(
+                            name = quickEntry.selectedExercise.canonicalName,
+                            stat = quickEntry.previewSummary(),
+                            highlighted = true,
+                            completed = false,
                             onClick = {},
                         )
                     } else if (quickEntry == null) {
@@ -577,6 +569,13 @@ private fun SentenceEditContent(
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                             ),
                             onClick = onAddExercise,
+                        )
+                    }
+                    if (draft.exercises.isNotEmpty() || (quickEntry != null && !quickEntry.isEditingExisting)) {
+                        Text(
+                            text = "。",
+                            style = FitLogTokens.type.sentenceScaffold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -686,23 +685,8 @@ private fun SentenceEditContent(
                 ExerciseQuickKeyboard(
                     state = quickEntry,
                     catalog = catalog,
-                    lastEntryForSelected = recentByExerciseId[quickEntry.selectedExercise.id],
-                    onSelectExercise = quickEntryActions.onSelectExercise,
-                    onApplyLast = quickEntryActions.onApplyLast,
-                    onToggleSearch = quickEntryActions.onToggleSearch,
-                    onSearchQueryChange = quickEntryActions.onSearchQueryChange,
-                    onQuickCreateExercise = quickEntryActions.onQuickCreateExercise,
-                    onSetBasis = quickEntryActions.onSetBasis,
-                    onFocusField = quickEntryActions.onFocusField,
-                    onDigit = quickEntryActions.onDigit,
-                    onDecimal = quickEntryActions.onDecimal,
-                    onBackspace = quickEntryActions.onBackspace,
-                    onStep = quickEntryActions.onStep,
-                    onAddGroup = quickEntryActions.onAddGroup,
-                    onRemoveExtraGroup = quickEntryActions.onRemoveExtraGroup,
-                    onCommit = quickEntryActions.onCommit,
-                    onRemoveEditing = quickEntryActions.onRemoveEditing,
-                    onCollapse = quickEntryActions.onCollapse,
+                    recentByExerciseId = recentByExerciseId,
+                    actions = quickEntryActions,
                 )
             } else {
                 Column(
@@ -850,12 +834,27 @@ private fun QuietReadingContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    draft.exercises.forEach { entry ->
-                        ReadingExercisePill(
-                            entry = entry,
+                    draft.exercises.forEachIndexed { index, entry ->
+                        if (index > 0) {
+                            Text(
+                                text = "、",
+                                style = FitLogTokens.type.sentenceScaffold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        ExerciseLogPill(
+                            name = entry.canonicalName,
+                            stat = DiaryMarkdownFormatter.formatExerciseSummary(entry),
+                            highlighted = false,
+                            completed = entry.completed,
                             onClick = { onToggleExerciseCompleted(entry.localId) },
                         )
                     }
+                    Text(
+                        text = "。",
+                        style = FitLogTokens.type.sentenceScaffold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
@@ -956,49 +955,68 @@ private fun InlineSlotPill(
 }
 
 @Composable
-private fun ReadingExercisePill(
-    entry: ExerciseEntry,
+private fun ExerciseLogPill(
+    name: String,
+    stat: String,
+    highlighted: Boolean,
+    completed: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val summary = DiaryMarkdownFormatter.formatExerciseSummary(entry)
-    val label = if (summary.isNotBlank()) "${entry.canonicalName} · $summary" else entry.canonicalName
-    val containerColor = if (entry.completed) {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
+    val containerColor = when {
+        highlighted -> MaterialTheme.colorScheme.primaryContainer
+        completed -> MaterialTheme.colorScheme.secondaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
     }
-    val contentColor = if (entry.completed) {
-        MaterialTheme.colorScheme.onSurfaceVariant
+    val nameColor = when {
+        highlighted -> MaterialTheme.colorScheme.onPrimaryContainer
+        completed -> MaterialTheme.colorScheme.onSecondaryContainer
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val statColor = when {
+        completed -> MaterialTheme.colorScheme.onSecondaryContainer
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val border = if (highlighted) {
+        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
     } else {
-        MaterialTheme.colorScheme.onSurface
+        null
     }
 
     Surface(
         onClick = onClick,
         modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
+        shape = CircleShape,
         color = containerColor,
+        border = border,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (entry.completed) {
+            if (completed) {
                 Icon(
                     painter = painterResource(R.drawable.check_24px),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
             }
             Text(
-                text = label,
-                style = FitLogTokens.type.sentenceSlot,
-                color = contentColor,
-                textDecoration = if (entry.completed) TextDecoration.LineThrough else TextDecoration.None,
+                text = name,
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = nameColor,
+                textDecoration = if (completed) TextDecoration.LineThrough else TextDecoration.None,
             )
+            if (stat.isNotBlank()) {
+                Text(
+                    text = stat,
+                    style = FitLogTokens.type.noteCode,
+                    color = statColor,
+                    textDecoration = if (completed) TextDecoration.LineThrough else TextDecoration.None,
+                )
+            }
         }
     }
 }

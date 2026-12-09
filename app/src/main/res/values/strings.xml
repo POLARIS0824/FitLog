@@ -84,6 +84,8 @@
     <string name="quick_entry_collapse">Hide keypad</string>
     <string name="quick_entry_search">Search</string>
     <string name="quick_entry_bw_short">BW</string>
+    <string name="quick_entry_switch_exercise">Switch ⌄</string>
+    <string name="quick_entry_picker_close">Done ⌃</string>
 
     <string name="calendar_title">Before</string>
     <string name="calendar_month_summary">%1$d days recorded</string>

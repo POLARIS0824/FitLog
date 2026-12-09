@@ -16,179 +16,14 @@ enum class EntryField {
     REPS,
 }
 
-data class QuickEntryState(
-    val editingLocalId: String? = null,
-    val selectedExercise: ExerciseDefinition,
-    val basis: WeightBasis = selectedExercise.defaultBasis,
-    val unit: WeightUnit = selectedExercise.defaultUnit,
-    val weightText: String = "",
+data class EditableSetGroup(
+    val basis: WeightBasis = WeightBasis.TOTAL,
+    val unit: WeightUnit = WeightUnit.KG,
+    val weightText: String = DEFAULT_WEIGHT,
     val setsText: String = DEFAULT_SETS,
     val repsText: String = DEFAULT_REPS,
-    val extraGroups: List<SetGroup> = emptyList(),
-    val focusedField: EntryField = if (basis == WeightBasis.BODYWEIGHT) EntryField.SETS else EntryField.WEIGHT,
-    val selectAllOnNextInput: Boolean = true,
-    val searchExpanded: Boolean = false,
-    val searchQuery: String = "",
 ) {
-    val isEditingExisting: Boolean get() = editingLocalId != null
-
-    fun selectExercise(
-        definition: ExerciseDefinition,
-        lastEntry: ExerciseEntry?,
-    ): QuickEntryState {
-        val seed = forNew(definition, lastEntry)
-        return seed.copy(
-            editingLocalId = editingLocalId,
-            searchExpanded = false,
-            searchQuery = "",
-        )
-    }
-
-    fun setBasis(newBasis: WeightBasis): QuickEntryState {
-        val nextFocus = if (newBasis == WeightBasis.BODYWEIGHT && focusedField == EntryField.WEIGHT) {
-            EntryField.SETS
-        } else {
-            focusedField
-        }
-        val nextWeight = if (newBasis == WeightBasis.BODYWEIGHT) {
-            ""
-        } else if (weightText.isBlank()) {
-            DEFAULT_WEIGHT
-        } else {
-            weightText
-        }
-        return copy(
-            basis = newBasis,
-            weightText = nextWeight,
-            focusedField = nextFocus,
-            selectAllOnNextInput = true,
-        )
-    }
-
-    fun focus(field: EntryField): QuickEntryState {
-        val nextBasis = if (field == EntryField.WEIGHT && basis == WeightBasis.BODYWEIGHT) {
-            WeightBasis.TOTAL
-        } else {
-            basis
-        }
-        val nextWeight = if (field == EntryField.WEIGHT && weightText.isBlank()) {
-            DEFAULT_WEIGHT
-        } else {
-            weightText
-        }
-        return copy(
-            basis = nextBasis,
-            weightText = nextWeight,
-            focusedField = field,
-            selectAllOnNextInput = true,
-        )
-    }
-
-    fun inputDigit(digit: Char): QuickEntryState {
-        if (!digit.isDigit()) return this
-        return when (focusedField) {
-            EntryField.WEIGHT -> {
-                val base = if (selectAllOnNextInput) "" else weightText
-                if (base.length >= MAX_WEIGHT_LEN) return this
-                val next = if (base == "0") digit.toString() else base + digit
-                copy(weightText = next, selectAllOnNextInput = false)
-            }
-            EntryField.SETS -> {
-                val base = if (selectAllOnNextInput) "" else setsText
-                if (base.length >= MAX_INT_LEN) return this
-                val next = if (base == "0") digit.toString() else base + digit
-                copy(setsText = next, selectAllOnNextInput = false)
-            }
-            EntryField.REPS -> {
-                val base = if (selectAllOnNextInput) "" else repsText
-                if (base.length >= MAX_REPS_LEN) return this
-                val next = if (base == "0") digit.toString() else base + digit
-                copy(repsText = next, selectAllOnNextInput = false)
-            }
-        }
-    }
-
-    fun inputDecimal(): QuickEntryState {
-        if (focusedField != EntryField.WEIGHT || basis == WeightBasis.BODYWEIGHT) return this
-        val next = if (selectAllOnNextInput) {
-            "0."
-        } else if (weightText.contains('.')) {
-            return this
-        } else if (weightText.isEmpty()) {
-            "0."
-        } else {
-            "$weightText."
-        }
-        return copy(weightText = next, selectAllOnNextInput = false)
-    }
-
-    fun backspace(): QuickEntryState = when (focusedField) {
-        EntryField.WEIGHT -> {
-            val next = if (selectAllOnNextInput || weightText.length <= 1) "" else weightText.dropLast(1)
-            copy(weightText = next, selectAllOnNextInput = false)
-        }
-        EntryField.SETS -> {
-            val next = if (selectAllOnNextInput || setsText.length <= 1) "" else setsText.dropLast(1)
-            copy(setsText = next, selectAllOnNextInput = false)
-        }
-        EntryField.REPS -> {
-            val next = if (selectAllOnNextInput || repsText.length <= 1) "" else repsText.dropLast(1)
-            copy(repsText = next, selectAllOnNextInput = false)
-        }
-    }
-
-    fun step(direction: Int): QuickEntryState {
-        if (direction == 0) return this
-        val sign = if (direction > 0) 1 else -1
-        return when (focusedField) {
-            EntryField.WEIGHT -> {
-                if (basis == WeightBasis.BODYWEIGHT) return this
-                val current = weightText.toDoubleOrNull() ?: 0.0
-                val next = (current + sign * WEIGHT_STEP).coerceAtLeast(0.0)
-                copy(
-                    weightText = DiaryMarkdownFormatter.formatNumber(next),
-                    selectAllOnNextInput = false,
-                )
-            }
-            EntryField.SETS -> {
-                val current = setsText.toIntOrNull() ?: 1
-                val next = (current + sign).coerceIn(1, 99)
-                copy(setsText = next.toString(), selectAllOnNextInput = false)
-            }
-            EntryField.REPS -> {
-                val current = repsText.toIntOrNull() ?: 1
-                val next = (current + sign).coerceIn(1, 999)
-                copy(repsText = next.toString(), selectAllOnNextInput = false)
-            }
-        }
-    }
-
-    fun addGroup(): QuickEntryState {
-        val currentGroup = buildCurrentGroup() ?: return this
-        val currentReps = repsText.toIntOrNull() ?: 8
-        val nextReps = (currentReps - 1).coerceAtLeast(1)
-        return copy(
-            extraGroups = extraGroups + currentGroup,
-            setsText = "2",
-            repsText = nextReps.toString(),
-            focusedField = EntryField.SETS,
-            selectAllOnNextInput = true,
-        )
-    }
-
-    fun removeExtraGroup(index: Int): QuickEntryState {
-        if (index !in extraGroups.indices) return this
-        return copy(extraGroups = extraGroups.toMutableList().apply { removeAt(index) })
-    }
-
-    fun toggleSearch(): QuickEntryState = copy(
-        searchExpanded = !searchExpanded,
-        searchQuery = if (searchExpanded) "" else searchQuery,
-    )
-
-    fun updateSearchQuery(query: String): QuickEntryState = copy(searchQuery = query)
-
-    fun buildCurrentGroup(): SetGroup? {
+    fun toSetGroup(): SetGroup? {
         val sets = setsText.toIntOrNull()?.takeIf { it > 0 } ?: return null
         val reps = repsText.toIntOrNull()?.takeIf { it > 0 } ?: return null
         val load = when (basis) {
@@ -201,40 +36,297 @@ data class QuickEntryState(
         return SetGroup(load = load, sets = sets, reps = RepsSpec.Uniform(reps))
     }
 
-    fun allGroups(): List<SetGroup> {
-        val current = buildCurrentGroup()
-        return if (current != null) extraGroups + current else extraGroups
+    fun compactLabel(): String {
+        val group = toSetGroup()
+        return if (group != null) {
+            DiaryMarkdownFormatter.formatSetGroup(group)
+        } else {
+            val s = setsText.ifEmpty { "0" }
+            val r = repsText.ifEmpty { "0" }
+            "${s}×${r}"
+        }
     }
 
+    companion object {
+        internal const val DEFAULT_WEIGHT = "20"
+        internal const val DEFAULT_SETS = "4"
+        internal const val DEFAULT_REPS = "8"
+
+        fun fromSetGroup(group: SetGroup, fallbackUnit: WeightUnit = WeightUnit.KG): EditableSetGroup {
+            val basis = when (val load = group.load) {
+                is Load.Bodyweight -> WeightBasis.BODYWEIGHT
+                is Load.Weighted -> load.basis
+            }
+            val unit = (group.load as? Load.Weighted)?.unit ?: fallbackUnit
+            val weightText = when (val load = group.load) {
+                is Load.Weighted -> DiaryMarkdownFormatter.formatNumber(load.amount)
+                is Load.Bodyweight -> ""
+            }
+            val repsText = when (val reps = group.reps) {
+                is RepsSpec.Uniform -> reps.reps.toString()
+                is RepsSpec.PerSet -> reps.counts.firstOrNull()?.toString() ?: DEFAULT_REPS
+            }
+            return EditableSetGroup(
+                basis = basis,
+                unit = unit,
+                weightText = weightText,
+                setsText = group.sets.toString(),
+                repsText = repsText,
+            )
+        }
+    }
+}
+
+data class QuickEntryState(
+    val editingLocalId: String? = null,
+    val selectedExercise: ExerciseDefinition,
+    val groups: List<EditableSetGroup>,
+    val activeGroupIndex: Int = 0,
+    val focusedField: EntryField = if (groups.firstOrNull()?.basis == WeightBasis.BODYWEIGHT) {
+        EntryField.SETS
+    } else {
+        EntryField.WEIGHT
+    },
+    val selectAllOnNextInput: Boolean = true,
+    val pickerOpen: Boolean = false,
+    val searchQuery: String = "",
+) {
+    val isEditingExisting: Boolean get() = editingLocalId != null
+
+    val activeGroup: EditableSetGroup
+        get() = groups[activeGroupIndex.coerceIn(groups.indices)]
+
+    val basis: WeightBasis get() = activeGroup.basis
+    val unit: WeightUnit get() = activeGroup.unit
+    val weightText: String get() = activeGroup.weightText
+    val setsText: String get() = activeGroup.setsText
+    val repsText: String get() = activeGroup.repsText
+
+    fun togglePicker(): QuickEntryState = copy(
+        pickerOpen = !pickerOpen,
+        searchQuery = if (pickerOpen) "" else searchQuery,
+    )
+
+    fun updateSearchQuery(query: String): QuickEntryState = copy(searchQuery = query)
+
+    fun selectExercise(
+        definition: ExerciseDefinition,
+        lastEntry: ExerciseEntry?,
+    ): QuickEntryState {
+        val seed = forNew(definition, lastEntry)
+        return seed.copy(
+            editingLocalId = editingLocalId,
+            pickerOpen = false,
+            searchQuery = "",
+        )
+    }
+
+    fun selectGroup(index: Int): QuickEntryState {
+        if (index !in groups.indices) return this
+        val target = groups[index]
+        val nextFocus = if (target.basis == WeightBasis.BODYWEIGHT && focusedField == EntryField.WEIGHT) {
+            EntryField.SETS
+        } else {
+            focusedField
+        }
+        return copy(
+            activeGroupIndex = index,
+            focusedField = nextFocus,
+            selectAllOnNextInput = true,
+        )
+    }
+
+    fun addGroup(): QuickEntryState {
+        val current = activeGroup
+        val currentReps = current.repsText.toIntOrNull() ?: 8
+        val nextReps = (currentReps - 1).coerceAtLeast(1)
+        val appended = current.copy(
+            setsText = "2",
+            repsText = nextReps.toString(),
+        )
+        val updated = groups + appended
+        return copy(
+            groups = updated,
+            activeGroupIndex = updated.lastIndex,
+            focusedField = EntryField.SETS,
+            selectAllOnNextInput = true,
+        )
+    }
+
+    fun removeGroup(index: Int): QuickEntryState {
+        if (groups.size <= 1 || index !in groups.indices) return this
+        val updated = groups.toMutableList().apply { removeAt(index) }
+        val nextIndex = activeGroupIndex.coerceAtMost(updated.lastIndex)
+        val target = updated[nextIndex]
+        val nextFocus = if (target.basis == WeightBasis.BODYWEIGHT && focusedField == EntryField.WEIGHT) {
+            EntryField.SETS
+        } else {
+            focusedField
+        }
+        return copy(
+            groups = updated,
+            activeGroupIndex = nextIndex,
+            focusedField = nextFocus,
+            selectAllOnNextInput = true,
+        )
+    }
+
+    fun setBasis(newBasis: WeightBasis): QuickEntryState {
+        val nextFocus = if (newBasis == WeightBasis.BODYWEIGHT && focusedField == EntryField.WEIGHT) {
+            EntryField.SETS
+        } else {
+            focusedField
+        }
+        return updateActiveGroup { g ->
+            val nextWeight = if (newBasis == WeightBasis.BODYWEIGHT) {
+                ""
+            } else if (g.weightText.isBlank()) {
+                EditableSetGroup.DEFAULT_WEIGHT
+            } else {
+                g.weightText
+            }
+            g.copy(basis = newBasis, weightText = nextWeight)
+        }.copy(
+            focusedField = nextFocus,
+            selectAllOnNextInput = true,
+        )
+    }
+
+    fun focus(field: EntryField): QuickEntryState {
+        val updated = if (field == EntryField.WEIGHT && activeGroup.basis == WeightBasis.BODYWEIGHT) {
+            updateActiveGroup { g ->
+                g.copy(
+                    basis = WeightBasis.TOTAL,
+                    weightText = g.weightText.ifBlank { EditableSetGroup.DEFAULT_WEIGHT },
+                )
+            }
+        } else {
+            this
+        }
+        return updated.copy(
+            focusedField = field,
+            selectAllOnNextInput = true,
+        )
+    }
+
+    fun inputDigit(digit: Char): QuickEntryState {
+        if (!digit.isDigit()) return this
+        return when (focusedField) {
+            EntryField.WEIGHT -> updateActiveGroup { g ->
+                val base = if (selectAllOnNextInput) "" else g.weightText
+                if (base.length >= MAX_WEIGHT_LEN) return this
+                val next = if (base == "0") digit.toString() else base + digit
+                g.copy(weightText = next)
+            }.copy(selectAllOnNextInput = false)
+
+            EntryField.SETS -> updateActiveGroup { g ->
+                val base = if (selectAllOnNextInput) "" else g.setsText
+                if (base.length >= MAX_INT_LEN) return this
+                val next = if (base == "0") digit.toString() else base + digit
+                g.copy(setsText = next)
+            }.copy(selectAllOnNextInput = false)
+
+            EntryField.REPS -> updateActiveGroup { g ->
+                val base = if (selectAllOnNextInput) "" else g.repsText
+                if (base.length >= MAX_REPS_LEN) return this
+                val next = if (base == "0") digit.toString() else base + digit
+                g.copy(repsText = next)
+            }.copy(selectAllOnNextInput = false)
+        }
+    }
+
+    fun inputDecimal(): QuickEntryState {
+        if (focusedField != EntryField.WEIGHT || activeGroup.basis == WeightBasis.BODYWEIGHT) return this
+        val current = activeGroup.weightText
+        val next = if (selectAllOnNextInput) {
+            "0."
+        } else if (current.contains('.')) {
+            return this
+        } else if (current.isEmpty()) {
+            "0."
+        } else {
+            "$current."
+        }
+        return updateActiveGroup { it.copy(weightText = next) }.copy(selectAllOnNextInput = false)
+    }
+
+    fun backspace(): QuickEntryState = when (focusedField) {
+        EntryField.WEIGHT -> updateActiveGroup { g ->
+            val next = if (selectAllOnNextInput || g.weightText.length <= 1) "" else g.weightText.dropLast(1)
+            g.copy(weightText = next)
+        }.copy(selectAllOnNextInput = false)
+
+        EntryField.SETS -> updateActiveGroup { g ->
+            val next = if (selectAllOnNextInput || g.setsText.length <= 1) "" else g.setsText.dropLast(1)
+            g.copy(setsText = next)
+        }.copy(selectAllOnNextInput = false)
+
+        EntryField.REPS -> updateActiveGroup { g ->
+            val next = if (selectAllOnNextInput || g.repsText.length <= 1) "" else g.repsText.dropLast(1)
+            g.copy(repsText = next)
+        }.copy(selectAllOnNextInput = false)
+    }
+
+    fun step(direction: Int): QuickEntryState {
+        if (direction == 0) return this
+        val sign = if (direction > 0) 1 else -1
+        return when (focusedField) {
+            EntryField.WEIGHT -> {
+                if (activeGroup.basis == WeightBasis.BODYWEIGHT) return this
+                val current = activeGroup.weightText.toDoubleOrNull() ?: 0.0
+                val next = (current + sign * WEIGHT_STEP).coerceAtLeast(0.0)
+                updateActiveGroup { it.copy(weightText = DiaryMarkdownFormatter.formatNumber(next)) }
+                    .copy(selectAllOnNextInput = false)
+            }
+            EntryField.SETS -> {
+                val current = activeGroup.setsText.toIntOrNull() ?: 1
+                val next = (current + sign).coerceIn(1, 99)
+                updateActiveGroup { it.copy(setsText = next.toString()) }
+                    .copy(selectAllOnNextInput = false)
+            }
+            EntryField.REPS -> {
+                val current = activeGroup.repsText.toIntOrNull() ?: 1
+                val next = (current + sign).coerceIn(1, 999)
+                updateActiveGroup { it.copy(repsText = next.toString()) }
+                    .copy(selectAllOnNextInput = false)
+            }
+        }
+    }
+
+    fun allGroups(): List<SetGroup> = groups.mapNotNull { it.toSetGroup() }
+
     fun previewSummary(): String {
-        val groups = allGroups()
-        if (groups.isEmpty()) return ""
+        val valid = allGroups()
+        if (valid.isEmpty()) return ""
         return DiaryMarkdownFormatter.formatExerciseSummary(
             ExerciseEntry(
                 localId = editingLocalId ?: "preview",
                 exerciseId = selectedExercise.id,
                 canonicalName = selectedExercise.canonicalName,
-                groups = groups,
+                groups = valid,
             ),
         )
     }
 
     fun toExerciseEntry(completed: Boolean = false): ExerciseEntry? {
-        val groups = allGroups()
-        if (groups.isEmpty()) return null
+        val valid = allGroups()
+        if (valid.isEmpty()) return null
         return ExerciseEntry(
             localId = editingLocalId ?: UUID.randomUUID().toString(),
             exerciseId = selectedExercise.id,
             canonicalName = selectedExercise.canonicalName,
-            groups = groups,
+            groups = valid,
             completed = completed,
         )
     }
 
+    private inline fun updateActiveGroup(transform: (EditableSetGroup) -> EditableSetGroup): QuickEntryState {
+        val idx = activeGroupIndex.coerceIn(groups.indices)
+        val updated = groups.toMutableList().apply { set(idx, transform(this[idx])) }
+        return copy(groups = updated)
+    }
+
     companion object {
-        private const val DEFAULT_WEIGHT = "20"
-        private const val DEFAULT_SETS = "4"
-        private const val DEFAULT_REPS = "8"
         private const val WEIGHT_STEP = 2.5
         private const val MAX_WEIGHT_LEN = 6
         private const val MAX_INT_LEN = 2
@@ -244,34 +336,28 @@ data class QuickEntryState(
             definition: ExerciseDefinition,
             lastEntry: ExerciseEntry?,
         ): QuickEntryState {
-            val seedGroup = lastEntry?.groups?.lastOrNull()
-            val basis = when (val load = seedGroup?.load) {
-                is Load.Bodyweight -> WeightBasis.BODYWEIGHT
-                is Load.Weighted -> load.basis
-                null -> definition.defaultBasis
+            val seedGroups = if (!lastEntry?.groups.isNullOrEmpty()) {
+                lastEntry.groups.map { EditableSetGroup.fromSetGroup(it, definition.defaultUnit) }
+            } else {
+                listOf(
+                    EditableSetGroup(
+                        basis = definition.defaultBasis,
+                        unit = definition.defaultUnit,
+                        weightText = if (definition.defaultBasis == WeightBasis.BODYWEIGHT) {
+                            ""
+                        } else {
+                            EditableSetGroup.DEFAULT_WEIGHT
+                        },
+                    ),
+                )
             }
-            val unit = (seedGroup?.load as? Load.Weighted)?.unit ?: definition.defaultUnit
-            val weightText = when (val load = seedGroup?.load) {
-                is Load.Weighted -> DiaryMarkdownFormatter.formatNumber(load.amount)
-                is Load.Bodyweight -> ""
-                null -> if (basis == WeightBasis.BODYWEIGHT) "" else DEFAULT_WEIGHT
-            }
-            val setsText = seedGroup?.sets?.toString() ?: DEFAULT_SETS
-            val repsText = when (val reps = seedGroup?.reps) {
-                is RepsSpec.Uniform -> reps.reps.toString()
-                is RepsSpec.PerSet -> reps.counts.firstOrNull()?.toString() ?: DEFAULT_REPS
-                null -> DEFAULT_REPS
-            }
+            val firstBasis = seedGroups.first().basis
             return QuickEntryState(
                 editingLocalId = null,
                 selectedExercise = definition,
-                basis = basis,
-                unit = unit,
-                weightText = weightText,
-                setsText = setsText,
-                repsText = repsText,
-                extraGroups = emptyList(),
-                focusedField = if (basis == WeightBasis.BODYWEIGHT) EntryField.SETS else EntryField.WEIGHT,
+                groups = seedGroups,
+                activeGroupIndex = seedGroups.lastIndex,
+                focusedField = if (firstBasis == WeightBasis.BODYWEIGHT) EntryField.SETS else EntryField.WEIGHT,
                 selectAllOnNextInput = true,
             )
         }
@@ -280,35 +366,18 @@ data class QuickEntryState(
             entry: ExerciseEntry,
             definition: ExerciseDefinition,
         ): QuickEntryState {
-            val prefix = if (entry.groups.size > 1) entry.groups.dropLast(1) else emptyList()
-            val tail = entry.groups.lastOrNull()
-            val basis = when (val load = tail?.load) {
-                is Load.Bodyweight -> WeightBasis.BODYWEIGHT
-                is Load.Weighted -> load.basis
-                null -> definition.defaultBasis
+            val editableGroups = if (entry.groups.isNotEmpty()) {
+                entry.groups.map { EditableSetGroup.fromSetGroup(it, definition.defaultUnit) }
+            } else {
+                listOf(EditableSetGroup(basis = definition.defaultBasis, unit = definition.defaultUnit))
             }
-            val unit = (tail?.load as? Load.Weighted)?.unit ?: definition.defaultUnit
-            val weightText = when (val load = tail?.load) {
-                is Load.Weighted -> DiaryMarkdownFormatter.formatNumber(load.amount)
-                is Load.Bodyweight -> ""
-                null -> if (basis == WeightBasis.BODYWEIGHT) "" else DEFAULT_WEIGHT
-            }
-            val setsText = tail?.sets?.toString() ?: DEFAULT_SETS
-            val repsText = when (val reps = tail?.reps) {
-                is RepsSpec.Uniform -> reps.reps.toString()
-                is RepsSpec.PerSet -> reps.counts.firstOrNull()?.toString() ?: DEFAULT_REPS
-                null -> DEFAULT_REPS
-            }
+            val active = editableGroups.last()
             return QuickEntryState(
                 editingLocalId = entry.localId,
                 selectedExercise = definition,
-                basis = basis,
-                unit = unit,
-                weightText = weightText,
-                setsText = setsText,
-                repsText = repsText,
-                extraGroups = prefix,
-                focusedField = if (basis == WeightBasis.BODYWEIGHT) EntryField.SETS else EntryField.WEIGHT,
+                groups = editableGroups,
+                activeGroupIndex = editableGroups.lastIndex,
+                focusedField = if (active.basis == WeightBasis.BODYWEIGHT) EntryField.SETS else EntryField.WEIGHT,
                 selectAllOnNextInput = true,
             )
         }

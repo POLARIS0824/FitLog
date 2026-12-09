@@ -139,8 +139,8 @@ class TodayViewModel(
         }
     }
 
-    fun toggleQuickSearch() {
-        updateQuickEntry { it.toggleSearch() }
+    fun toggleQuickPicker() {
+        updateQuickEntry { it.togglePicker() }
     }
 
     fun updateQuickSearch(query: String) {
@@ -199,7 +199,9 @@ class TodayViewModel(
 
     fun addQuickGroup() = updateQuickEntry { it.addGroup() }
 
-    fun removeQuickExtraGroup(index: Int) = updateQuickEntry { it.removeExtraGroup(index) }
+    fun selectQuickGroup(index: Int) = updateQuickEntry { it.selectGroup(index) }
+
+    fun removeQuickGroup(index: Int) = updateQuickEntry { it.removeGroup(index) }
 
     fun commitQuickEntry() {
         _uiState.update { state ->

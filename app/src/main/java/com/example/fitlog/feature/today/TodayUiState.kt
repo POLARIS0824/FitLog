@@ -18,19 +18,20 @@ enum class TodayMode {
 }
 
 data class QuickEntryActions(
+    val onTogglePicker: () -> Unit = {},
     val onSelectExercise: (ExerciseDefinition) -> Unit = {},
     val onApplyLast: () -> Unit = {},
-    val onToggleSearch: () -> Unit = {},
     val onSearchQueryChange: (String) -> Unit = {},
     val onQuickCreateExercise: (String) -> Unit = {},
     val onSetBasis: (WeightBasis) -> Unit = {},
+    val onSelectGroup: (Int) -> Unit = {},
+    val onAddGroup: () -> Unit = {},
+    val onRemoveGroup: (Int) -> Unit = {},
     val onFocusField: (EntryField) -> Unit = {},
     val onDigit: (Char) -> Unit = {},
     val onDecimal: () -> Unit = {},
     val onBackspace: () -> Unit = {},
     val onStep: (Int) -> Unit = {},
-    val onAddGroup: () -> Unit = {},
-    val onRemoveExtraGroup: (Int) -> Unit = {},
     val onCommit: () -> Unit = {},
     val onRemoveEditing: () -> Unit = {},
     val onCollapse: () -> Unit = {},
