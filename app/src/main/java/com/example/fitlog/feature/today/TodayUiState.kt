@@ -6,6 +6,7 @@ import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.DiaryDraft
 import com.example.fitlog.core.model.ExerciseDefinition
 import com.example.fitlog.core.model.ExerciseEntry
+import com.example.fitlog.core.model.ExerciseId
 import com.example.fitlog.core.model.TrainingFocus
 import com.example.fitlog.core.model.WeightBasis
 import java.time.LocalDate
@@ -16,19 +17,30 @@ enum class TodayMode {
     READING,
 }
 
-sealed interface ExerciseSheetState {
-    data object Closed : ExerciseSheetState
-
-    data class Open(
-        val editingLocalId: String? = null,
-        val initialEntry: ExerciseEntry? = null,
-    ) : ExerciseSheetState
-}
+data class QuickEntryActions(
+    val onSelectExercise: (ExerciseDefinition) -> Unit = {},
+    val onApplyLast: () -> Unit = {},
+    val onToggleSearch: () -> Unit = {},
+    val onSearchQueryChange: (String) -> Unit = {},
+    val onQuickCreateExercise: (String) -> Unit = {},
+    val onSetBasis: (WeightBasis) -> Unit = {},
+    val onFocusField: (EntryField) -> Unit = {},
+    val onDigit: (Char) -> Unit = {},
+    val onDecimal: () -> Unit = {},
+    val onBackspace: () -> Unit = {},
+    val onStep: (Int) -> Unit = {},
+    val onAddGroup: () -> Unit = {},
+    val onRemoveExtraGroup: (Int) -> Unit = {},
+    val onCommit: () -> Unit = {},
+    val onRemoveEditing: () -> Unit = {},
+    val onCollapse: () -> Unit = {},
+)
 
 data class TodayUiState(
     val draft: DiaryDraft = DiaryDraft(date = DiaryDate(LocalDate.now().toString())),
     val mode: TodayMode = TodayMode.FOCUS_PICKER,
     val catalog: List<ExerciseDefinition> = emptyList(),
+    val recentByExerciseId: Map<ExerciseId, ExerciseEntry> = emptyMap(),
     val noteInput: String = "",
     val vaultName: String = "",
     val isLoading: Boolean = true,
@@ -37,7 +49,7 @@ data class TodayUiState(
     val hasExistingDiaryOnDisk: Boolean = false,
     val savedFileName: String? = null,
     val errorMessage: String? = null,
-    val sheetState: ExerciseSheetState = ExerciseSheetState.Closed,
+    val quickEntry: QuickEntryState? = null,
 )
 
 @StringRes

@@ -77,6 +77,13 @@
     <string name="exercise_confirm">Add to today</string>
     <string name="exercise_update">Update exercise</string>
     <string name="exercise_remove">Remove</string>
+    <string name="quick_entry_last_chip">Last %1$s</string>
+    <string name="quick_entry_add_group">+ Group</string>
+    <string name="quick_entry_commit">Log</string>
+    <string name="quick_entry_update_short">Update</string>
+    <string name="quick_entry_collapse">Hide keypad</string>
+    <string name="quick_entry_search">Search</string>
+    <string name="quick_entry_bw_short">BW</string>
 
     <string name="calendar_title">Before</string>
     <string name="calendar_month_summary">%1$d days recorded</string>

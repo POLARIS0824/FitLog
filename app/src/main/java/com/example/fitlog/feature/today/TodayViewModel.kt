@@ -62,6 +62,7 @@ class TodayViewModel(
                                 isLoading = false,
                                 isSaving = false,
                                 catalog = emptyList(),
+                                quickEntry = null,
                             )
                         }
                     }
@@ -75,13 +76,14 @@ class TodayViewModel(
             state.copy(
                 draft = state.draft.copy(focus = focus),
                 mode = TodayMode.EDITING,
+                quickEntry = null,
                 errorMessage = null,
             )
         }
     }
 
     fun openFocusPicker() {
-        _uiState.update { it.copy(mode = TodayMode.FOCUS_PICKER) }
+        _uiState.update { it.copy(mode = TodayMode.FOCUS_PICKER, quickEntry = null) }
     }
 
     fun enterEditMode() {
@@ -91,56 +93,61 @@ class TodayViewModel(
         }
     }
 
-    fun openAddExerciseSheet() {
-        _uiState.update { it.copy(sheetState = ExerciseSheetState.Open()) }
-    }
-
-    fun openEditExerciseSheet(entry: ExerciseEntry) {
-        _uiState.update {
-            it.copy(
-                sheetState = ExerciseSheetState.Open(
-                    editingLocalId = entry.localId,
-                    initialEntry = entry,
-                ),
-            )
-        }
-    }
-
-    fun dismissExerciseSheet() {
-        _uiState.update { it.copy(sheetState = ExerciseSheetState.Closed) }
-    }
-
-    fun upsertExercise(entry: ExerciseEntry) {
+    fun openQuickEntry() {
         _uiState.update { state ->
-            val current = state.draft.exercises
-            val existingIndex = current.indexOfFirst { it.localId == entry.localId }
-            val updated = if (existingIndex >= 0) {
-                current.toMutableList().apply { set(existingIndex, entry) }
-            } else {
-                current + entry
-            }
-            state.copy(
-                draft = state.draft.copy(exercises = updated),
-                sheetState = ExerciseSheetState.Closed,
-            )
+            val first = state.catalog.firstOrNull() ?: return@update state
+            val lastEntry = state.recentByExerciseId[first.id]
+            state.copy(quickEntry = QuickEntryState.forNew(first, lastEntry))
         }
     }
 
-    fun removeExercise(localId: String) {
+    fun openEditQuickEntry(entry: ExerciseEntry) {
         _uiState.update { state ->
+            val definition = state.catalog.firstOrNull { it.id == entry.exerciseId }
+                ?: ExerciseDefinition(
+                    id = entry.exerciseId,
+                    canonicalName = entry.canonicalName,
+                )
+            state.copy(quickEntry = QuickEntryState.forEdit(entry, definition))
+        }
+    }
+
+    fun closeQuickEntry() {
+        _uiState.update { it.copy(quickEntry = null) }
+    }
+
+    fun selectQuickExercise(definition: ExerciseDefinition) {
+        _uiState.update { state ->
+            val current = state.quickEntry ?: return@update state
+            val lastEntry = state.recentByExerciseId[definition.id]
+            state.copy(quickEntry = current.selectExercise(definition, lastEntry))
+        }
+    }
+
+    fun applyLastForQuickExercise() {
+        _uiState.update { state ->
+            val current = state.quickEntry ?: return@update state
+            val lastEntry = state.recentByExerciseId[current.selectedExercise.id] ?: return@update state
+            val cloned = lastEntry.copy(
+                localId = UUID.randomUUID().toString(),
+                completed = false,
+            )
             state.copy(
-                draft = state.draft.copy(
-                    exercises = state.draft.exercises.filterNot { it.localId == localId },
-                ),
-                sheetState = ExerciseSheetState.Closed,
+                draft = state.draft.copy(exercises = state.draft.exercises + cloned),
+                recentByExerciseId = state.recentByExerciseId + (cloned.exerciseId to cloned),
             )
         }
     }
 
-    fun quickCreateExercise(
-        rawName: String,
-        onCreated: (ExerciseDefinition) -> Unit,
-    ) {
+    fun toggleQuickSearch() {
+        updateQuickEntry { it.toggleSearch() }
+    }
+
+    fun updateQuickSearch(query: String) {
+        updateQuickEntry { it.updateSearchQuery(query) }
+    }
+
+    fun quickCreateAndSelectExercise(rawName: String) {
         val trimmed = rawName.trim()
         if (trimmed.isEmpty()) return
         val vault = (vaults.status.value as? VaultStatus.Ready)?.vault ?: activeVault ?: return
@@ -150,7 +157,7 @@ class TodayViewModel(
                 def.aliases.any { it.equals(trimmed, ignoreCase = true) }
         }
         if (existing != null) {
-            onCreated(existing)
+            selectQuickExercise(existing)
             return
         }
 
@@ -162,8 +169,10 @@ class TodayViewModel(
             defaultUnit = WeightUnit.KG,
         )
         val updatedCatalog = _uiState.value.catalog + definition
-        _uiState.update { it.copy(catalog = updatedCatalog) }
-        onCreated(definition)
+        _uiState.update { state ->
+            val nextQuick = state.quickEntry?.selectExercise(definition, null)
+            state.copy(catalog = updatedCatalog, quickEntry = nextQuick)
+        }
 
         viewModelScope.launch {
             try {
@@ -173,6 +182,60 @@ class TodayViewModel(
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = e.message.orEmpty()) }
             }
+        }
+    }
+
+    fun setQuickBasis(basis: WeightBasis) = updateQuickEntry { it.setBasis(basis) }
+
+    fun focusQuickField(field: EntryField) = updateQuickEntry { it.focus(field) }
+
+    fun inputQuickDigit(digit: Char) = updateQuickEntry { it.inputDigit(digit) }
+
+    fun inputQuickDecimal() = updateQuickEntry { it.inputDecimal() }
+
+    fun backspaceQuick() = updateQuickEntry { it.backspace() }
+
+    fun stepQuick(direction: Int) = updateQuickEntry { it.step(direction) }
+
+    fun addQuickGroup() = updateQuickEntry { it.addGroup() }
+
+    fun removeQuickExtraGroup(index: Int) = updateQuickEntry { it.removeExtraGroup(index) }
+
+    fun commitQuickEntry() {
+        _uiState.update { state ->
+            val current = state.quickEntry ?: return@update state
+            val existing = current.editingLocalId?.let { id ->
+                state.draft.exercises.firstOrNull { it.localId == id }
+            }
+            val entry = current.toExerciseEntry(completed = existing?.completed ?: false)
+                ?: return@update state
+            val updatedExercises = if (existing != null) {
+                state.draft.exercises.map { if (it.localId == entry.localId) entry else it }
+            } else {
+                state.draft.exercises + entry
+            }
+            val nextQuick = if (current.isEditingExisting) {
+                null
+            } else {
+                QuickEntryState.forNew(current.selectedExercise, entry)
+            }
+            state.copy(
+                draft = state.draft.copy(exercises = updatedExercises),
+                recentByExerciseId = state.recentByExerciseId + (entry.exerciseId to entry),
+                quickEntry = nextQuick,
+            )
+        }
+    }
+
+    fun removeEditingExercise() {
+        _uiState.update { state ->
+            val targetId = state.quickEntry?.editingLocalId ?: return@update state
+            state.copy(
+                draft = state.draft.copy(
+                    exercises = state.draft.exercises.filterNot { it.localId == targetId },
+                ),
+                quickEntry = null,
+            )
         }
     }
 
@@ -217,6 +280,7 @@ class TodayViewModel(
             state.copy(
                 draft = draftToSave,
                 noteInput = "",
+                quickEntry = null,
                 isSaving = true,
                 errorMessage = null,
             )
@@ -303,6 +367,13 @@ class TodayViewModel(
         _uiState.update { it.copy(errorMessage = null) }
     }
 
+    private inline fun updateQuickEntry(transform: (QuickEntryState) -> QuickEntryState) {
+        _uiState.update { state ->
+            val current = state.quickEntry ?: return@update state
+            state.copy(quickEntry = transform(current))
+        }
+    }
+
     private fun loadVault(vault: Vault, resetDraft: Boolean) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
@@ -314,6 +385,7 @@ class TodayViewModel(
                     errorMessage = null,
                     draft = if (resetDraft) DiaryDraft(date = today) else state.draft.copy(date = today),
                     mode = if (resetDraft) TodayMode.FOCUS_PICKER else state.mode,
+                    quickEntry = if (resetDraft) null else state.quickEntry,
                     ownsTodayFile = if (resetDraft) false else state.ownsTodayFile,
                 )
             }

@@ -77,6 +77,13 @@
     <string name="exercise_confirm">加入今天</string>
     <string name="exercise_update">更新动作</string>
     <string name="exercise_remove">移除</string>
+    <string name="quick_entry_last_chip">上次 %1$s</string>
+    <string name="quick_entry_add_group">+ 组段</string>
+    <string name="quick_entry_commit">记入</string>
+    <string name="quick_entry_update_short">更新</string>
+    <string name="quick_entry_collapse">收起键盘</string>
+    <string name="quick_entry_search">搜索</string>
+    <string name="quick_entry_bw_short">自重</string>
 
     <string name="calendar_title">以前</string>
     <string name="calendar_month_summary">写了 %1$d 天</string>

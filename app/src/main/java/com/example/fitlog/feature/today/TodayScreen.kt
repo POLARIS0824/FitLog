@@ -118,6 +118,27 @@ fun TodayRoute(
         }
     }
 
+    val quickEntryActions = remember(viewModel) {
+        QuickEntryActions(
+            onSelectExercise = viewModel::selectQuickExercise,
+            onApplyLast = viewModel::applyLastForQuickExercise,
+            onToggleSearch = viewModel::toggleQuickSearch,
+            onSearchQueryChange = viewModel::updateQuickSearch,
+            onQuickCreateExercise = viewModel::quickCreateAndSelectExercise,
+            onSetBasis = viewModel::setQuickBasis,
+            onFocusField = viewModel::focusQuickField,
+            onDigit = viewModel::inputQuickDigit,
+            onDecimal = viewModel::inputQuickDecimal,
+            onBackspace = viewModel::backspaceQuick,
+            onStep = viewModel::stepQuick,
+            onAddGroup = viewModel::addQuickGroup,
+            onRemoveExtraGroup = viewModel::removeQuickExtraGroup,
+            onCommit = viewModel::commitQuickEntry,
+            onRemoveEditing = viewModel::removeEditingExercise,
+            onCollapse = viewModel::closeQuickEntry,
+        )
+    }
+
     TodayScreen(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
@@ -126,18 +147,15 @@ fun TodayRoute(
         onChangeVault = onChangeVault,
         onSelectFocus = viewModel::selectFocus,
         onOpenFocusPicker = viewModel::openFocusPicker,
-        onAddExercise = viewModel::openAddExerciseSheet,
-        onEditExercise = viewModel::openEditExerciseSheet,
+        onAddExercise = viewModel::openQuickEntry,
+        onEditExercise = viewModel::openEditQuickEntry,
         onToggleExerciseCompleted = viewModel::toggleExerciseCompleted,
         onNoteInputChange = viewModel::updateNoteInput,
         onAppendNote = viewModel::appendNote,
         onRemoveNote = viewModel::removeNote,
         onFinishToday = viewModel::finishToday,
         onEnterEditMode = viewModel::enterEditMode,
-        onDismissSheet = viewModel::dismissExerciseSheet,
-        onQuickCreateExercise = viewModel::quickCreateExercise,
-        onConfirmExercise = viewModel::upsertExercise,
-        onRemoveExercise = viewModel::removeExercise,
+        quickEntryActions = quickEntryActions,
         modifier = modifier,
     )
 }
@@ -159,10 +177,7 @@ internal fun TodayScreen(
     onRemoveNote: (Int) -> Unit,
     onFinishToday: () -> Unit,
     onEnterEditMode: () -> Unit,
-    onDismissSheet: () -> Unit,
-    onQuickCreateExercise: (String, (com.example.fitlog.core.model.ExerciseDefinition) -> Unit) -> Unit,
-    onConfirmExercise: (ExerciseEntry) -> Unit,
-    onRemoveExercise: (String) -> Unit,
+    quickEntryActions: QuickEntryActions = QuickEntryActions(),
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
@@ -246,6 +261,9 @@ internal fun TodayScreen(
                             )
                             TodayMode.EDITING -> SentenceEditContent(
                                 draft = uiState.draft,
+                                catalog = uiState.catalog,
+                                recentByExerciseId = uiState.recentByExerciseId,
+                                quickEntry = uiState.quickEntry,
                                 noteInput = uiState.noteInput,
                                 isSaving = uiState.isSaving,
                                 onOpenFocusPicker = onOpenFocusPicker,
@@ -255,6 +273,7 @@ internal fun TodayScreen(
                                 onAppendNote = onAppendNote,
                                 onRemoveNote = onRemoveNote,
                                 onFinishToday = onFinishToday,
+                                quickEntryActions = quickEntryActions,
                             )
                             TodayMode.READING -> QuietReadingContent(
                                 draft = uiState.draft,
@@ -267,18 +286,6 @@ internal fun TodayScreen(
                 }
             }
         }
-    }
-
-    val sheetState = uiState.sheetState
-    if (sheetState is ExerciseSheetState.Open) {
-        ExerciseSlotSheet(
-            state = sheetState,
-            catalog = uiState.catalog,
-            onDismiss = onDismissSheet,
-            onQuickCreateExercise = onQuickCreateExercise,
-            onConfirm = onConfirmExercise,
-            onRemove = onRemoveExercise,
-        )
     }
 }
 
@@ -448,6 +455,9 @@ private fun FocusOptionCard(
 @Composable
 private fun SentenceEditContent(
     draft: DiaryDraft,
+    catalog: List<com.example.fitlog.core.model.ExerciseDefinition>,
+    recentByExerciseId: Map<ExerciseId, ExerciseEntry>,
+    quickEntry: QuickEntryState?,
     noteInput: String,
     isSaving: Boolean,
     onOpenFocusPicker: () -> Unit,
@@ -457,14 +467,15 @@ private fun SentenceEditContent(
     onAppendNote: () -> Unit,
     onRemoveNote: (Int) -> Unit,
     onFinishToday: () -> Unit,
+    quickEntryActions: QuickEntryActions,
 ) {
     val margin = pageMargin()
     val focus = draft.focus ?: TrainingFocus.NOTE_ONLY
+    val motion = MaterialTheme.motionScheme
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .navigationBarsPadding()
             .imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -505,30 +516,69 @@ private fun SentenceEditContent(
                     )
 
                     draft.exercises.forEach { entry ->
-                        val summary = DiaryMarkdownFormatter.formatExerciseSummary(entry)
-                        val pillLabel = if (summary.isNotBlank()) {
-                            "${entry.canonicalName} · $summary"
+                        val isBeingEdited = quickEntry?.editingLocalId == entry.localId
+                        val summary = if (isBeingEdited) {
+                            quickEntry.previewSummary()
+                        } else {
+                            DiaryMarkdownFormatter.formatExerciseSummary(entry)
+                        }
+                        val displayName = if (isBeingEdited) {
+                            quickEntry.selectedExercise.canonicalName
                         } else {
                             entry.canonicalName
                         }
+                        val pillLabel = if (summary.isNotBlank()) {
+                            "$displayName · $summary"
+                        } else {
+                            displayName
+                        }
                         InlineSlotPill(
                             text = pillLabel,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            containerColor = if (isBeingEdited) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            contentColor = if (isBeingEdited) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            border = if (isBeingEdited) {
+                                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                            } else {
+                                null
+                            },
                             onClick = { onEditExercise(entry) },
                         )
                     }
 
-                    InlineSlotPill(
-                        text = stringResource(R.string.today_sentence_add_exercise),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                        ),
-                        onClick = onAddExercise,
-                    )
+                    if (quickEntry != null && !quickEntry.isEditingExisting) {
+                        val previewSummary = quickEntry.previewSummary()
+                        val activeLabel = if (previewSummary.isNotBlank()) {
+                            "${quickEntry.selectedExercise.canonicalName} · $previewSummary"
+                        } else {
+                            quickEntry.selectedExercise.canonicalName
+                        }
+                        InlineSlotPill(
+                            text = activeLabel,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+                            onClick = {},
+                        )
+                    } else if (quickEntry == null) {
+                        InlineSlotPill(
+                            text = stringResource(R.string.today_sentence_add_exercise),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                            ),
+                            onClick = onAddExercise,
+                        )
+                    }
                 }
             }
 
@@ -623,30 +673,65 @@ private fun SentenceEditContent(
             }
         }
 
-        Column(
-            modifier = Modifier
-                .widthIn(max = PageMaxWidth)
-                .fillMaxWidth()
-                .padding(horizontal = margin)
-                .padding(top = 8.dp, bottom = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.today_sentence_done_hint),
-                style = FitLogTokens.type.cardMeta,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Button(
-                onClick = onFinishToday,
-                enabled = !isSaving,
-                shape = CircleShape,
-                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.today_sentence_done_button),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+        AnimatedContent(
+            targetState = quickEntry != null,
+            modifier = Modifier.fillMaxWidth(),
+            transitionSpec = {
+                (fadeIn(motion.defaultEffectsSpec()) + slideInVertically(motion.defaultSpatialSpec()) { it / 2 }) togetherWith
+                    (fadeOut(motion.fastEffectsSpec()) + slideOutVertically(motion.fastSpatialSpec()) { it / 2 })
+            },
+            label = "todayBottomDrawer",
+        ) { showingKeypad ->
+            if (showingKeypad && quickEntry != null) {
+                ExerciseQuickKeyboard(
+                    state = quickEntry,
+                    catalog = catalog,
+                    lastEntryForSelected = recentByExerciseId[quickEntry.selectedExercise.id],
+                    onSelectExercise = quickEntryActions.onSelectExercise,
+                    onApplyLast = quickEntryActions.onApplyLast,
+                    onToggleSearch = quickEntryActions.onToggleSearch,
+                    onSearchQueryChange = quickEntryActions.onSearchQueryChange,
+                    onQuickCreateExercise = quickEntryActions.onQuickCreateExercise,
+                    onSetBasis = quickEntryActions.onSetBasis,
+                    onFocusField = quickEntryActions.onFocusField,
+                    onDigit = quickEntryActions.onDigit,
+                    onDecimal = quickEntryActions.onDecimal,
+                    onBackspace = quickEntryActions.onBackspace,
+                    onStep = quickEntryActions.onStep,
+                    onAddGroup = quickEntryActions.onAddGroup,
+                    onRemoveExtraGroup = quickEntryActions.onRemoveExtraGroup,
+                    onCommit = quickEntryActions.onCommit,
+                    onRemoveEditing = quickEntryActions.onRemoveEditing,
+                    onCollapse = quickEntryActions.onCollapse,
                 )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = PageMaxWidth)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = margin)
+                        .padding(top = 8.dp, bottom = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.today_sentence_done_hint),
+                        style = FitLogTokens.type.cardMeta,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = onFinishToday,
+                        enabled = !isSaving,
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.today_sentence_done_button),
+                            style = MaterialTheme.typography.labelLargeEmphasized,
+                        )
+                    }
+                }
             }
         }
     }
@@ -964,10 +1049,6 @@ private fun TodayFocusPickerPreview() {
             onRemoveNote = {},
             onFinishToday = {},
             onEnterEditMode = {},
-            onDismissSheet = {},
-            onQuickCreateExercise = { _, _ -> },
-            onConfirmExercise = {},
-            onRemoveExercise = {},
         )
     }
 }
@@ -1014,10 +1095,6 @@ private fun TodayEditModePreview() {
             onRemoveNote = {},
             onFinishToday = {},
             onEnterEditMode = {},
-            onDismissSheet = {},
-            onQuickCreateExercise = { _, _ -> },
-            onConfirmExercise = {},
-            onRemoveExercise = {},
         )
     }
 }
@@ -1075,10 +1152,6 @@ private fun TodayReadingModePreview() {
             onRemoveNote = {},
             onFinishToday = {},
             onEnterEditMode = {},
-            onDismissSheet = {},
-            onQuickCreateExercise = { _, _ -> },
-            onConfirmExercise = {},
-            onRemoveExercise = {},
         )
     }
 }
