@@ -10,11 +10,20 @@ sealed interface FitLogRoute : NavKey {
     data object VaultSetup : FitLogRoute
 
     @Serializable
-    data object Home : FitLogRoute
+    data object Today : FitLogRoute
+
+    @Serializable
+    data object Calendar : FitLogRoute
+
+    @Serializable
+    data class HistoryDay(val dateIso: String) : FitLogRoute
+
+    @Serializable
+    data object Catalog : FitLogRoute
 }
 
 internal fun VaultStatus.rootRoute(): FitLogRoute? = when (this) {
     VaultStatus.Checking -> null
     VaultStatus.None, is VaultStatus.Unavailable -> FitLogRoute.VaultSetup
-    is VaultStatus.Ready -> FitLogRoute.Home
+    is VaultStatus.Ready -> FitLogRoute.Today
 }

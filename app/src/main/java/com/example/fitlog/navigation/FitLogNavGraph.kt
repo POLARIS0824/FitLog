@@ -35,8 +35,14 @@ import com.example.fitlog.LaunchGate
 import com.example.fitlog.core.ui.components.LoadingPage
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.vault.VaultStatus
-import com.example.fitlog.feature.home.HomeRoute
-import com.example.fitlog.feature.home.HomeViewModel
+import com.example.fitlog.feature.catalog.CatalogRoute
+import com.example.fitlog.feature.catalog.CatalogViewModel
+import com.example.fitlog.feature.home.CalendarRoute
+import com.example.fitlog.feature.home.CalendarViewModel
+import com.example.fitlog.feature.home.HistoryDayRoute
+import com.example.fitlog.feature.home.HistoryDayViewModel
+import com.example.fitlog.feature.today.TodayRoute
+import com.example.fitlog.feature.today.TodayViewModel
 import com.example.fitlog.feature.vault.VaultSetupRoute
 import com.example.fitlog.feature.vault.VaultSetupViewModel
 
@@ -93,6 +99,13 @@ fun FitLogNavGraph(
         }
     }
 
+    val onBack = {
+        if (backStack.size > 1) {
+            backStack.removeLastOrNull()
+        }
+        Unit
+    }
+
     val saveableStateHolderDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
     val viewModelStoreDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
     val entryDecorators = remember(saveableStateHolderDecorator, viewModelStoreDecorator) {
@@ -110,41 +123,83 @@ fun FitLogNavGraph(
                     ),
                     storage = app.vaultStorage,
                     onConnected = {
-                        if (backStack.size > 1 && backStack.firstOrNull() == FitLogRoute.Home) {
+                        if (backStack.size > 1 && backStack.firstOrNull() == FitLogRoute.Today) {
                             backStack.removeLastOrNull()
                         } else {
                             backStack.clear()
-                            backStack.add(FitLogRoute.Home)
+                            backStack.add(FitLogRoute.Today)
                         }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            entry<FitLogRoute.Home>(
-                clazzContentKey = { "home/${readyVault?.id?.value.orEmpty()}" },
+            entry<FitLogRoute.Today>(
+                clazzContentKey = { "today/${readyVault?.id?.value.orEmpty()}" },
                 metadata = fadeMetadata,
             ) {
-                HomeRoute(
+                TodayRoute(
                     viewModel = viewModel(
-                        factory = HomeViewModel.factory(
-                            vaults = app.vaults,
-                            diaryFileStore = app.diaryFiles,
-                            exerciseCatalogStore = app.exerciseCatalog,
+                        factory = TodayViewModel.factory(
+                            app.vaults,
+                            app.diaryFiles,
+                            app.exerciseCatalog,
                         ),
                     ),
+                    onOpenCalendar = { pushRoute(FitLogRoute.Calendar) },
+                    onOpenCatalog = { pushRoute(FitLogRoute.Catalog) },
                     onChangeVault = { pushRoute(FitLogRoute.VaultSetup) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            entry<FitLogRoute.Calendar>(
+                clazzContentKey = { "calendar/${readyVault?.id?.value.orEmpty()}" },
+            ) {
+                CalendarRoute(
+                    viewModel = viewModel(
+                        factory = CalendarViewModel.factory(
+                            app.vaults,
+                            app.diaryFiles,
+                        ),
+                    ),
+                    onJumpToday = onBack,
+                    onOpenDay = { dateIso -> pushRoute(FitLogRoute.HistoryDay(dateIso)) },
+                    onOpenCatalog = { pushRoute(FitLogRoute.Catalog) },
+                    onChangeVault = { pushRoute(FitLogRoute.VaultSetup) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            entry<FitLogRoute.HistoryDay>(
+                clazzContentKey = { "history/${readyVault?.id?.value.orEmpty()}/${it.dateIso}" },
+            ) { route ->
+                HistoryDayRoute(
+                    viewModel = viewModel(
+                        factory = HistoryDayViewModel.factory(
+                            route.dateIso,
+                            app.vaults,
+                            app.diaryFiles,
+                        ),
+                    ),
+                    onBack = onBack,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            entry<FitLogRoute.Catalog>(
+                clazzContentKey = { "catalog/${readyVault?.id?.value.orEmpty()}" },
+            ) {
+                CatalogRoute(
+                    viewModel = viewModel(
+                        factory = CatalogViewModel.factory(
+                            app.vaults,
+                            app.exerciseCatalog,
+                        ),
+                    ),
+                    onBack = onBack,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
         },
     )
 
-    val onBack = {
-        if (backStack.size > 1) {
-            backStack.removeLastOrNull()
-        }
-        Unit
-    }
     val sceneStrategies = remember { listOf(SinglePaneSceneStrategy<NavKey>()) }
     val sceneState = rememberSceneState(
         entries = entries,
