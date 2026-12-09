@@ -7,9 +7,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.fitlog.core.model.Vault
 import com.example.fitlog.core.vault.DiaryFileStore
-import com.example.fitlog.core.vault.ExerciseCatalogStore
 import com.example.fitlog.core.vault.VaultRepository
 import com.example.fitlog.core.vault.VaultStatus
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,13 +19,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class HomeViewModel(
+class CalendarViewModel(
     private val vaults: VaultRepository,
     private val diaryFileStore: DiaryFileStore,
-    private val exerciseCatalogStore: ExerciseCatalogStore,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(HomeUiState())
-    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    private val _uiState = MutableStateFlow(CalendarUiState())
+    val uiState: StateFlow<CalendarUiState> = _uiState.asStateFlow()
 
     private var activeVault: Vault? = null
     private var loadJob: Job? = null
@@ -38,7 +37,14 @@ class HomeViewModel(
                         val changed = activeVault?.id != status.vault.id
                         activeVault = status.vault
                         if (changed) {
-                            _uiState.update { it.copy(diaries = emptyList(), errorMessage = null) }
+                            _uiState.update {
+                                it.copy(
+                                    vaultName = status.vault.name,
+                                    months = emptyList(),
+                                    totalRecordedDays = 0,
+                                    errorMessage = null,
+                                )
+                            }
                         }
                         if (changed || _uiState.value.isLoading) {
                             loadVault(status.vault, isRefresh = false)
@@ -53,7 +59,8 @@ class HomeViewModel(
                             it.copy(
                                 isLoading = false,
                                 isRefreshing = false,
-                                diaries = emptyList(),
+                                months = emptyList(),
+                                totalRecordedDays = 0,
                             )
                         }
                     }
@@ -74,20 +81,21 @@ class HomeViewModel(
             _uiState.update { state ->
                 state.copy(
                     vaultName = vault.name,
-                    isLoading = !isRefresh && state.diaries.isEmpty(),
+                    isLoading = !isRefresh && state.months.isEmpty(),
                     isRefreshing = isRefresh,
                     errorMessage = null,
                 )
             }
             try {
-                exerciseCatalogStore.ensureInitialized(vault)
                 val diaries = diaryFileStore.listDiaries(vault)
+                val months = buildCalendarMonths(entries = diaries, today = LocalDate.now())
                 _uiState.update { state ->
                     state.copy(
                         vaultName = vault.name,
                         isLoading = false,
                         isRefreshing = false,
-                        diaries = diaries,
+                        months = months,
+                        totalRecordedDays = diaries.size,
                         errorMessage = null,
                     )
                 }
@@ -109,13 +117,11 @@ class HomeViewModel(
         fun factory(
             vaults: VaultRepository,
             diaryFileStore: DiaryFileStore,
-            exerciseCatalogStore: ExerciseCatalogStore,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                HomeViewModel(
+                CalendarViewModel(
                     vaults = vaults,
                     diaryFileStore = diaryFileStore,
-                    exerciseCatalogStore = exerciseCatalogStore,
                 )
             }
         }
