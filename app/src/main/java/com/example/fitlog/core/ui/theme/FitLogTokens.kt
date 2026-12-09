@@ -32,6 +32,8 @@ data class FitLogTypography(
     val noteBody: TextStyle,
     val noteHeadings: FitLogNoteHeadings,
     val noteCode: TextStyle,
+    val sentenceScaffold: TextStyle,
+    val sentenceSlot: TextStyle,
 )
 
 @Immutable
@@ -93,6 +95,8 @@ fun fitLogTypography(base: Typography): FitLogTypography = FitLogTypography(
         h6 = base.titleSmall,
     ),
     noteCode = base.bodyMedium.copy(fontFamily = FitLogCodeFontFamily, lineHeight = BODY_LINE_HEIGHT.sp),
+    sentenceScaffold = base.headlineSmall.copy(lineHeight = SENTENCE_LINE_HEIGHT.sp),
+    sentenceSlot = base.headlineSmallEmphasized.copy(lineHeight = SENTENCE_LINE_HEIGHT.sp),
 )
 
 internal const val TABULAR_FIGURES = "\"tnum\" 1"
@@ -101,6 +105,7 @@ private const val BRAND_HERO_WEIGHT = 750
 
 internal const val BODY_LINE_HEIGHT = 27
 private const val BODY_LETTER_SPACING = 0.15f
+private const val SENTENCE_LINE_HEIGHT = 36
 
 internal val LocalFitLogColors = staticCompositionLocalOf { fitLogColors(lightColorScheme()) }
 internal val LocalFitLogTypography = staticCompositionLocalOf { fitLogTypography(Typography()) }

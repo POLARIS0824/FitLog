@@ -1,6 +1,13 @@
 package com.example.fitlog.core.vault
 
 import com.example.fitlog.core.model.DiaryDate
+import com.example.fitlog.core.model.DiaryDraft
+import com.example.fitlog.core.model.ExerciseEntry
+import com.example.fitlog.core.model.ExerciseId
+import com.example.fitlog.core.model.Load
+import com.example.fitlog.core.model.RepsSpec
+import com.example.fitlog.core.model.SetGroup
+import com.example.fitlog.core.model.TrainingFocus
 import com.example.fitlog.core.model.Vault
 import com.example.fitlog.core.model.VaultId
 import java.io.File
@@ -114,5 +121,140 @@ class DiaryFileStoreTest {
         assertThrows(IllegalArgumentException::class.java) { DiaryDate("2026-02-30") }
         assertThrows(IllegalArgumentException::class.java) { DiaryDate("not-a-date") }
         assertEquals("2026-04-01", DiaryDate("2026-04-01").iso)
+    }
+
+    @Test
+    fun saveDraft_createsFreshDiaryFileAtomically() = runTest {
+        val vault = testVault()
+        val date = DiaryDate("2026-04-12")
+        val draft = DiaryDraft(
+            date = date,
+            focus = TrainingFocus.CHEST_TRICEPS,
+            notes = listOf("状态良好"),
+            exercises = listOf(
+                ExerciseEntry(
+                    localId = "e1",
+                    exerciseId = ExerciseId("bench_press"),
+                    canonicalName = "杠铃卧推",
+                    groups = listOf(SetGroup(Load.Weighted(45.0), 4, RepsSpec.Uniform(8))),
+                ),
+            ),
+        )
+
+        val file = store.saveDraft(vault, draft, overwriteIfOwned = false)
+
+        assertTrue(file.isFile)
+        assertEquals(
+            """
+            ---
+            tags:
+              - 胸➕三头
+            ---
+
+            - 状态良好
+            - **杠铃卧推**：45kg 4×8
+            """.trimIndent() + "\n",
+            store.readRaw(vault, date),
+        )
+    }
+
+    @Test
+    fun saveDraft_whenFileExistsAndNotOwned_mergesWithoutOverwritingExternalProse() = runTest {
+        val vault = testVault()
+        val date = DiaryDate("2026-04-13")
+        val externalContent = """
+            ---
+            tags:
+              - custom
+            ---
+
+            外部手写正文，必须保留。
+            - **杠铃卧推**：45kg 4×8
+        """.trimIndent() + "\n"
+        store.writeAtomic(vault, date, externalContent)
+
+        val draft = DiaryDraft(
+            date = date,
+            focus = TrainingFocus.CHEST_TRICEPS,
+            notes = listOf("补记备注"),
+            exercises = listOf(
+                ExerciseEntry(
+                    localId = "e1",
+                    exerciseId = ExerciseId("bench_press"),
+                    canonicalName = "杠铃卧推",
+                    groups = listOf(SetGroup(Load.Weighted(45.0), 4, RepsSpec.Uniform(8))),
+                ),
+                ExerciseEntry(
+                    localId = "e2",
+                    exerciseId = ExerciseId("dips"),
+                    canonicalName = "双杠臂屈伸",
+                    groups = listOf(SetGroup(Load.Bodyweight, 3, RepsSpec.Uniform(8))),
+                ),
+            ),
+        )
+
+        store.saveDraft(vault, draft, overwriteIfOwned = false)
+
+        assertEquals(
+            externalContent + "- 补记备注\n- **双杠臂屈伸**：3×8\n",
+            store.readRaw(vault, date),
+        )
+    }
+
+    @Test
+    fun saveDraft_whenFileExistsAndOwned_overwritesWithFormattedDraft() = runTest {
+        val vault = testVault()
+        val date = DiaryDate("2026-04-14")
+        store.writeAtomic(vault, date, "- 旧草稿\n")
+
+        val updatedDraft = DiaryDraft(
+            date = date,
+            focus = TrainingFocus.BACK_BICEPS,
+            exercises = listOf(
+                ExerciseEntry(
+                    localId = "e1",
+                    exerciseId = ExerciseId("pull_up"),
+                    canonicalName = "引体向上",
+                    groups = listOf(SetGroup(Load.Bodyweight, 4, RepsSpec.Uniform(6))),
+                ),
+            ),
+        )
+
+        store.saveDraft(vault, updatedDraft, overwriteIfOwned = true)
+
+        assertEquals(
+            """
+            ---
+            tags:
+              - 背➕二头
+            ---
+
+            - **引体向上**：4×6
+            """.trimIndent() + "\n",
+            store.readRaw(vault, date),
+        )
+    }
+
+    @Test
+    fun appendReview_appendsDatedReflectionWithoutAlteringExistingContent() = runTest {
+        val vault = testVault()
+        val targetDate = DiaryDate("2026-04-10")
+        val reviewDate = DiaryDate("2026-04-18")
+        val original = "# 2026-04-10\n- **深蹲**：80kg 4×6"
+        store.writeAtomic(vault, targetDate, original)
+
+        store.appendReview(vault, targetDate, reviewDate, "核心更稳了")
+
+        assertEquals(
+            "$original\n- 回顾（2026-04-18）：核心更稳了\n",
+            store.readRaw(vault, targetDate),
+        )
+
+        val missingDate = DiaryDate("2026-04-11")
+        store.appendReview(vault, missingDate, reviewDate, "补记当天感受")
+        assertEquals(
+            "- 回顾（2026-04-18）：补记当天感受\n",
+            store.readRaw(vault, missingDate),
+        )
     }
 }

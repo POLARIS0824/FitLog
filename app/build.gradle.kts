@@ -200,8 +200,8 @@ val verifyFeatureBoundaries = tasks.register("verifyFeatureBoundaries") {
                     relative.startsWith("feature/") -> relative.split('/')[1]
                     else -> return@forEach
                 }
-                val forbidIndex = relative.startsWith("core/model/") || relative.startsWith("core/vault/") || relative.startsWith("core/parser/")
-                val forbidAndroid = relative.startsWith("core/model/") || relative.startsWith("core/parser/")
+                val forbidIndex = relative.startsWith("core/model/") || relative.startsWith("core/vault/") || relative.startsWith("core/parser/") || relative.startsWith("core/markdown/")
+                val forbidAndroid = relative.startsWith("core/model/") || relative.startsWith("core/parser/") || relative.startsWith("core/markdown/")
                 file.readLines().forEachIndexed { index, line ->
                     val trimmed = line.trim()
                     if (legacyImport.containsMatchIn(trimmed)) {

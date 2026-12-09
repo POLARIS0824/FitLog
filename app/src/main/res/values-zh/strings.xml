@@ -31,4 +31,69 @@
     <string name="home_diary_count">共 %1$d 篇日记</string>
     <string name="home_error_title">加载训练日记失败</string>
     <string name="home_retry">重试</string>
+
+    <string name="focus_question">今天的训练计划是？</string>
+    <string name="focus_chest_triceps">胸与三头</string>
+    <string name="focus_chest_triceps_sub">卧推、夹胸、臂屈伸</string>
+    <string name="focus_back_biceps">背与二头</string>
+    <string name="focus_back_biceps_sub">引体、划船、弯举</string>
+    <string name="focus_legs_shoulders">腿与肩</string>
+    <string name="focus_legs_shoulders_sub">深蹲、硬拉、推举与侧平举</string>
+    <string name="focus_full_body">全身训练</string>
+    <string name="focus_full_body_sub">全身复合动作组合</string>
+    <string name="focus_cardio">有氧</string>
+    <string name="focus_cardio_sub">跑步、骑行、体能训练</string>
+    <string name="focus_rest">休息日</string>
+    <string name="focus_rest_sub">恢复、拉伸、散步</string>
+    <string name="focus_note_only">只写随记</string>
+    <string name="focus_note_only_sub">不记动作，只记录今天的想法</string>
+
+    <string name="today_sentence_prefix">"今天是 "</string>
+    <string name="today_sentence_planned">。计划练：</string>
+    <string name="today_sentence_add_exercise">+ 加一个动作</string>
+    <string name="today_sentence_note_prompt">另外，还有什么想记的</string>
+    <string name="today_sentence_done_hint">轻点词块修改，或完成后写入日记。</string>
+    <string name="today_sentence_done_button">今天就是这些了</string>
+    <string name="today_meta_summary">%1$d 个动作 · 共 %2$d 组 · 已完成 %3$d/%1$d</string>
+    <string name="today_meta_notes_only">已写 %1$d 条随记</string>
+    <string name="today_pull_before">以前</string>
+    <string name="today_saved_toast">已写入 %1$s</string>
+    <string name="today_edit_action">继续编辑</string>
+    <string name="today_open_calendar">以前日历</string>
+    <string name="today_open_catalog">动作词典</string>
+
+    <string name="exercise_sheet_title">选择动作</string>
+    <string name="exercise_search_placeholder">搜索动作名或别名</string>
+    <string name="exercise_create_quick">新建规范动作「%1$s」</string>
+    <string name="exercise_load_bodyweight">自重</string>
+    <string name="exercise_load_total">总重</string>
+    <string name="exercise_load_per_side">单边</string>
+    <string name="exercise_load_added">负重</string>
+    <string name="exercise_load_assisted">辅助</string>
+    <string name="exercise_weight_label">重量</string>
+    <string name="exercise_sets_label">组数</string>
+    <string name="exercise_reps_label">次数</string>
+    <string name="exercise_add_group">+ 增加一组段</string>
+    <string name="exercise_confirm">加入今天</string>
+    <string name="exercise_update">更新动作</string>
+    <string name="exercise_remove">移除</string>
+
+    <string name="calendar_title">以前</string>
+    <string name="calendar_month_summary">写了 %1$d 天</string>
+    <string name="calendar_jump_today">今天</string>
+    <string name="history_back">返回</string>
+    <string name="history_add_review">+ 写一句回顾</string>
+    <string name="history_review_placeholder">回头看这一天…</string>
+    <string name="history_review_save">追加回顾</string>
+    <string name="history_empty_content">这篇日记暂无内容。</string>
+
+    <string name="catalog_title">动作词典</string>
+    <string name="catalog_add_action">新建动作</string>
+    <string name="catalog_name_label">规范名称</string>
+    <string name="catalog_aliases_label">别名（用逗号分隔）</string>
+    <string name="catalog_default_basis">默认负重方式</string>
+    <string name="catalog_save">保存</string>
+    <string name="catalog_delete">删除</string>
+    <string name="catalog_cancel">取消</string>
+    <string name="catalog_empty">词典暂无动作。</string>
 </resources>

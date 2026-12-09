@@ -1,6 +1,8 @@
 package com.example.fitlog.core.vault
 
+import com.example.fitlog.core.markdown.DiaryMarkdownFormatter
 import com.example.fitlog.core.model.DiaryDate
+import com.example.fitlog.core.model.DiaryDraft
 import com.example.fitlog.core.model.DiaryFileEntry
 import com.example.fitlog.core.model.Vault
 import java.io.File
@@ -41,6 +43,37 @@ class DiaryFileStore {
         VaultWriteCoordinator.write(vault) {
             writeTextAtomically(diaryFile(vault, date), content)
         }
+
+    suspend fun saveDraft(
+        vault: Vault,
+        draft: DiaryDraft,
+        overwriteIfOwned: Boolean,
+    ): File = VaultWriteCoordinator.write(vault) {
+        val file = diaryFile(vault, draft.date)
+        val content = if (!file.isFile || overwriteIfOwned) {
+            DiaryMarkdownFormatter.formatDraft(draft)
+        } else {
+            val existing = file.readText(Charsets.UTF_8)
+            DiaryMarkdownFormatter.mergeIntoExisting(existing, draft)
+        }
+        writeTextAtomically(file, content)
+    }
+
+    suspend fun appendReview(
+        vault: Vault,
+        targetDate: DiaryDate,
+        reviewDate: DiaryDate,
+        text: String,
+    ): File = VaultWriteCoordinator.write(vault) {
+        val file = diaryFile(vault, targetDate)
+        val existing = if (file.isFile) file.readText(Charsets.UTF_8) else ""
+        val updated = DiaryMarkdownFormatter.appendReview(existing, reviewDate, text)
+        if (file.isFile && updated == existing) {
+            file
+        } else {
+            writeTextAtomically(file, updated)
+        }
+    }
 
     private fun diaryFile(vault: Vault, date: DiaryDate): File =
         File(vault.rootPath, "${date.iso}$MARKDOWN_SUFFIX")

@@ -31,4 +31,69 @@
     <string name="home_diary_count">%1$d diaries</string>
     <string name="home_error_title">Could not load training diaries</string>
     <string name="home_retry">Retry</string>
+
+    <string name="focus_question">What are we training today?</string>
+    <string name="focus_chest_triceps">Chest &amp; Triceps</string>
+    <string name="focus_chest_triceps_sub">Pressing, flies, dips</string>
+    <string name="focus_back_biceps">Back &amp; Biceps</string>
+    <string name="focus_back_biceps_sub">Pull-ups, rows, curls</string>
+    <string name="focus_legs_shoulders">Legs &amp; Shoulders</string>
+    <string name="focus_legs_shoulders_sub">Squats, hinges, raises</string>
+    <string name="focus_full_body">Full Body</string>
+    <string name="focus_full_body_sub">Compound lifts across all groups</string>
+    <string name="focus_cardio">Cardio</string>
+    <string name="focus_cardio_sub">Running, cycling, conditioning</string>
+    <string name="focus_rest">Rest Day</string>
+    <string name="focus_rest_sub">Recovery, mobility, light walk</string>
+    <string name="focus_note_only">Note Only</string>
+    <string name="focus_note_only_sub">Skip exercises and jot down thoughts</string>
+
+    <string name="today_sentence_prefix">"Today is "</string>
+    <string name="today_sentence_planned">". Training: "</string>
+    <string name="today_sentence_add_exercise">+ add an exercise</string>
+    <string name="today_sentence_note_prompt">Anything else on your mind?</string>
+    <string name="today_sentence_done_hint">Tap a slot to edit, or finish below.</string>
+    <string name="today_sentence_done_button">That\'s it for today</string>
+    <string name="today_meta_summary">%1$d exercises · %2$d sets · %3$d/%1$d done</string>
+    <string name="today_meta_notes_only">%1$d notes written</string>
+    <string name="today_pull_before">Before</string>
+    <string name="today_saved_toast">Saved to %1$s</string>
+    <string name="today_edit_action">Edit today</string>
+    <string name="today_open_calendar">Before calendar</string>
+    <string name="today_open_catalog">Exercise catalog</string>
+
+    <string name="exercise_sheet_title">Pick an exercise</string>
+    <string name="exercise_search_placeholder">Search canonical name or alias</string>
+    <string name="exercise_create_quick">Add \"%1$s\" to catalog</string>
+    <string name="exercise_load_bodyweight">Bodyweight</string>
+    <string name="exercise_load_total">Total</string>
+    <string name="exercise_load_per_side">Per side</string>
+    <string name="exercise_load_added">Added</string>
+    <string name="exercise_load_assisted">Assisted</string>
+    <string name="exercise_weight_label">Weight</string>
+    <string name="exercise_sets_label">Sets</string>
+    <string name="exercise_reps_label">Reps</string>
+    <string name="exercise_add_group">+ Add set group</string>
+    <string name="exercise_confirm">Add to today</string>
+    <string name="exercise_update">Update exercise</string>
+    <string name="exercise_remove">Remove</string>
+
+    <string name="calendar_title">Before</string>
+    <string name="calendar_month_summary">%1$d days recorded</string>
+    <string name="calendar_jump_today">Today</string>
+    <string name="history_back">Back</string>
+    <string name="history_add_review">+ Write a reflection</string>
+    <string name="history_review_placeholder">Looking back on this day…</string>
+    <string name="history_review_save">Append reflection</string>
+    <string name="history_empty_content">This diary file is empty.</string>
+
+    <string name="catalog_title">Exercise Catalog</string>
+    <string name="catalog_add_action">New exercise</string>
+    <string name="catalog_name_label">Canonical name</string>
+    <string name="catalog_aliases_label">Aliases (comma separated)</string>
+    <string name="catalog_default_basis">Default load basis</string>
+    <string name="catalog_save">Save</string>
+    <string name="catalog_delete">Delete</string>
+    <string name="catalog_cancel">Cancel</string>
+    <string name="catalog_empty">No exercises in catalog yet.</string>
 </resources>
