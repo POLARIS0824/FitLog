@@ -1,0 +1,53 @@
+package com.example.fitlog.core.vault
+
+import com.example.fitlog.core.model.Vault
+import com.example.fitlog.core.model.VaultId
+import java.io.File
+import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+internal object VaultWriteCoordinator {
+    private val gates = ConcurrentHashMap<VaultId, Mutex>()
+
+    suspend fun <T> write(vault: Vault, block: suspend () -> T): T =
+        gates.computeIfAbsent(vault.id) { Mutex() }.withLock {
+            withContext(Dispatchers.IO + NonCancellable) { block() }
+        }
+}
+
+internal fun writeTextAtomically(target: File, content: String): File {
+    val parent = target.parentFile ?: error("Target file has no parent directory: ${target.path}")
+    if (!parent.exists() && !parent.mkdirs()) {
+        throw IOException("Failed to create parent directory: ${parent.path}")
+    }
+    val temp = File.createTempFile(".${target.name}.", ".tmp", parent)
+    try {
+        temp.writeText(content, Charsets.UTF_8)
+        try {
+            Files.move(
+                temp.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(
+                temp.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+        }
+    } catch (t: Throwable) {
+        temp.delete()
+        throw t
+    }
+    return target
+}

@@ -1,0 +1,18 @@
+package com.example.fitlog
+
+import android.app.Application
+import com.example.fitlog.core.vault.DiaryFileStore
+import com.example.fitlog.core.vault.ExerciseCatalogStore
+import com.example.fitlog.core.vault.VaultRepository
+import com.example.fitlog.core.vault.VaultStorageAccess
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+class FitLogApp : Application() {
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val vaultStorage by lazy { VaultStorageAccess(this) }
+    val vaults by lazy { VaultRepository(this, vaultStorage, appScope) }
+    val diaryFiles by lazy { DiaryFileStore() }
+    val exerciseCatalog by lazy { ExerciseCatalogStore() }
+}

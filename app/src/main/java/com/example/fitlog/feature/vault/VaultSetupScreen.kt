@@ -1,198 +1,198 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package com.example.fitlog.feature.vault
 
-import com.example.fitlog.feature.vault.components.LoadingBody
-import com.example.fitlog.feature.vault.components.MessageBanner
-import com.example.fitlog.feature.vault.components.SetupActions
-import com.example.fitlog.feature.vault.components.SetupHeader
-import com.example.fitlog.feature.vault.components.SetupMode
-import com.example.fitlog.feature.vault.components.VaultCard
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.example.fitlog.R
-import com.example.fitlog.feature.vault.navigation.VaultSetupNavKey
-import com.example.fitlog.ui.components.FitLogBackGuard
-import com.example.fitlog.ui.theme.FitLogTheme
-import com.example.fitlog.ui.theme.fitLogPagePadding
+import com.example.fitlog.core.ui.components.ErrorBanner
+import com.example.fitlog.core.ui.components.FeatureAction
+import com.example.fitlog.core.ui.components.FeatureActionStyle
+import com.example.fitlog.core.ui.components.FeaturePage
+import com.example.fitlog.core.ui.components.FeatureStatus
+import com.example.fitlog.core.ui.components.FeatureStatusCard
+import com.example.fitlog.core.ui.theme.FitLogTheme
+import com.example.fitlog.core.vault.VaultStorageAccess
 
-/**
- * 页面接入层：负责系统选择器、生命周期感知的状态收集与导航衔接。
- */
 @Composable
 fun VaultSetupRoute(
-    route: VaultSetupNavKey,
-    factory: androidx.lifecycle.ViewModelProvider.Factory,
-    onSetupCompleted: (VaultSetupNavKey) -> Unit,
-    onBack: () -> Unit,
+    viewModel: VaultSetupViewModel,
+    storage: VaultStorageAccess,
+    onConnected: () -> Unit,
     modifier: Modifier = Modifier,
-    onVaultConnected: suspend (String) -> Unit = {},
 ) {
-    val viewModel: VaultSetupViewModel = viewModel(
-        factory = factory
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val chooseFolder = rememberVaultFolderChooser(storage, viewModel::onFolderPicked, viewModel::showError)
+    val currentOnConnected by rememberUpdatedState(onConnected)
+
+    if (uiState.connected) {
+        LaunchedEffect(Unit) {
+            currentOnConnected()
+        }
+    }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = uiState.isBusy,
+        onBackCompleted = {},
     )
 
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    val vaultPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree(),
-    ) { uri ->
-        viewModel.onFolderPicked(uri)
-    }
-
-    LaunchedEffect(uiState.completedResult) {
-        val result = uiState.completedResult ?: return@LaunchedEffect
-        if (result.requestId == route.requestId) {
-            uiState.targetVault?.uri?.toString()?.let { onVaultConnected(it) }
-            viewModel.onCompletionConsumed()
-            onSetupCompleted(route)
-        }
-    }
-
-    FitLogBackGuard(enabled = uiState.configState is VaultConfigUiState.Loading || uiState.stage != VaultOperationStage.Idle) {
-        if (viewModel.onBack()) {
-            onBack()
-        }
-    }
-
     VaultSetupScreen(
-        uiState = uiState,
+        selectedFolderName = uiState.selectedFolderName,
+        currentFolderName = uiState.currentFolderName,
+        isInitializing = uiState.isInitializing,
+        isBusy = uiState.isBusy,
+        error = uiState.error,
         onChooseFolderClick = {
-            viewModel.onSelectingFolder()
-            vaultPicker.launch(null)
+            viewModel.clearError()
+            chooseFolder()
         },
         onConfirmClick = viewModel::confirm,
-        onRetryClick = viewModel::retry,
         modifier = modifier,
     )
 }
 
-/** 页面主体内容所处的阶段，用于驱动内容切换动画与底部操作区。 */
-
-
-/**
- * 纯展示组件：根据 uiState 显示对应状态内容并分发操作回调。
- *
- * 布局：左对齐的大标题头部 + 可滚动的内容区 + 固定在底部的操作区。
- */
 @Composable
 fun VaultSetupScreen(
-    uiState: VaultSetupUiState,
     onChooseFolderClick: () -> Unit,
-    onConfirmClick: () -> Unit,
-    onRetryClick: () -> Unit,
+    onConfirmClick: () -> Unit = {},
+    selectedFolderName: String? = null,
+    currentFolderName: String? = null,
+    isInitializing: Boolean = false,
+    isBusy: Boolean = false,
+    error: VaultSetupError? = null,
     modifier: Modifier = Modifier,
 ) {
-    val motion = MaterialTheme.motionScheme
-    val spacing = FitLogTheme.spacing
-    val enterScale = FitLogTheme.dimens.vault.setupBodyEnterScale
-
-    val mode = when {
-        uiState.configState == VaultConfigUiState.Loading -> SetupMode.Loading
-        uiState.configState is VaultConfigUiState.Failed -> SetupMode.LoadFailed
-        uiState.hasCandidate -> SetupMode.Candidate
-        uiState.currentVault != null -> SetupMode.Current
-        else -> SetupMode.Empty
+    val content = when {
+        isInitializing -> VaultContent.Loading
+        selectedFolderName != null -> VaultContent.Pending(selectedFolderName, currentFolderName)
+        currentFolderName != null -> VaultContent.Current(currentFolderName)
+        else -> VaultContent.Empty
     }
+    val motion = MaterialTheme.motionScheme
 
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = FitLogTheme.dimens.page.contentWidth)
-                .fillMaxSize()
-                .padding(horizontal = fitLogPagePadding(), vertical = spacing.xl),
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                SetupHeader()
-
-                Spacer(modifier = Modifier.height(spacing.xxl))
-
-                AnimatedContent(
-                    targetState = mode,
-                    transitionSpec = {
-                        (fadeIn(motion.defaultEffectsSpec()) +
-                                scaleIn(initialScale = enterScale, animationSpec = motion.defaultSpatialSpec())) togetherWith
-                                fadeOut(motion.fastEffectsSpec())
-                    },
-                    label = "vaultSetupBody",
-                ) { target ->
-                    when (target) {
-                        SetupMode.Loading -> LoadingBody(loading = mode == SetupMode.Loading)
-
-                        SetupMode.LoadFailed -> MessageBanner(
-                            text = stringResource(R.string.vault_error_load_config_failed),
-                        )
-
-                        SetupMode.Candidate -> uiState.candidateVault?.let { candidate ->
-                            VaultCard(
-                                folder = candidate,
-                                pending = true,
-                                previous = uiState.currentVault,
-                            )
-                        }
-
-                        SetupMode.Current -> uiState.currentVault?.let { current ->
-                            VaultCard(
-                                folder = current,
-                                pending = false,
-                            )
-                        }
-
-                        SetupMode.Empty -> Unit
-                    }
-                }
-
-                uiState.errorResId?.let { resId ->
-                    Spacer(modifier = Modifier.height(spacing.l))
-                    MessageBanner(
-                        text = stringResource(resId),
-                        showRetry = uiState.stage == VaultOperationStage.Idle &&
-                                (uiState.hasCandidate || uiState.currentVault != null),
-                        onRetryClick = onRetryClick,
+    FeaturePage(
+        iconRes = R.drawable.ic_folder,
+        title = stringResource(R.string.vault_setup_title),
+        subtitle = stringResource(R.string.vault_setup_subtitle),
+        modifier = modifier,
+        actions = {
+            when (content) {
+                VaultContent.Loading -> Unit
+                VaultContent.Empty -> FeatureAction(
+                    text = stringResource(R.string.vault_setup_choose),
+                    onClick = onChooseFolderClick,
+                    enabled = !isBusy,
+                )
+                is VaultContent.Pending, is VaultContent.Current -> {
+                    FeatureAction(
+                        text = stringResource(
+                            if (content is VaultContent.Pending) R.string.vault_setup_reselect else R.string.vault_setup_change,
+                        ),
+                        onClick = onChooseFolderClick,
+                        style = FeatureActionStyle.Tonal,
+                        enabled = !isBusy,
+                    )
+                    FeatureAction(
+                        text = stringResource(if (isBusy) R.string.vault_setup_connecting else R.string.vault_setup_confirm),
+                        onClick = onConfirmClick,
+                        enabled = !isBusy,
                     )
                 }
             }
-
-            if (mode != SetupMode.Loading) {
-                Spacer(modifier = Modifier.height(spacing.l))
-                SetupActions(
-                    mode = mode,
-                    uiState = uiState,
-                    onChooseFolderClick = onChooseFolderClick,
-                    onConfirmClick = onConfirmClick,
-                    onRetryClick = onRetryClick,
-                )
-            }
+        },
+    ) {
+        FeatureStatusCard(
+            status = vaultStatus(content),
+            loading = content == VaultContent.Loading,
+        )
+        AnimatedVisibility(
+            visible = error != null,
+            enter = fadeIn(motion.defaultEffectsSpec()),
+            exit = fadeOut(motion.fastEffectsSpec()),
+        ) {
+            ErrorBanner(
+                message = vaultErrorText(error),
+                modifier = Modifier.padding(top = 16.dp),
+            )
         }
+    }
+}
+
+@Composable
+fun vaultErrorText(error: VaultSetupError?): String = stringResource(
+    when (error) {
+        VaultSetupError.INVALID_FOLDER -> R.string.vault_setup_error_uri
+        VaultSetupError.STORAGE_SETTINGS -> R.string.vault_setup_error_settings
+        VaultSetupError.PERMISSION_ALL_FILES -> R.string.vault_permission_all_files
+        VaultSetupError.PERMISSION_STORAGE -> R.string.vault_permission_storage
+        VaultSetupError.UNAVAILABLE -> R.string.settings_vault_unavailable
+        VaultSetupError.GENERIC, null -> R.string.vault_setup_error_generic
+    },
+)
+
+private sealed interface VaultContent {
+    data object Loading : VaultContent
+    data object Empty : VaultContent
+    data class Pending(val name: String, val previous: String?) : VaultContent
+    data class Current(val name: String) : VaultContent
+}
+
+@Composable
+private fun vaultStatus(content: VaultContent): FeatureStatus? = when (content) {
+    VaultContent.Loading, VaultContent.Empty -> null
+    is VaultContent.Pending -> FeatureStatus(
+        label = stringResource(R.string.vault_setup_pending_label),
+        title = folderTitle(content.name),
+        detail = stringResource(R.string.vault_setup_pending_hint),
+        note = content.previous?.let { stringResource(R.string.vault_setup_previous, it) },
+    )
+    is VaultContent.Current -> FeatureStatus(
+        label = stringResource(R.string.vault_setup_current_label),
+        title = folderTitle(content.name),
+        detail = stringResource(R.string.vault_setup_connected),
+    )
+}
+
+@Composable
+private fun folderTitle(name: String): String = name.ifBlank { stringResource(R.string.vault_setup_unnamed_folder) }
+
+@Preview(name = "未连接", showBackground = true)
+@Composable
+private fun EmptyPreview() {
+    FitLogTheme(dynamicColor = false) { VaultSetupScreen(onChooseFolderClick = {}) }
+}
+
+@Preview(name = "待连接", showBackground = true)
+@Composable
+private fun PendingPreview() {
+    FitLogTheme(dynamicColor = false) {
+        VaultSetupScreen(
+            onChooseFolderClick = {},
+            selectedFolderName = "My FitLog Vault",
+        )
+    }
+}
+
+@Preview(name = "已连接", showBackground = true)
+@Composable
+private fun CurrentPreview() {
+    FitLogTheme(dynamicColor = false) {
+        VaultSetupScreen(
+            onChooseFolderClick = {},
+            currentFolderName = "My FitLog Vault",
+        )
     }
 }

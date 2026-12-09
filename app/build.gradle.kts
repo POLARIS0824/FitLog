@@ -2,14 +2,11 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.google.devtools.ksp)
+    alias(libs.plugins.ksp)
 }
-
-ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 android {
     namespace = "com.example.fitlog"
-
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -18,11 +15,45 @@ android {
 
     defaultConfig {
         applicationId = "com.example.fitlog"
-        minSdk = 26
+        minSdk = 28
         targetSdk = 37
         versionCode = 1
         versionName = "2.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
 
+    androidResources {
+        localeFilters += listOf("en", "zh", "zh-rCN")
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("debug")
+            optimization {
+                enable = true
+            }
+            proguardFiles("proguard-rules.pro")
+            ndk {
+                abiFilters += "arm64-v8a"
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
+        }
+        create("devRelease") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            signingConfig = signingConfigs.getByName("debug")
+            optimization {
+                enable = false
+            }
+            ndk {
+                abiFilters.clear()
+            }
+        }
     }
 
     compileOptions {
@@ -34,69 +65,164 @@ android {
         compose = true
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 
-    buildTypes {
-        release {
-            isMinifyEnabled = true
-            isShrinkResources = true // 开启 R8 代码缩减与优化（模拟线上真实环境）
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+        dex {
+            useLegacyPackaging = false
+        }
+        resources {
+            excludes += setOf(
+                "DebugProbesKt.bin",
+                "META-INF/*.version",
+                "META-INF/androidx/**/LICENSE.txt",
             )
-            // 核心技巧：本地实测时直接复用 debug 签名，无需新建私钥
-            signingConfig = signingConfigs.getByName("debug")
         }
     }
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+    arg("room.generateKotlin", "true")
+}
+
 dependencies {
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
-    ksp(libs.androidx.room.compiler)
-    // Compose
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.compose.foundation)
-    implementation(libs.androidx.compose.foundation.layout)
-    implementation(libs.androidx.compose.runtime)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.material3)
-
-    // Android
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
-
-    // Coroutines are used directly; align dependencies with their BOM.
-    implementation(platform(libs.kotlinx.coroutines.bom))
-    implementation(libs.kotlinx.coroutines.android)
-
-    // Navigation 3
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.navigationevent.compose)
-
-    // AI transport: Ktor handles HTTP; the existing JSON library handles the wire format.
-    implementation(platform(libs.ktor.bom))
-    implementation(libs.ktor.client.core)
-    implementation(libs.ktor.client.okhttp)
-    implementation(platform(libs.okhttp.bom))
-    implementation(libs.okhttp)
-
-    // Serialization
-    implementation(platform(libs.kotlinx.serialization.bom))
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    implementation(libs.kotlinx.serialization.core)
     implementation(libs.kotlinx.serialization.json)
 
-    // DataStore
-    implementation(libs.androidx.datastore.preferences)
-
+    ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
+    testImplementation(libs.androidx.junit)
+    testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
-
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.room.testing)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
+
+val verifyTypography = tasks.register("verifyTypography") {
+    group = "verification"
+    description = "Fails when a screen hardcodes a font size, weight or family instead of using FitLogTokens."
+    val sourceDir = file("src/main/java/com/example/fitlog")
+    val exempt = listOf("core/ui/theme/")
+    inputs.dir(sourceDir)
+    doLast {
+        val forbidden = listOf(
+            "fontSize =",
+            "lineHeight =",
+            "fontWeight =",
+            "fontFamily =",
+            "FontWeight.",
+            "TextStyle(",
+        )
+        val offenders = mutableListOf<String>()
+        sourceDir.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .forEach { file ->
+                val relative = file.relativeTo(sourceDir).invariantSeparatorsPath
+                if (exempt.none { relative.startsWith(it) }) {
+                    file.readLines().forEachIndexed { index, line ->
+                        val code = line.substringBefore("//")
+                        if (forbidden.any { code.contains(it) }) {
+                            offenders += "$relative:${index + 1}  ${line.trim()}"
+                        }
+                    }
+                }
+            }
+        if (offenders.isNotEmpty()) {
+            throw GradleException(
+                "Typography values must live in core/ui/theme/FitLogTokens.kt:\n" +
+                    offenders.joinToString("\n"),
+            )
+        }
+    }
+}
+
+tasks.matching { it.name == "check" }.configureEach { dependsOn(verifyTypography) }
+
+tasks.matching {
+    it.name.contains("DevRelease") && it.name.contains("LintVital", ignoreCase = true)
+}.configureEach {
+    enabled = false
+}
+
+val verifyFeatureBoundaries = tasks.register("verifyFeatureBoundaries") {
+    group = "verification"
+    description = "Fails when core/feature dependency boundaries are violated."
+    val sourceDir = file("src/main/java/com/example/fitlog")
+    inputs.dir(sourceDir)
+    doLast {
+        val featureImport = Regex("""^import com\.example\.fitlog\.feature\.(\w+)\.(\w+)""")
+        val legacyImport = Regex("""^import com\.example\.fitlog\.(data|domain)\.""")
+        val indexImport = Regex("""^import com\.example\.fitlog\.core\.index\.""")
+        val androidImport = Regex("""^import (android|androidx)\.""")
+        val offenders = mutableListOf<String>()
+        sourceDir.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .forEach { file ->
+                val relative = file.relativeTo(sourceDir).invariantSeparatorsPath
+                val owner = when {
+                    relative.startsWith("core/") -> "core"
+                    relative.startsWith("feature/") -> relative.split('/')[1]
+                    else -> return@forEach
+                }
+                val forbidIndex = relative.startsWith("core/model/") || relative.startsWith("core/vault/") || relative.startsWith("core/parser/")
+                val forbidAndroid = relative.startsWith("core/model/") || relative.startsWith("core/parser/")
+                file.readLines().forEachIndexed { index, line ->
+                    val trimmed = line.trim()
+                    if (legacyImport.containsMatchIn(trimmed)) {
+                        offenders += "$relative:${index + 1}  $trimmed"
+                    }
+                    if (forbidIndex && indexImport.containsMatchIn(trimmed)) {
+                        offenders += "$relative:${index + 1}  $trimmed"
+                    }
+                    if (forbidAndroid && androidImport.containsMatchIn(trimmed)) {
+                        offenders += "$relative:${index + 1}  $trimmed"
+                    }
+                    val match = featureImport.find(trimmed) ?: return@forEachIndexed
+                    val (feature, layer) = match.destructured
+                    val allowed = owner != "core" && (feature == owner || layer == "api")
+                    if (!allowed) offenders += "$relative:${index + 1}  $trimmed"
+                }
+            }
+        if (offenders.isNotEmpty()) {
+            throw GradleException("Feature boundary violations:\n" + offenders.joinToString("\n"))
+        }
+    }
+}
+
+tasks.matching { it.name == "check" }.configureEach { dependsOn(verifyFeatureBoundaries) }
