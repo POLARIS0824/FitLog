@@ -3,6 +3,7 @@ package com.example.fitlog
 import android.app.Application
 import com.example.fitlog.core.vault.DiaryFileStore
 import com.example.fitlog.core.vault.ExerciseCatalogStore
+import com.example.fitlog.core.vault.TodayPreferencesStore
 import com.example.fitlog.core.vault.VaultRepository
 import com.example.fitlog.core.vault.VaultStorageAccess
 import kotlinx.coroutines.CoroutineScope
@@ -15,4 +16,5 @@ class FitLogApp : Application() {
     val vaults by lazy { VaultRepository(this, vaultStorage, appScope) }
     val diaryFiles by lazy { DiaryFileStore() }
     val exerciseCatalog by lazy { ExerciseCatalogStore() }
+    val todayPreferences by lazy { TodayPreferencesStore(this) }
 }

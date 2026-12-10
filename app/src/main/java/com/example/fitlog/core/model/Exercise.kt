@@ -28,4 +28,5 @@ data class ExerciseDefinition(
     val aliases: List<String> = emptyList(),
     val defaultBasis: WeightBasis = WeightBasis.TOTAL,
     val defaultUnit: WeightUnit = WeightUnit.KG,
+    val focusTags: List<String> = emptyList(),
 )

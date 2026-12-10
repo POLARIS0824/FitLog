@@ -118,4 +118,16 @@ class ExerciseCatalogStoreTest {
         assertEquals(ExerciseId("barbell_squat"), loaded.single().id)
         assertEquals("杠铃深蹲", loaded.single().canonicalName)
     }
+
+    @Test
+    fun ensureInitialized_andLoad_handleBlankCatalogFileWithoutCrashing() = runTest {
+        val vault = testVault()
+        val metaDir = File(tempFolder.root, ".fitlog").apply { mkdirs() }
+        File(metaDir, "exercises.json").writeText("")
+
+        assertTrue(store.load(vault).isEmpty())
+        val initialized = store.ensureInitialized(vault)
+        assertTrue(initialized.isNotEmpty())
+        assertEquals(initialized, store.load(vault))
+    }
 }

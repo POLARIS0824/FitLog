@@ -130,7 +130,7 @@ class DiaryFileStoreTest {
         val draft = DiaryDraft(
             date = date,
             focus = TrainingFocus.CHEST_TRICEPS,
-            notes = listOf("状态良好"),
+            note = "状态良好",
             exercises = listOf(
                 ExerciseEntry(
                     localId = "e1",
@@ -148,7 +148,7 @@ class DiaryFileStoreTest {
             """
             ---
             tags:
-              - 胸➕三头
+              - 胸肌与三头
             ---
 
             - 状态良好
@@ -176,7 +176,7 @@ class DiaryFileStoreTest {
         val draft = DiaryDraft(
             date = date,
             focus = TrainingFocus.CHEST_TRICEPS,
-            notes = listOf("补记备注"),
+            note = "补记备注",
             exercises = listOf(
                 ExerciseEntry(
                     localId = "e1",
@@ -196,7 +196,7 @@ class DiaryFileStoreTest {
         store.saveDraft(vault, draft, overwriteIfOwned = false)
 
         assertEquals(
-            externalContent + "- 补记备注\n- **双杠臂屈伸**：3×8\n",
+            externalContent + "- 补记备注\n- **双杠臂屈伸**：自重 3×8\n",
             store.readRaw(vault, date),
         )
     }
@@ -226,10 +226,10 @@ class DiaryFileStoreTest {
             """
             ---
             tags:
-              - 背➕二头
+              - 背部与二头
             ---
 
-            - **引体向上**：4×6
+            - **引体向上**：自重 4×6
             """.trimIndent() + "\n",
             store.readRaw(vault, date),
         )
@@ -256,5 +256,34 @@ class DiaryFileStoreTest {
             "- 回顾（2026-04-18）：补记当天感受\n",
             store.readRaw(vault, missingDate),
         )
+    }
+
+    @Test
+    fun saveDraft_rejectsEmptyDraftAndDoesNotCreateZeroByteFile() = runTest {
+        val vault = testVault()
+        val date = DiaryDate("2026-04-15")
+        val emptyNoteOnly = DiaryDraft(date = date, focus = null)
+
+        val thrown = try {
+            store.saveDraft(vault, emptyNoteOnly, overwriteIfOwned = false)
+            false
+        } catch (_: IllegalArgumentException) {
+            true
+        }
+
+        assertTrue(thrown)
+        assertFalse(File(tempFolder.root, "2026-04-15.md").exists())
+    }
+
+    @Test
+    fun listDiaries_ignoresZeroByteAndWhitespaceOnlyFiles() = runTest {
+        val vault = testVault()
+        File(tempFolder.root, "2026-04-15.md").writeText("")
+        File(tempFolder.root, "2026-04-16.md").writeText("   \n\t\n")
+        File(tempFolder.root, "2026-04-17.md").writeText("---\ntags:\n  - 休息日\n---\n")
+
+        val entries = store.listDiaries(vault)
+
+        assertEquals(listOf(DiaryDate("2026-04-17")), entries.map { it.date })
     }
 }

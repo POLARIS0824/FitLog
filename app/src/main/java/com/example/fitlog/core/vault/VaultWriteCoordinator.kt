@@ -1,7 +1,6 @@
 package com.example.fitlog.core.vault
 
 import com.example.fitlog.core.model.Vault
-import com.example.fitlog.core.model.VaultId
 import java.io.File
 import java.io.IOException
 import java.nio.file.AtomicMoveNotSupportedException
@@ -15,13 +14,18 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal object VaultWriteCoordinator {
-    private val gates = ConcurrentHashMap<VaultId, Mutex>()
+    private val gates = ConcurrentHashMap<String, Mutex>()
 
-    suspend fun <T> write(vault: Vault, block: suspend () -> T): T =
-        gates.computeIfAbsent(vault.id) { Mutex() }.withLock {
+    suspend fun <T> write(vault: Vault, block: suspend () -> T): T {
+        val key = canonicalVaultKey(vault)
+        return gates.computeIfAbsent(key) { Mutex() }.withLock {
             withContext(Dispatchers.IO + NonCancellable) { block() }
         }
+    }
 }
+
+internal fun canonicalVaultKey(vault: Vault): String =
+    runCatching { File(vault.rootPath).canonicalPath }.getOrElse { vault.rootPath }
 
 internal fun writeTextAtomically(target: File, content: String): File {
     val parent = target.parentFile ?: error("Target file has no parent directory: ${target.path}")

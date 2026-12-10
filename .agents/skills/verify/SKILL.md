@@ -5,7 +5,7 @@ description: Launch and drive FitLog on the existing Pixel_10 by default, with a
 
 # Verify FitLog
 
-The primary surface is the native Jetpack Compose Android app, `com.example.fitlog/.app.MainActivity`. There is no web server, login, or seed requirement for local training records. Read [the feature index](features/README.md) and the relevant journey before driving. This skill uses Android CLI accessibility inspection and ADB input, not internal ViewModel setters.
+The primary surface is the native Jetpack Compose Android app, `com.example.fitlog/.MainActivity`. There is no web server, login, or seed requirement for local training records. Read [the feature index](features/README.md) and the relevant journey before driving. This skill uses Android CLI accessibility inspection and ADB input, not internal ViewModel setters.
 
 ## Launch
 

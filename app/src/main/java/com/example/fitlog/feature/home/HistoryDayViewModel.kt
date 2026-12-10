@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -32,6 +33,7 @@ class HistoryDayViewModel(
 
     private var activeVault: Vault? = null
     private var loadJob: Job? = null
+    private var observerJob: Job? = null
 
     init {
         if (targetDate == null) {
@@ -48,12 +50,15 @@ class HistoryDayViewModel(
                         is VaultStatus.Ready -> {
                             activeVault = status.vault
                             loadDay(status.vault, targetDate)
+                            observeDayChanges(status.vault, targetDate)
                         }
                         VaultStatus.Checking -> {
                             _uiState.update { it.copy(isLoading = true) }
                         }
                         VaultStatus.None, is VaultStatus.Unavailable -> {
                             activeVault = null
+                            loadJob?.cancel()
+                            observerJob?.cancel()
                             _uiState.update {
                                 it.copy(
                                     isLoading = false,
@@ -117,6 +122,17 @@ class HistoryDayViewModel(
                     )
                 }
             }
+        }
+    }
+
+    private fun observeDayChanges(vault: Vault, date: DiaryDate) {
+        observerJob?.cancel()
+        observerJob = viewModelScope.launch {
+            diaryFileStore.observeChanges(vault)
+                .filter { it == date }
+                .collect {
+                    loadDay(vault, date)
+                }
         }
     }
 

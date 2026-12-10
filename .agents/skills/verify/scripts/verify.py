@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[4]
 PACKAGE = 'com.example.fitlog'
-COMPONENT = PACKAGE + '/.app.MainActivity'
+COMPONENT = PACKAGE + '/.MainActivity'
 
 
 class Driver:
@@ -164,7 +164,7 @@ class Driver:
             if install:
                 self.build()
                 self.android_run('run', '--device', serial, '--apks', self.state['apk'],
-                                 '--activity', PACKAGE + '.app.MainActivity', timeout=120)
+                                 '--activity', PACKAGE + '.MainActivity', timeout=120)
                 if self.installed_digest() != self.state['apk_sha256']:
                     raise RuntimeError('Installed APK does not match the built artifact.')
             else:
@@ -267,7 +267,7 @@ class Driver:
             self.owner()
             self.adb_run('shell', 'input', 'keyevent', '82')
             self.android_run('run', '--device', self.state['serial'], '--apks', self.state['apk'],
-                             '--activity', PACKAGE + '.app.MainActivity', timeout=120)
+                             '--activity', PACKAGE + '.MainActivity', timeout=120)
             self.wait('Record training', 60)
             self.doctor()
             self.log(checkpoint='launch-ready', result='PASS')

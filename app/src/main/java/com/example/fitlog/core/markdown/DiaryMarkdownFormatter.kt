@@ -28,6 +28,15 @@ object DiaryMarkdownFormatter {
         }
     }
 
+    fun formatSetGroupCapsule(group: SetGroup): String {
+        val loadPrefix = formatLoadPrefix(group.load)
+        val repsPart = when (val reps = group.reps) {
+            is RepsSpec.Uniform -> "${reps.reps}次 ${group.sets}组"
+            is RepsSpec.PerSet -> "${reps.counts.joinToString("/")}次 ${group.sets}组"
+        }
+        return if (loadPrefix.isEmpty()) repsPart else "$loadPrefix / $repsPart"
+    }
+
     fun formatExerciseSummary(entry: ExerciseEntry): String =
         entry.groups.joinToString(" + ") { formatSetGroup(it) }
 
@@ -57,7 +66,7 @@ object DiaryMarkdownFormatter {
     }
 
     fun mergeIntoExisting(existingContent: String, draft: DiaryDraft): String {
-        val newBodyLines = buildBodyLines(draft)
+        val newBodyLines = buildManagedBodyLines(draft)
         if (newBodyLines.isEmpty()) return existingContent
 
         val existingLineSet = existingContent
@@ -93,24 +102,50 @@ object DiaryMarkdownFormatter {
 
     private fun buildFrontmatter(draft: DiaryDraft): String? {
         val tag = draft.focus?.tag?.trim().orEmpty()
-        if (tag.isEmpty()) return null
-        return "---\ntags:\n  - $tag\n---"
+        val mood = draft.mood?.trim().orEmpty()
+        val extras = draft.extraFrontmatterLines.filter { it.isNotBlank() }
+
+        if (tag.isEmpty() && mood.isEmpty() && extras.isEmpty()) return null
+
+        val lines = buildList {
+            add("---")
+            if (tag.isNotEmpty()) {
+                add("tags:")
+                add("  - $tag")
+            }
+            if (mood.isNotEmpty()) {
+                add("mood: $mood")
+            }
+            extras.forEach { add(it) }
+            add("---")
+        }
+        return lines.joinToString("\n")
     }
 
     private fun buildBodyLines(draft: DiaryDraft): List<String> = buildList {
-        draft.notes.forEach { note ->
-            val trimmed = note.trim()
-            if (trimmed.isNotEmpty()) {
-                add("- $trimmed")
-            }
+        addAll(buildManagedBodyLines(draft))
+        draft.preservedExternalLines.forEach { line ->
+            if (line.isNotBlank()) add(line)
         }
+    }
+
+    private fun buildManagedBodyLines(draft: DiaryDraft): List<String> = buildList {
+        draft.note
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+            .lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .forEach { line ->
+                add("- $line")
+            }
         draft.exercises.forEach { entry ->
             add(formatExerciseLine(entry))
         }
     }
 
-    private fun formatLoadPrefix(load: Load): String = when (load) {
-        Load.Bodyweight -> ""
+    fun formatLoadPrefix(load: Load): String = when (load) {
+        Load.Bodyweight -> "自重"
         is Load.Weighted -> {
             val unitSuffix = when (load.unit) {
                 WeightUnit.KG -> "kg"
@@ -120,9 +155,10 @@ object DiaryMarkdownFormatter {
             when (load.basis) {
                 WeightBasis.TOTAL -> weightText
                 WeightBasis.PER_SIDE -> "单边 $weightText"
-                WeightBasis.ADDED -> "负重 $weightText"
+                WeightBasis.ADDED, WeightBasis.BODYWEIGHT -> {
+                    if (load.amount <= 0.0) "自重" else "自重+$weightText"
+                }
                 WeightBasis.ASSISTED -> "辅助 $weightText"
-                WeightBasis.BODYWEIGHT -> if (load.amount == 0.0) "" else weightText
             }
         }
     }

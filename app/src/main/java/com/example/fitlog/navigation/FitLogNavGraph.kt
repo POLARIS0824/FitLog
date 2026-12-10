@@ -143,6 +143,7 @@ fun FitLogNavGraph(
                             app.vaults,
                             app.diaryFiles,
                             app.exerciseCatalog,
+                            app.todayPreferences,
                         ),
                     ),
                     onOpenCalendar = { pushRoute(FitLogRoute.Calendar) },

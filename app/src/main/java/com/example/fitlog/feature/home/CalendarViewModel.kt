@@ -28,6 +28,7 @@ class CalendarViewModel(
 
     private var activeVault: Vault? = null
     private var loadJob: Job? = null
+    private var observerJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -48,6 +49,7 @@ class CalendarViewModel(
                         }
                         if (changed || _uiState.value.isLoading) {
                             loadVault(status.vault, isRefresh = false)
+                            observeVaultChanges(status.vault)
                         }
                     }
                     VaultStatus.Checking -> {
@@ -55,6 +57,8 @@ class CalendarViewModel(
                     }
                     VaultStatus.None, is VaultStatus.Unavailable -> {
                         activeVault = null
+                        loadJob?.cancel()
+                        observerJob?.cancel()
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -73,6 +77,15 @@ class CalendarViewModel(
         vaults.refresh()
         val vault = (vaults.status.value as? VaultStatus.Ready)?.vault ?: activeVault ?: return
         loadVault(vault, isRefresh = true)
+    }
+
+    private fun observeVaultChanges(vault: Vault) {
+        observerJob?.cancel()
+        observerJob = viewModelScope.launch {
+            diaryFileStore.observeChanges(vault).collect {
+                loadVault(vault, isRefresh = false)
+            }
+        }
     }
 
     private fun loadVault(vault: Vault, isRefresh: Boolean) {

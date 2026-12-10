@@ -193,7 +193,7 @@ class DeviceLifecycleTest(unittest.TestCase):
         driver = self.session()
         driver.state.update(apk_sha256='expected', head='test')
         driver.owner = Mock()
-        driver.adb_run = Mock(side_effect=['1', '123', 'mResumedActivity com.example.fitlog/.app.MainActivity'])
+        driver.adb_run = Mock(side_effect=['1', '123', 'mResumedActivity com.example.fitlog/.MainActivity'])
         driver.installed_digest = Mock(return_value='replaced')
         with self.assertRaisesRegex(RuntimeError, 'Doctor failed'):
             driver.doctor()
@@ -209,6 +209,21 @@ class DeviceLifecycleTest(unittest.TestCase):
             driver.doctor()
         driver.doctor(allow_picker=True)
         self.assertTrue(json.loads((driver.evidence / 'doctor.json').read_text())['allow_picker'])
+
+    def test_component_matches_android_manifest(self):
+        import xml.etree.ElementTree as ET
+        repo_root = Path(__file__).resolve().parents[4]
+        manifest = repo_root / 'app' / 'src' / 'main' / 'AndroidManifest.xml'
+        tree = ET.parse(manifest)
+        ns = {'android': 'http://schemas.android.com/apk/res/android'}
+        launcher_activities = [
+            act.attrib.get('{http://schemas.android.com/apk/res/android}name')
+            for act in tree.findall('.//activity')
+            if act.find(".//action[@android:name='android.intent.action.MAIN']", ns) is not None
+        ]
+        self.assertEqual(len(launcher_activities), 1)
+        expected_component = f"{verify.PACKAGE}/{launcher_activities[0]}"
+        self.assertEqual(verify.COMPONENT, expected_component)
 
 
 if __name__ == '__main__':

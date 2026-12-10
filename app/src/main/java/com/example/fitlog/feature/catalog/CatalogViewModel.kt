@@ -19,6 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -50,7 +51,7 @@ class CatalogViewModel(
                             }
                         }
                         if (changed || _uiState.value.isLoading) {
-                            loadCatalog(status.vault)
+                            observeCatalog(status.vault)
                         }
                     }
                     VaultStatus.Checking -> {
@@ -58,6 +59,7 @@ class CatalogViewModel(
                     }
                     VaultStatus.None, is VaultStatus.Unavailable -> {
                         activeVault = null
+                        loadJob?.cancel()
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -75,7 +77,7 @@ class CatalogViewModel(
     fun retry() {
         vaults.refresh()
         val vault = currentVault() ?: return
-        loadCatalog(vault)
+        observeCatalog(vault)
     }
 
     fun onQueryChange(query: String) {
@@ -176,7 +178,7 @@ class CatalogViewModel(
     private fun currentVault(): Vault? =
         (vaults.status.value as? VaultStatus.Ready)?.vault ?: activeVault
 
-    private fun loadCatalog(vault: Vault) {
+    private fun observeCatalog(vault: Vault) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _uiState.update { state ->
@@ -185,25 +187,25 @@ class CatalogViewModel(
                     errorMessage = null,
                 )
             }
-            try {
-                val exercises = exerciseCatalogStore.ensureInitialized(vault)
-                _uiState.update { state ->
-                    state.copy(
-                        isLoading = false,
-                        exercises = exercises,
-                        errorMessage = null,
-                    )
+            exerciseCatalogStore.observe(vault)
+                .catch { e ->
+                    if (e is CancellationException) throw e
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoading = false,
+                            errorMessage = e.message.orEmpty(),
+                        )
+                    }
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _uiState.update { state ->
-                    state.copy(
-                        isLoading = false,
-                        errorMessage = e.message.orEmpty(),
-                    )
+                .collect { exercises ->
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoading = false,
+                            exercises = exercises,
+                            errorMessage = null,
+                        )
+                    }
                 }
-            }
         }
     }
 

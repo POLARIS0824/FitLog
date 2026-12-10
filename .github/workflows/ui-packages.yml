@@ -68,13 +68,11 @@ jobs:
           cd dist
           sha256sum FitLog-debug.apk FitLog-release.apk > SHA256SUMS.txt
           python3 - <<'PYMETA'
-          import json, os, pathlib, tomllib
-          version = tomllib.loads(pathlib.Path('../gradle/libs.versions.toml').read_text())['versions']['okhttpBom']
-          metadata = {'commit': os.environ['GITHUB_SHA'], 'tag': os.environ['GITHUB_REF_NAME'], 'okhttp': version}
+          import json, os, pathlib
+          metadata = {'commit': os.environ['GITHUB_SHA'], 'tag': os.environ['GITHUB_REF_NAME']}
           pathlib.Path('build-info.json').write_text(json.dumps(metadata, indent=2) + '\n')
           pathlib.Path('release-notes.md').write_text(
               f"Built from {metadata['tag']} at commit {metadata['commit']}.\n\n"
-              f"OkHttp: {version}.\n\n"
               "Packages: FitLog-debug.apk and FitLog-release.apk.\n"
               "Validation: JVM test task, Debug and Release builds, and lint completed.\n"
               "Release uses the project's configured debug signing key, with R8 and resource shrinking enabled.\n"
