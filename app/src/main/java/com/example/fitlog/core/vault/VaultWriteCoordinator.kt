@@ -18,8 +18,10 @@ internal object VaultWriteCoordinator {
 
     suspend fun <T> write(vault: Vault, block: suspend () -> T): T {
         val key = canonicalVaultKey(vault)
-        return gates.computeIfAbsent(key) { Mutex() }.withLock {
-            withContext(Dispatchers.IO + NonCancellable) { block() }
+        return withContext(Dispatchers.IO + NonCancellable) {
+            gates.computeIfAbsent(key) { Mutex() }.withLock {
+                block()
+            }
         }
     }
 }

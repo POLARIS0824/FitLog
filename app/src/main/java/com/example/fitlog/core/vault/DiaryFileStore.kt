@@ -35,10 +35,9 @@ class DiaryFileStore {
         root.listFiles()
             .orEmpty()
             .asSequence()
-            .filter { it.isFile && it.name.endsWith(MARKDOWN_SUFFIX) && it.length() > 0L }
+            .filter { it.isFile && it.length() > 0L }
             .mapNotNull { file ->
-                val stem = file.name.removeSuffix(MARKDOWN_SUFFIX)
-                val date = DiaryDate.parseOrNull(stem) ?: return@mapNotNull null
+                val date = DiaryDate.fromFileName(file.name) ?: return@mapNotNull null
                 val raw = file.readText(Charsets.UTF_8)
                 if (raw.isBlank()) return@mapNotNull null
                 DiaryFileEntry(
