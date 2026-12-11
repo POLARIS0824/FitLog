@@ -1,5 +1,6 @@
 package com.example.fitlog.feature.today
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -8,32 +9,62 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.requireDensity
+import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
+import androidx.compose.ui.relocation.bringIntoView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.fitlog.R
 import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.DiaryDraft
 import com.example.fitlog.core.model.ExerciseDefinition
@@ -52,41 +83,35 @@ import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.feature.today.components.CustomExerciseDialog
 import com.example.fitlog.feature.today.components.CustomMoodDialog
-import com.example.fitlog.feature.today.components.DateFocusHeader
 import com.example.fitlog.feature.today.components.DeletionUndoBar
 import com.example.fitlog.feature.today.components.EmptyWorkoutCard
 import com.example.fitlog.feature.today.components.ExerciseList
+import com.example.fitlog.feature.today.components.FocusHeader
 import com.example.fitlog.feature.today.components.FocusPickerSheet
 import com.example.fitlog.feature.today.components.NoteSection
 import com.example.fitlog.feature.today.components.QuickKeyboard
 import com.example.fitlog.feature.today.components.RestDayCard
 import com.example.fitlog.feature.today.components.TopBar
-import kotlinx.coroutines.delay
+import kotlin.math.hypot
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
 fun TodayRoute(
     viewModel: TodayViewModel,
-    onOpenCalendar: () -> Unit,
-    onOpenCatalog: () -> Unit,
     onChangeVault: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(state.pendingDeletion) {
-        if (state.pendingDeletion != null) {
-            delay(4_500L)
-            viewModel.dismissPendingDeletion()
-        }
-    }
-
     TodayScreen(
         state = state,
-        onOpenCalendar = onOpenCalendar,
-        onOpenCatalog = onOpenCatalog,
         onChangeVault = onChangeVault,
+        onBack = onBack,
         onOpenFocusPicker = viewModel::openFocusPicker,
-        onCloseFocusPicker = viewModel::closeFocusPicker,
+        onCloseOverlay = viewModel::closeOverlay,
         onSelectFocusPreset = viewModel::selectFocusPreset,
         onSubmitCustomFocus = viewModel::selectCustomFocus,
         onSetRestDay = viewModel::setRestDay,
@@ -100,7 +125,6 @@ fun TodayRoute(
         onSetExercisePickerOpen = viewModel::setExercisePickerOpen,
         onReplaceActiveExercise = viewModel::replaceActiveExercise,
         onOpenCustomExerciseDialog = viewModel::openCustomExerciseDialog,
-        onCloseCustomExerciseDialog = viewModel::closeCustomExerciseDialog,
         onCreateCustomExercise = viewModel::createCustomExercise,
         onSelectLoadMode = viewModel::setActiveLoadMode,
         onFocusField = viewModel::focusField,
@@ -112,10 +136,9 @@ fun TodayRoute(
         onStepField = viewModel::stepActiveField,
         onDismissKeyboard = viewModel::dismissKeyboard,
         onNoteChange = viewModel::updateNote,
+        onNoteFocusLost = viewModel::flushPendingSave,
         onToggleMood = viewModel::toggleMood,
-        onSelectMoodPreset = viewModel::selectMoodPreset,
         onOpenCustomMoodDialog = viewModel::openCustomMoodDialog,
-        onCloseCustomMoodDialog = viewModel::closeCustomMoodDialog,
         onSaveCustomMoodLabels = viewModel::saveCustomMoodLabels,
         onSetMoodBarEnabled = viewModel::setMoodBarEnabled,
         onClearNote = viewModel::clearNote,
@@ -124,14 +147,14 @@ fun TodayRoute(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class, FlowPreview::class)
 @Composable
 private fun TodayScreen(
     state: TodayUiState,
-    onOpenCalendar: () -> Unit,
-    onOpenCatalog: () -> Unit,
     onChangeVault: () -> Unit,
+    onBack: (() -> Unit)?,
     onOpenFocusPicker: () -> Unit,
-    onCloseFocusPicker: () -> Unit,
+    onCloseOverlay: () -> Unit,
     onSelectFocusPreset: (TrainingFocusPreset) -> Unit,
     onSubmitCustomFocus: (String) -> Unit,
     onSetRestDay: () -> Unit,
@@ -145,7 +168,6 @@ private fun TodayScreen(
     onSetExercisePickerOpen: (Boolean) -> Unit,
     onReplaceActiveExercise: (ExerciseDefinition) -> Unit,
     onOpenCustomExerciseDialog: () -> Unit,
-    onCloseCustomExerciseDialog: () -> Unit,
     onCreateCustomExercise: (String, WeightBasis) -> Unit,
     onSelectLoadMode: (LoadMode) -> Unit,
     onFocusField: (EntryField) -> Unit,
@@ -157,10 +179,9 @@ private fun TodayScreen(
     onStepField: (Int) -> Unit,
     onDismissKeyboard: () -> Unit,
     onNoteChange: (String) -> Unit,
+    onNoteFocusLost: () -> Unit,
     onToggleMood: (String) -> Unit,
-    onSelectMoodPreset: (List<String>) -> Unit,
     onOpenCustomMoodDialog: () -> Unit,
-    onCloseCustomMoodDialog: () -> Unit,
     onSaveCustomMoodLabels: (List<String>) -> Unit,
     onSetMoodBarEnabled: (Boolean) -> Unit,
     onClearNote: () -> Unit,
@@ -170,81 +191,351 @@ private fun TodayScreen(
     val pageColor = FitLogTokens.colors.page
     val motion = MaterialTheme.motionScheme
     val scrollState = rememberScrollState()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val density = LocalDensity.current
+    val isImeVisible = WindowInsets.isImeVisible
+    val activeExerciseAnchor = remember { BringIntoViewAnchor() }
+    val addButtonAnchor = remember { BringIntoViewAnchor() }
+    val noteCardAnchor = remember { BringIntoViewAnchor() }
 
-    Box(
+    var isNoteFocused by remember { mutableStateOf(false) }
+    val wasImeVisible = remember { BooleanHolder(isImeVisible) }
+    var revealedExerciseId by remember { mutableStateOf<String?>(null) }
+    val scrollViewportHeightPx = remember { mutableIntStateOf(0) }
+    val isUserDragging = remember { BooleanHolder(false) }
+
+    val activeEditor = state.activeEditor
+    val suggestedExercises = remember(state.catalog, state.draft.focus, state.draft.isRestDay) {
+        state.suggestedExercises
+    }
+    val undoBarGradient = remember(pageColor) {
+        Brush.verticalGradient(
+            colors = listOf(Color.Transparent, pageColor),
+        )
+    }
+    val inputSource = resolveInputSource(
+        isNoteFocused = isNoteFocused,
+        isImeVisible = isImeVisible,
+        isKeyboardVisible = state.isKeyboardVisible,
+    )
+    val scrollTarget = resolveScrollIntoViewTarget(
+        inputSource = inputSource,
+        exercises = state.draft.exercises,
+        activeExerciseId = activeEditor?.exerciseId,
+    )
+
+    val latestIsKeyboardVisible by rememberUpdatedState(state.isKeyboardVisible)
+    val latestIsNoteFocused by rememberUpdatedState(isNoteFocused)
+    val latestIsImeVisible by rememberUpdatedState(isImeVisible)
+    val latestRevealedExerciseId by rememberUpdatedState(revealedExerciseId)
+    val latestOnDismissKeyboard by rememberUpdatedState(onDismissKeyboard)
+
+    val clearTextInputFocus: () -> Unit = {
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+    }
+
+    SideEffect(state.draft.exercises) {
+        if (revealedExerciseId != null && state.draft.exercises.none { it.localId == revealedExerciseId }) {
+            revealedExerciseId = null
+        }
+    }
+
+    // Mutual exclusion: opening QuickKeyboard clears text focus and hides system IME.
+    SideEffect(state.isKeyboardVisible) {
+        if (state.isKeyboardVisible) {
+            clearTextInputFocus()
+            revealedExerciseId = null
+        }
+    }
+
+    // Opening any overlay collapses swiped rows and clears background note focus.
+    SideEffect(state.overlay) {
+        if (state.overlay !is TodayOverlay.None) {
+            revealedExerciseId = null
+            if (isNoteFocused) {
+                clearTextInputFocus()
+            }
+        }
+    }
+
+    // Sync with system IME visibility:
+    // - IME opening dismisses QuickKeyboard (mutual exclusion)
+    // - IME closing clears note focus so the cursor does not remain stuck
+    SideEffect(isImeVisible) {
+        if (isImeVisible && !wasImeVisible.value) {
+            if (state.isKeyboardVisible && (isNoteFocused || state.overlay !is TodayOverlay.None)) {
+                onDismissKeyboard()
+            }
+        } else if (!isImeVisible && wasImeVisible.value) {
+            if (isNoteFocused) {
+                focusManager.clearFocus(force = true)
+            }
+        }
+        wasImeVisible.value = isImeVisible
+    }
+
+    LaunchedEffect(scrollState) {
+        val dragInteractions = mutableListOf<DragInteraction.Start>()
+        scrollState.interactionSource.interactions.collect { interaction ->
+            when (interaction) {
+                is DragInteraction.Start -> dragInteractions.add(interaction)
+                is DragInteraction.Stop -> dragInteractions.remove(interaction.start)
+                is DragInteraction.Cancel -> dragInteractions.remove(interaction.start)
+            }
+            isUserDragging.value = dragInteractions.isNotEmpty()
+        }
+    }
+
+    // Unified scroll-into-view for both QuickKeyboard and system IME with 12.dp bottom clearance.
+    val clearancePx = with(density) { KeyboardClearanceDp.toPx() }
+    LaunchedEffect(
+        scrollTarget,
+        activeEditor?.exerciseId,
+        state.draft.exercises.size,
+        state.isMoodBarEnabled,
+    ) {
+        if (scrollTarget == ScrollIntoViewTarget.None) return@LaunchedEffect
+        if (scrollTarget == ScrollIntoViewTarget.DailyNoteCard) {
+            // Follow IME viewport shrinking frame-by-frame without debounce so the entire note
+            // card + 12.dp clearance rises in a single smooth motion instead of two separate lifts.
+            var lastViewportHeight = scrollViewportHeightPx.intValue
+            var lastCardHeight = noteCardAnchor.heightPx
+            snapshotFlow {
+                Triple(
+                    scrollViewportHeightPx.intValue,
+                    latestIsImeVisible,
+                    noteCardAnchor.heightPx,
+                )
+            }
+                .distinctUntilChanged()
+                .collect { (viewportHeight, imeVisible, cardHeight) ->
+                    val viewportShrank = viewportHeight in 1 until lastViewportHeight
+                    val cardGrew = cardHeight > lastCardHeight && lastCardHeight > 0
+                    lastViewportHeight = viewportHeight
+                    lastCardHeight = cardHeight
+
+                    if (!imeVisible || isUserDragging.value) return@collect
+
+                    if (viewportShrank) {
+                        val targetScroll = scrollState.maxValue
+                        if (scrollState.value < targetScroll) {
+                            scrollState.scrollTo(targetScroll)
+                        }
+                    } else if (cardGrew) {
+                        noteCardAnchor.bringIntoView(clearancePx)
+                    }
+                }
+        } else {
+            val anchor = when (scrollTarget) {
+                ScrollIntoViewTarget.ActiveExercise -> activeExerciseAnchor
+                ScrollIntoViewTarget.AddExerciseButton -> addButtonAnchor
+                ScrollIntoViewTarget.DailyNoteCard,
+                ScrollIntoViewTarget.None,
+                -> null
+            } ?: return@LaunchedEffect
+            snapshotFlow {
+                Pair(
+                    scrollViewportHeightPx.intValue,
+                    anchor.heightPx,
+                )
+            }
+                .distinctUntilChanged()
+                .debounce(60L)
+                .collect {
+                    if (!scrollState.isScrollInProgress) {
+                        anchor.bringIntoView(clearancePx)
+                    }
+                }
+        }
+    }
+
+    val hasBackTarget = activeEditor?.isExercisePickerOpen == true ||
+        state.isKeyboardVisible ||
+        isNoteFocused ||
+        revealedExerciseId != null
+
+    BackHandler(enabled = hasBackTarget) {
+        when {
+            activeEditor?.isExercisePickerOpen == true -> onSetExercisePickerOpen(false)
+            state.isKeyboardVisible -> onDismissKeyboard()
+            isNoteFocused -> clearTextInputFocus()
+            revealedExerciseId != null -> revealedExerciseId = null
+        }
+    }
+
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
+    Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .background(pageColor)
-            .statusBarsPadding()
-            .imePadding(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = PageMaxWidth),
-        ) {
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = pageColor,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
             TopBar(
-                onOpenCalendar = onOpenCalendar,
-                onOpenCatalog = onOpenCatalog,
-                onChangeVault = onChangeVault,
+                date = state.draft.date,
+                onChangeVault = {
+                    clearTextInputFocus()
+                    onChangeVault()
+                },
+                onBack = onBack,
+                scrollBehavior = scrollBehavior,
             )
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = PageMaxWidth)
+                    .padding(top = innerPadding.calculateTopPadding())
+                    .imePadding(),
+            ) {
 
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .onSizeChanged { scrollViewportHeightPx.intValue = it.height }
                     .verticalScroll(scrollState)
-                    .padding(horizontal = 16.dp),
+                    .pointerInput(Unit) {
+                        val maxTapSlop = viewConfiguration.touchSlop * 0.5f
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val downPos = down.position
+                            val downTime = down.uptimeMillis
+                            val startScroll = scrollState.value
+                            var cancelled = down.isConsumed || scrollState.isScrollInProgress
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Final)
+                                if (event.changes.size > 1) {
+                                    cancelled = true
+                                }
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                    ?: event.changes.firstOrNull()
+                                    ?: break
+                                if (change.isConsumed || scrollState.isScrollInProgress || scrollState.value != startScroll) {
+                                    cancelled = true
+                                }
+                                val distance = hypot(
+                                    (change.position.x - downPos.x).toDouble(),
+                                    (change.position.y - downPos.y).toDouble(),
+                                ).toFloat()
+                                if (distance > maxTapSlop) {
+                                    cancelled = true
+                                }
+                                if (!change.pressed) {
+                                    val isShortTap = change.uptimeMillis - downTime < 300L
+                                    if (!cancelled && isShortTap) {
+                                        if (latestIsNoteFocused) {
+                                            clearTextInputFocus()
+                                        }
+                                        if (latestIsKeyboardVisible) {
+                                            latestOnDismissKeyboard()
+                                        }
+                                        if (latestRevealedExerciseId != null) {
+                                            revealedExerciseId = null
+                                        }
+                                    }
+                                    break
+                                }
+                            }
+                        }
+                    }
+                    .then(
+                        if (isImeVisible || state.isKeyboardVisible) {
+                            Modifier.padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                bottom = KeyboardClearanceDp,
+                            )
+                        } else {
+                            Modifier
+                                .navigationBarsPadding()
+                                .padding(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    bottom = 96.dp,
+                                )
+                        },
+                    ),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                state.errorMessage?.takeIf { it.isNotBlank() }?.let { message ->
+                state.error?.let { error ->
+                    val message = when (error) {
+                        TodayError.Generic -> stringResource(R.string.today_error_generic)
+                        is TodayError.Message -> error.text
+                    }
                     ErrorBanner(
                         message = message,
                         actions = {
                             ErrorBannerAction(
-                                label = "关闭",
+                                label = stringResource(R.string.common_dismiss),
                                 onClick = onClearError,
                             )
                         },
                     )
                 }
 
-                DateFocusHeader(
-                    date = state.draft.date,
+                FocusHeader(
                     focus = state.draft.focus,
-                    onOpenFocusPicker = onOpenFocusPicker,
+                    onOpenFocusPicker = {
+                        clearTextInputFocus()
+                        onOpenFocusPicker()
+                    },
                 )
 
-                val dayBodyMode = when {
-                    state.draft.isRestDay -> 0
-                    state.isEmptyWorkoutDay -> 1
-                    else -> 2
-                }
                 AnimatedContent(
-                    targetState = dayBodyMode,
+                    targetState = state.dayBodyMode,
                     transitionSpec = {
                         fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
                     },
                     label = "day_body",
                 ) { mode ->
                     when (mode) {
-                        0 -> RestDayCard(
-                            onSwitchToTraining = onSwitchFromRestToTraining,
+                        DayBodyMode.RestDay -> RestDayCard(
+                            onSwitchToTraining = {
+                                clearTextInputFocus()
+                                onSwitchFromRestToTraining()
+                            },
                         )
-                        1 -> EmptyWorkoutCard(
-                            onAddFirstExercise = onAddExercise,
-                            onSetRestDay = onSetRestDay,
+                        DayBodyMode.EmptyWorkout -> EmptyWorkoutCard(
+                            onAddFirstExercise = {
+                                clearTextInputFocus()
+                                onAddExercise()
+                            },
+                            onSetRestDay = {
+                                clearTextInputFocus()
+                                onSetRestDay()
+                            },
                         )
-                        else -> ExerciseList(
+                        DayBodyMode.Exercises -> ExerciseList(
                             exercises = state.draft.exercises,
-                            activeExerciseId = state.activeExerciseId,
-                            activeGroupIndex = state.activeGroupIndex,
-                            onSelectExercise = onSelectExercise,
-                            onSelectGroup = onSelectGroup,
+                            activeExerciseId = activeEditor?.exerciseId,
+                            activeGroupIndex = activeEditor?.groupIndex ?: 0,
+                            activeRowModifier = activeExerciseAnchor.modifier(),
+                            addButtonModifier = addButtonAnchor.modifier(),
+                            revealedExerciseId = revealedExerciseId,
+                            onRevealedExerciseIdChange = { revealedExerciseId = it },
+                            onSelectExercise = { localId ->
+                                clearTextInputFocus()
+                                onSelectExercise(localId)
+                            },
+                            onSelectGroup = { localId, groupIndex ->
+                                clearTextInputFocus()
+                                onSelectGroup(localId, groupIndex)
+                            },
                             onRemoveGroup = onRemoveGroup,
                             onDeleteExercise = onDeleteExercise,
-                            onAddExercise = onAddExercise,
+                            onAddExercise = {
+                                clearTextInputFocus()
+                                onAddExercise()
+                            },
                         )
                     }
                 }
@@ -256,24 +547,42 @@ private fun TodayScreen(
                     persistentMoodLabels = state.persistentMoodLabels,
                     isRestDay = state.draft.isRestDay,
                     onNoteChange = onNoteChange,
-                    onToggleMood = onToggleMood,
-                    onSelectMoodPreset = onSelectMoodPreset,
-                    onOpenCustomMoodDialog = onOpenCustomMoodDialog,
-                    onSetMoodBarEnabled = onSetMoodBarEnabled,
-                    onClearNote = onClearNote,
-                )
-
-                Spacer(
-                    modifier = Modifier.height(
-                        if (state.isKeyboardVisible) 24.dp else 96.dp,
-                    ),
+                    onNoteFocusChanged = { focused ->
+                        val wasFocused = isNoteFocused
+                        isNoteFocused = focused
+                        if (focused) {
+                            revealedExerciseId = null
+                            if (state.isKeyboardVisible) {
+                                onDismissKeyboard()
+                            }
+                        } else if (wasFocused) {
+                            onNoteFocusLost()
+                        }
+                    },
+                    onToggleMood = { label ->
+                        clearTextInputFocus()
+                        onToggleMood(label)
+                    },
+                    onOpenCustomMoodDialog = {
+                        clearTextInputFocus()
+                        onOpenCustomMoodDialog()
+                    },
+                    onSetMoodBarEnabled = { enabled ->
+                        clearTextInputFocus()
+                        onSetMoodBarEnabled(enabled)
+                    },
+                    onClearNote = {
+                        clearTextInputFocus()
+                        onClearNote()
+                    },
+                    cardModifier = noteCardAnchor
+                        .modifier()
+                        .expandChildBringIntoView(extraBottom = KeyboardClearanceDp),
                 )
             }
 
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding(),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 AnimatedVisibility(
                     visible = state.pendingDeletion != null,
@@ -281,46 +590,45 @@ private fun TodayScreen(
                     exit = fadeOut(motion.fastEffectsSpec()) + slideOutVertically(motion.fastSpatialSpec()) { it / 2 },
                 ) {
                     val deletedName = state.pendingDeletion?.entry?.canonicalName.orEmpty()
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(Color.Transparent, pageColor),
-                                ),
-                            )
-                            .padding(
-                                PaddingValues(
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    top = 8.dp,
-                                    bottom = if (state.isKeyboardVisible) 8.dp else 16.dp,
-                                ),
-                            ),
-                    ) {
-                        DeletionUndoBar(
-                            exerciseName = deletedName,
-                            onUndo = onUndoDelete,
+                    val undoBarModifier = Modifier
+                        .fillMaxWidth()
+                        .background(undoBarGradient)
+                        .then(
+                            if (state.isKeyboardVisible || isImeVisible) {
+                                Modifier
+                            } else {
+                                Modifier.navigationBarsPadding()
+                            },
                         )
-                    }
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 8.dp,
+                            bottom = if (state.isKeyboardVisible) 8.dp else 16.dp,
+                        )
+                    DeletionUndoBar(
+                        exerciseName = deletedName,
+                        onUndo = onUndoDelete,
+                        modifier = undoBarModifier,
+                    )
                 }
 
                 val activeExercise = state.activeExercise
                 val activeGroup = state.activeGroup
                 AnimatedVisibility(
-                    visible = state.isKeyboardVisible && activeExercise != null && activeGroup != null,
+                    visible = state.isKeyboardVisible && activeEditor != null && activeExercise != null && activeGroup != null,
                     enter = fadeIn(motion.defaultEffectsSpec()) + slideInVertically(motion.defaultSpatialSpec()) { it },
                     exit = fadeOut(motion.fastEffectsSpec()) + slideOutVertically(motion.defaultSpatialSpec()) { it },
                 ) {
-                    if (activeExercise != null && activeGroup != null) {
+                    if (activeEditor != null && activeExercise != null && activeGroup != null) {
                         QuickKeyboard(
                             activeExercise = activeExercise,
                             activeGroup = activeGroup,
                             activeLoadMode = state.activeLoadMode,
-                            activeField = state.activeField,
-                            fieldInputBuffer = state.fieldInputBuffer,
-                            isExercisePickerOpen = state.isExercisePickerOpen,
-                            suggestedExercises = state.suggestedExercises,
+                            activeField = activeEditor.field,
+                            fieldInputBuffer = activeEditor.input.text,
+                            isExercisePickerOpen = activeEditor.isExercisePickerOpen,
+                            suggestedExercises = suggestedExercises,
                             onSetExercisePickerOpen = onSetExercisePickerOpen,
                             onSelectExercise = onReplaceActiveExercise,
                             onOpenCustomExerciseDialog = onOpenCustomExerciseDialog,
@@ -337,35 +645,97 @@ private fun TodayScreen(
                     }
                 }
             }
+            }
         }
     }
 
-    if (state.isFocusPickerOpen) {
-        FocusPickerSheet(
+    when (state.overlay) {
+        TodayOverlay.None -> Unit
+        TodayOverlay.FocusPicker -> FocusPickerSheet(
             currentFocus = state.draft.focus,
             onSelectPreset = onSelectFocusPreset,
             onSubmitCustomFocus = onSubmitCustomFocus,
-            onDismiss = onCloseFocusPicker,
+            onDismiss = onCloseOverlay,
         )
-    }
-
-    if (state.isCustomExerciseDialogOpen) {
-        CustomExerciseDialog(
-            onDismiss = onCloseCustomExerciseDialog,
+        TodayOverlay.CustomExercise -> CustomExerciseDialog(
+            onDismiss = onCloseOverlay,
             onConfirm = onCreateCustomExercise,
         )
-    }
-
-    if (state.isCustomMoodDialogOpen) {
-        CustomMoodDialog(
+        TodayOverlay.CustomMood -> CustomMoodDialog(
             currentLabels = state.persistentMoodLabels,
-            onDismiss = onCloseCustomMoodDialog,
+            onDismiss = onCloseOverlay,
             onSave = onSaveCustomMoodLabels,
         )
     }
 }
 
-@Preview(showBackground = true)
+private class BooleanHolder(var value: Boolean)
+
+private class BringIntoViewAnchor {
+    private val requester = BringIntoViewRequester()
+    private var widthPx: Int = 0
+    private val heightPxState = mutableIntStateOf(0)
+
+    val heightPx: Int
+        get() = heightPxState.intValue
+
+    fun modifier(): Modifier = Modifier
+        .onSizeChanged {
+            widthPx = it.width
+            heightPxState.intValue = it.height
+        }
+        .bringIntoViewRequester(requester)
+
+    suspend fun bringIntoView(extraBottomPx: Float) {
+        requester.bringIntoView(
+            computeBringIntoViewRect(
+                widthPx = widthPx,
+                heightPx = heightPxState.intValue,
+                extraBottomPx = extraBottomPx,
+            ),
+        )
+    }
+}
+
+private fun Modifier.expandChildBringIntoView(extraBottom: Dp): Modifier =
+    this then ExpandChildBringIntoViewElement(extraBottom)
+
+private data class ExpandChildBringIntoViewElement(
+    val extraBottom: Dp,
+) : ModifierNodeElement<ExpandChildBringIntoViewNode>() {
+    override fun create(): ExpandChildBringIntoViewNode =
+        ExpandChildBringIntoViewNode(extraBottom)
+
+    override fun update(node: ExpandChildBringIntoViewNode) {
+        node.extraBottom = extraBottom
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "expandChildBringIntoView"
+        properties["extraBottom"] = extraBottom
+    }
+}
+
+private class ExpandChildBringIntoViewNode(
+    var extraBottom: Dp,
+) : Modifier.Node(), BringIntoViewModifierNode {
+    override suspend fun bringIntoView(
+        childCoordinates: LayoutCoordinates,
+        boundsProvider: () -> androidx.compose.ui.geometry.Rect?,
+    ) {
+        val extraBottomPx = with(requireDensity()) { extraBottom.toPx() }
+        bringIntoView {
+            val size = requireLayoutCoordinates().size
+            computeBringIntoViewRect(
+                widthPx = size.width,
+                heightPx = size.height,
+                extraBottomPx = extraBottomPx,
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, locale = "zh-rCN")
 @Composable
 private fun TodayScreenPreview() {
     val sampleCatalog = listOf(
@@ -420,7 +790,7 @@ private fun TodayScreenPreview() {
                 isLoading = false,
                 vaultName = "FitLog",
                 draft = DiaryDraft(
-                    date = DiaryDate("2026-04-15"),
+                    date = DiaryDate.fromFileName("2026-12-11.md") ?: DiaryDate("2026-12-11"),
                     focus = TrainingFocus.CHEST_TRICEPS,
                     mood = "状态很好",
                     exercises = sampleExercises,
@@ -428,11 +798,10 @@ private fun TodayScreenPreview() {
                 ),
                 catalog = sampleCatalog,
             ),
-            onOpenCalendar = {},
-            onOpenCatalog = {},
             onChangeVault = {},
+            onBack = {},
             onOpenFocusPicker = {},
-            onCloseFocusPicker = {},
+            onCloseOverlay = {},
             onSelectFocusPreset = {},
             onSubmitCustomFocus = {},
             onSetRestDay = {},
@@ -446,7 +815,6 @@ private fun TodayScreenPreview() {
             onSetExercisePickerOpen = {},
             onReplaceActiveExercise = {},
             onOpenCustomExerciseDialog = {},
-            onCloseCustomExerciseDialog = {},
             onCreateCustomExercise = { _, _ -> },
             onSelectLoadMode = {},
             onFocusField = {},
@@ -458,10 +826,9 @@ private fun TodayScreenPreview() {
             onStepField = {},
             onDismissKeyboard = {},
             onNoteChange = {},
+            onNoteFocusLost = {},
             onToggleMood = {},
-            onSelectMoodPreset = {},
             onOpenCustomMoodDialog = {},
-            onCloseCustomMoodDialog = {},
             onSaveCustomMoodLabels = {},
             onSetMoodBarEnabled = {},
             onClearNote = {},

@@ -5,14 +5,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonShapes
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -22,17 +21,27 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.fitlog.R
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
+import com.example.fitlog.core.ui.theme.TABULAR_FIGURES
 import com.example.fitlog.feature.today.EntryField
 
-private val KeyHeight = 44.dp
+private val KeyHeight = 52.dp
+private val KeySpacing = 8.dp
 
 @Composable
 internal fun NumericKeypad(
@@ -45,55 +54,84 @@ internal fun NumericKeypad(
     onFinish: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    val isDark = scheme.surface.luminance() < 0.5f
+    val keyContainerColor = if (isDark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest
     val isWeightField = activeField == EntryField.WEIGHT
     val plusLabel = if (isWeightField) "+2.5" else "+1"
     val minusLabel = if (isWeightField) "-2.5" else "-1"
+    val keyShapes = ButtonDefaults.shapes(
+        shape = MaterialTheme.shapes.large,
+        pressedShape = MaterialTheme.shapes.medium,
+    )
+    val iconKeyShapes = IconButtonDefaults.shapes(
+        shape = MaterialTheme.shapes.large,
+        pressedShape = MaterialTheme.shapes.medium,
+    )
+    val keypadNumStyle = MaterialTheme.typography.titleLargeEmphasized.copy(
+        fontSize = 22.sp,
+        lineHeight = 24.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = TABULAR_FIGURES,
+    )
+    val handleDigitInput: (Char) -> Unit = { digit ->
+        haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+        onInputDigit(digit)
+    }
+    val handleStepInput: (Int) -> Unit = { direction ->
+        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        onStepField(direction)
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(KeySpacing),
     ) {
         // Row 1: 1, 2, 3, +step
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(KeySpacing),
         ) {
-            DigitKey('1', onInputDigit, Modifier.weight(1f))
-            DigitKey('2', onInputDigit, Modifier.weight(1f))
-            DigitKey('3', onInputDigit, Modifier.weight(1f))
-            StepKey(plusLabel, { onStepField(1) }, Modifier.weight(1f))
+            DigitKey('1', keyContainerColor, keyShapes, keypadNumStyle, handleDigitInput, Modifier.weight(1f))
+            DigitKey('2', keyContainerColor, keyShapes, keypadNumStyle, handleDigitInput, Modifier.weight(1f))
+            DigitKey('3', keyContainerColor, keyShapes, keypadNumStyle, handleDigitInput, Modifier.weight(1f))
+            StepKey(plusLabel, keyShapes, { handleStepInput(1) }, Modifier.weight(1f))
         }
 
         // Row 2: 4, 5, 6, -step
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(KeySpacing),
         ) {
-            DigitKey('4', onInputDigit, Modifier.weight(1f))
-            DigitKey('5', onInputDigit, Modifier.weight(1f))
-            DigitKey('6', onInputDigit, Modifier.weight(1f))
-            StepKey(minusLabel, { onStepField(-1) }, Modifier.weight(1f))
+            DigitKey('4', keyContainerColor, keyShapes, keypadNumStyle, handleDigitInput, Modifier.weight(1f))
+            DigitKey('5', keyContainerColor, keyShapes, keypadNumStyle, handleDigitInput, Modifier.weight(1f))
+            DigitKey('6', keyContainerColor, keyShapes, keypadNumStyle, handleDigitInput, Modifier.weight(1f))
+            StepKey(minusLabel, keyShapes, { handleStepInput(-1) }, Modifier.weight(1f))
         }
 
         // Row 3: 7, 8, 9, Backspace
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(KeySpacing),
         ) {
-            DigitKey('7', onInputDigit, Modifier.weight(1f))
-            DigitKey('8', onInputDigit, Modifier.weight(1f))
-            DigitKey('9', onInputDigit, Modifier.weight(1f))
+            DigitKey('7', keyContainerColor, keyShapes, keypadNumStyle, handleDigitInput, Modifier.weight(1f))
+            DigitKey('8', keyContainerColor, keyShapes, keypadNumStyle, handleDigitInput, Modifier.weight(1f))
+            DigitKey('9', keyContainerColor, keyShapes, keypadNumStyle, handleDigitInput, Modifier.weight(1f))
+            val backspaceDesc = stringResource(R.string.today_cd_backspace)
             FilledTonalIconButton(
-                onClick = onBackspace,
-                shapes = IconButtonDefaults.shapes(),
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                    onBackspace()
+                },
+                shapes = iconKeyShapes,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = FitLogTokens.colors.card,
-                    contentColor = scheme.onSurfaceVariant,
+                    containerColor = scheme.secondaryContainer,
+                    contentColor = scheme.onSecondaryContainer,
                 ),
                 modifier = Modifier
                     .weight(1f)
                     .height(KeyHeight)
-                    .semantics { contentDescription = "退格" },
+                    .semantics { contentDescription = backspaceDesc },
             ) {
                 Icon(
                     painter = painterResource(R.drawable.backspace_24px),
@@ -103,20 +141,21 @@ internal fun NumericKeypad(
             }
         }
 
-        // Row 4: '.', 0, 清零, 完成
+        // Row 4: '.', 0, AC, 完成
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(KeySpacing),
         ) {
             FilledTonalButton(
-                onClick = onInputDecimal,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                    onInputDecimal()
+                },
                 enabled = isWeightField,
-                shapes = ButtonDefaults.shapes(),
+                shapes = keyShapes,
                 colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = FitLogTokens.colors.card,
+                    containerColor = keyContainerColor,
                     contentColor = scheme.onSurface,
-                    disabledContainerColor = FitLogTokens.colors.cardInset,
-                    disabledContentColor = scheme.outline,
                 ),
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier
@@ -125,53 +164,55 @@ internal fun NumericKeypad(
             ) {
                 Text(
                     text = ".",
-                    style = MaterialTheme.typography.titleLarge,
+                    style = keypadNumStyle,
                 )
             }
 
-            DigitKey('0', onInputDigit, Modifier.weight(1f))
+            DigitKey('0', keyContainerColor, keyShapes, keypadNumStyle, handleDigitInput, Modifier.weight(1f))
 
+            val clearDesc = stringResource(R.string.common_clear)
             FilledTonalButton(
-                onClick = onClearField,
-                shapes = ButtonDefaults.shapes(),
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onClearField()
+                },
+                shapes = keyShapes,
                 colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = FitLogTokens.colors.card,
-                    contentColor = scheme.onSurfaceVariant,
+                    containerColor = scheme.secondaryContainer,
+                    contentColor = scheme.primary,
                 ),
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .height(KeyHeight),
+                    .height(KeyHeight)
+                    .semantics { contentDescription = clearDesc },
             ) {
                 Text(
-                    text = "清零",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = stringResource(R.string.keypad_clear),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 )
             }
 
-            Button(
-                onClick = onFinish,
-                shapes = ButtonDefaults.shapes(),
-                colors = ButtonDefaults.buttonColors(
+            val doneDesc = stringResource(R.string.common_done)
+            FilledIconButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onFinish()
+                },
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = scheme.primary,
                     contentColor = scheme.onPrimary,
                 ),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .height(KeyHeight),
+                    .height(KeyHeight)
+                    .semantics { contentDescription = doneDesc },
             ) {
                 Icon(
                     painter = painterResource(R.drawable.check_24px),
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "完成",
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    softWrap = false,
+                    modifier = Modifier.size(22.dp),
                 )
             }
         }
@@ -181,15 +222,18 @@ internal fun NumericKeypad(
 @Composable
 private fun DigitKey(
     digit: Char,
+    containerColor: Color,
+    shapes: ButtonShapes,
+    textStyle: TextStyle,
     onInputDigit: (Char) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     FilledTonalButton(
         onClick = { onInputDigit(digit) },
-        shapes = ButtonDefaults.shapes(),
+        shapes = shapes,
         colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = FitLogTokens.colors.card,
+            containerColor = containerColor,
             contentColor = scheme.onSurface,
         ),
         contentPadding = PaddingValues(0.dp),
@@ -197,7 +241,7 @@ private fun DigitKey(
     ) {
         Text(
             text = digit.toString(),
-            style = MaterialTheme.typography.titleLarge,
+            style = textStyle,
         )
     }
 }
@@ -205,13 +249,14 @@ private fun DigitKey(
 @Composable
 private fun StepKey(
     label: String,
+    shapes: ButtonShapes,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     FilledTonalButton(
         onClick = onClick,
-        shapes = ButtonDefaults.shapes(),
+        shapes = shapes,
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = scheme.secondaryContainer,
             contentColor = scheme.onSecondaryContainer,
@@ -221,7 +266,7 @@ private fun StepKey(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TABULAR_FIGURES),
         )
     }
 }

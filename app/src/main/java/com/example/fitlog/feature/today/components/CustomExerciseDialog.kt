@@ -9,17 +9,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -27,11 +28,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,9 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -53,9 +52,6 @@ import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.feature.today.LoadMode
 
-private val DialogSheetRadius = 28.dp
-private val FieldCornerRadius = 20.dp
-
 @Composable
 fun CustomExerciseDialog(
     onDismiss: () -> Unit,
@@ -63,8 +59,9 @@ fun CustomExerciseDialog(
 ) {
     val nameState = rememberTextFieldState()
     var selectedMode by rememberSaveable { mutableStateOf(LoadMode.TOTAL) }
-    val trimmedName = nameState.text.toString().trim()
-    val canConfirm = trimmedName.isNotEmpty()
+    val canConfirm by remember(nameState) {
+        derivedStateOf { nameState.text.isNotBlank() }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -77,11 +74,14 @@ fun CustomExerciseDialog(
             onSelectMode = { selectedMode = it },
             onDismiss = onDismiss,
             onConfirm = {
-                if (canConfirm) {
+                val trimmedName = nameState.text.toString().trim()
+                if (trimmedName.isNotEmpty()) {
                     onConfirm(trimmedName, selectedMode.toWeightBasis())
                 }
             },
-            modifier = Modifier.padding(horizontal = 20.dp),
+            modifier = Modifier
+                .imePadding()
+                .padding(horizontal = 20.dp),
         )
     }
 }
@@ -99,13 +99,14 @@ private fun CustomExerciseDialogCard(
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(DialogSheetRadius),
+        shape = MaterialTheme.shapes.extraLarge,
         color = FitLogTokens.colors.noteCanvas,
         shadowElevation = 12.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -115,7 +116,7 @@ private fun CustomExerciseDialogCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "自定义动作",
+                    text = stringResource(R.string.exercise_custom_title),
                     style = MaterialTheme.typography.headlineSmall,
                     color = scheme.onSurface,
                 )
@@ -130,7 +131,7 @@ private fun CustomExerciseDialogCard(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.close_24px),
-                        contentDescription = "关闭",
+                        contentDescription = stringResource(R.string.common_close),
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -145,7 +146,7 @@ private fun CustomExerciseDialogCard(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = "动作名称",
+                        text = stringResource(R.string.exercise_custom_name_label),
                         style = MaterialTheme.typography.labelMedium,
                         color = scheme.onSurfaceVariant,
                     )
@@ -162,14 +163,14 @@ private fun CustomExerciseDialogCard(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(FieldCornerRadius))
+                                    .clip(MaterialTheme.shapes.largeIncreased)
                                     .background(FitLogTokens.colors.cardInset)
                                     .padding(horizontal = 16.dp, vertical = 14.dp),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
                                 if (nameState.text.isEmpty()) {
                                     Text(
-                                        text = "输入动作名称，如：蝴蝶机夹胸",
+                                        text = stringResource(R.string.exercise_custom_name_hint),
                                         style = MaterialTheme.typography.titleMedium,
                                         color = scheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -187,13 +188,20 @@ private fun CustomExerciseDialogCard(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = "默认负重方式",
+                        text = stringResource(R.string.exercise_default_basis),
                         style = MaterialTheme.typography.labelMedium,
                         color = scheme.onSurfaceVariant,
                     )
-                    DefaultLoadModeSelector(
+                    LoadModeToggleGroup(
                         selectedMode = selectedMode,
                         onSelectMode = onSelectMode,
+                        compact = false,
+                        containerColor = FitLogTokens.colors.cardInset,
+                        checkedContainerColor = scheme.tertiaryContainer,
+                        checkedContentColor = scheme.onTertiaryContainer,
+                        buttonHeight = 40.dp,
+                        showSelectedIcon = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -215,7 +223,7 @@ private fun CustomExerciseDialogCard(
                     modifier = Modifier.height(48.dp),
                 ) {
                     Text(
-                        text = "取消",
+                        text = stringResource(R.string.common_cancel),
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -224,10 +232,6 @@ private fun CustomExerciseDialogCard(
                     onClick = onConfirm,
                     enabled = canConfirm,
                     shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = scheme.primary,
-                        contentColor = scheme.onPrimary,
-                    ),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 0.dp),
                     modifier = Modifier.height(48.dp),
                 ) {
@@ -238,64 +242,10 @@ private fun CustomExerciseDialogCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "添加动作",
+                        text = stringResource(R.string.today_add_exercise),
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DefaultLoadModeSelector(
-    selectedMode: LoadMode,
-    onSelectMode: (LoadMode) -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val modes = LoadMode.entries
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        modes.forEachIndexed { index, mode ->
-            val isSelected = mode == selectedMode
-            ToggleButton(
-                checked = isSelected,
-                onCheckedChange = { onSelectMode(mode) },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    modes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                colors = ToggleButtonDefaults.colors(
-                    containerColor = FitLogTokens.colors.cardInset,
-                    contentColor = scheme.onSurfaceVariant,
-                    checkedContainerColor = scheme.tertiaryContainer,
-                    checkedContentColor = scheme.onTertiaryContainer,
-                ),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .semantics { role = Role.RadioButton },
-            ) {
-                if (isSelected) {
-                    Icon(
-                        painter = painterResource(R.drawable.check_24px),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                }
-                Text(
-                    text = mode.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    softWrap = false,
-                )
             }
         }
     }

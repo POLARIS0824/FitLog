@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.fitlog.R
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -12,7 +13,7 @@ private val Context.todayPreferencesDataStore by preferencesDataStore(name = "fi
 
 data class TodayPreferences(
     val isMoodBarEnabled: Boolean = true,
-    val persistentMoodLabels: List<String> = TodayPreferencesStore.DEFAULT_MOOD_LABELS,
+    val persistentMoodLabels: List<String> = emptyList(),
 )
 
 class TodayPreferencesStore(
@@ -23,16 +24,19 @@ class TodayPreferencesStore(
         val rawLabels = prefs[KEY_MOOD_LABELS]
         val parsed = rawLabels
             ?.split(DELIMITER)
-            ?.map { it.trim() }
+            ?.map(::sanitizeMoodLabel)
             ?.filter { it.isNotEmpty() }
             ?.take(SLOT_COUNT)
             .orEmpty()
-        val labels = if (parsed.size == SLOT_COUNT) parsed else DEFAULT_MOOD_LABELS
+        val labels = if (parsed.size == SLOT_COUNT) parsed else emptyList()
         TodayPreferences(
             isMoodBarEnabled = enabled,
             persistentMoodLabels = labels,
         )
     }
+
+    fun defaultMoodLabels(): List<String> =
+        context.resources.getStringArray(R.array.mood_preset_1).toList()
 
     suspend fun setMoodBarEnabled(enabled: Boolean) {
         context.todayPreferencesDataStore.edit { prefs ->
@@ -41,8 +45,9 @@ class TodayPreferencesStore(
     }
 
     suspend fun setPersistentMoodLabels(labels: List<String>) {
+        val defaults = defaultMoodLabels()
         val sanitized = List(SLOT_COUNT) { idx ->
-            labels.getOrNull(idx)?.trim().orEmpty().ifEmpty { DEFAULT_MOOD_LABELS[idx] }
+            sanitizeMoodLabel(labels.getOrNull(idx).orEmpty()).ifEmpty { defaults[idx] }
         }
         context.todayPreferencesDataStore.edit { prefs ->
             prefs[KEY_MOOD_LABELS] = sanitized.joinToString(DELIMITER)
@@ -51,17 +56,14 @@ class TodayPreferencesStore(
 
     companion object {
         const val SLOT_COUNT = 3
+        const val MAX_LABEL_LENGTH = 16
         private const val DELIMITER = "\u001F"
+        private val WHITESPACE_REGEX = Regex("\\s+")
+
+        fun sanitizeMoodLabel(raw: String): String =
+            raw.replace(WHITESPACE_REGEX, " ").trim().take(MAX_LABEL_LENGTH)
 
         private val KEY_MOOD_BAR_ENABLED = booleanPreferencesKey("mood_bar_enabled")
         private val KEY_MOOD_LABELS = stringPreferencesKey("persistent_mood_labels")
-
-        val DEFAULT_MOOD_LABELS: List<String> = listOf("状态很好", "平平淡淡", "有点疲惫")
-
-        val PRESET_MOOD_TRIPLETS: List<List<String>> = listOf(
-            listOf("状态很好", "平平淡淡", "有点疲惫"),
-            listOf("精力充沛", "心平气和", "需要恢复"),
-            listOf("开心满足", "随遇而安", "轻微压力"),
-        )
     }
 }

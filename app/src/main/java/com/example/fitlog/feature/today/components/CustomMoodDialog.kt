@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -24,12 +27,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +43,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -49,11 +55,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.fitlog.R
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
+import com.example.fitlog.core.ui.theme.TABULAR_FIGURES
 import com.example.fitlog.core.vault.TodayPreferencesStore
-
-private val DialogShape = RoundedCornerShape(28.dp)
-private val DialogFieldOuterRadius = 20.dp
-private val DialogFieldInnerRadius = 4.dp
 
 private val DialogSlotIcons = listOf(
     R.drawable.wb_sunny_24px,
@@ -61,26 +64,10 @@ private val DialogSlotIcons = listOf(
     R.drawable.bedtime_24px,
 )
 
-private val DialogSlotDescriptions = listOf(
-    "第一个心情标签",
-    "第二个心情标签",
-    "第三个心情标签",
-)
-
-private val DialogSlotShapes = listOf(
-    RoundedCornerShape(
-        topStart = DialogFieldOuterRadius,
-        topEnd = DialogFieldOuterRadius,
-        bottomStart = DialogFieldInnerRadius,
-        bottomEnd = DialogFieldInnerRadius,
-    ),
-    RoundedCornerShape(DialogFieldInnerRadius),
-    RoundedCornerShape(
-        topStart = DialogFieldInnerRadius,
-        topEnd = DialogFieldInnerRadius,
-        bottomStart = DialogFieldOuterRadius,
-        bottomEnd = DialogFieldOuterRadius,
-    ),
+private val DialogSlotDescriptionRes = listOf(
+    R.string.today_mood_slot_1_cd,
+    R.string.today_mood_slot_2_cd,
+    R.string.today_mood_slot_3_cd,
 )
 
 @Composable
@@ -89,30 +76,28 @@ fun CustomMoodDialog(
     onDismiss: () -> Unit,
     onSave: (List<String>) -> Unit,
 ) {
-    val initialSlot0 = currentLabels.getOrNull(0)?.trim().orEmpty()
-        .ifEmpty { TodayPreferencesStore.DEFAULT_MOOD_LABELS[0] }
-    val initialSlot1 = currentLabels.getOrNull(1)?.trim().orEmpty()
-        .ifEmpty { TodayPreferencesStore.DEFAULT_MOOD_LABELS[1] }
-    val initialSlot2 = currentLabels.getOrNull(2)?.trim().orEmpty()
-        .ifEmpty { TodayPreferencesStore.DEFAULT_MOOD_LABELS[2] }
+    val defaultLabels = stringArrayResource(R.array.mood_preset_1).toList()
+    val resolved = List(TodayPreferencesStore.SLOT_COUNT) { idx ->
+        currentLabels.getOrNull(idx)?.trim().orEmpty().ifEmpty { defaultLabels[idx] }
+    }
 
-    val slot0State = rememberTextFieldState(initialText = initialSlot0)
-    val slot1State = rememberTextFieldState(initialText = initialSlot1)
-    val slot2State = rememberTextFieldState(initialText = initialSlot2)
+    val slot0State = rememberTextFieldState(initialText = resolved[0])
+    val slot1State = rememberTextFieldState(initialText = resolved[1])
+    val slot2State = rememberTextFieldState(initialText = resolved[2])
     val slotStates = listOf(slot0State, slot1State, slot2State)
 
-    LaunchedEffect(currentLabels) {
-        val synced = listOf(initialSlot0, initialSlot1, initialSlot2)
+    SideEffect(resolved) {
         slotStates.forEachIndexed { index, state ->
-            if (state.text.toString() != synced[index]) {
-                state.setTextAndPlaceCursorAtEnd(synced[index])
+            if (state.text.toString() != resolved[index]) {
+                state.setTextAndPlaceCursorAtEnd(resolved[index])
             }
         }
     }
 
     val submit: () -> Unit = {
         val sanitized = slotStates.mapIndexed { index, state ->
-            state.text.toString().trim().ifEmpty { TodayPreferencesStore.DEFAULT_MOOD_LABELS[index] }
+            TodayPreferencesStore.sanitizeMoodLabel(state.text.toString())
+                .ifEmpty { defaultLabels[index] }
         }
         onSave(sanitized)
     }
@@ -123,9 +108,12 @@ fun CustomMoodDialog(
     ) {
         CustomMoodDialogCard(
             slotStates = slotStates,
+            defaultLabels = defaultLabels,
             onDismiss = onDismiss,
             onSave = submit,
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier
+                .imePadding()
+                .padding(horizontal = 16.dp),
         )
     }
 }
@@ -133,6 +121,7 @@ fun CustomMoodDialog(
 @Composable
 private fun CustomMoodDialogCard(
     slotStates: List<TextFieldState>,
+    defaultLabels: List<String>,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
@@ -144,13 +133,14 @@ private fun CustomMoodDialogCard(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 420.dp),
-        shape = DialogShape,
+        shape = MaterialTheme.shapes.extraLarge,
         color = FitLogTokens.colors.noteCanvas,
         shadowElevation = 8.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -160,7 +150,7 @@ private fun CustomMoodDialogCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "自定义常驻心情",
+                    text = stringResource(R.string.today_mood_customize),
                     style = MaterialTheme.typography.headlineSmall,
                     color = scheme.onSurface,
                 )
@@ -175,14 +165,14 @@ private fun CustomMoodDialogCard(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.close_24px),
-                        contentDescription = "关闭",
+                        contentDescription = stringResource(R.string.common_close),
                         modifier = Modifier.size(20.dp),
                     )
                 }
             }
 
             Text(
-                text = "设置随记顶部的 3 个快捷状态标签，建议控制在 4 个字以内。",
+                text = stringResource(R.string.today_custom_mood_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
             )
@@ -195,15 +185,18 @@ private fun CustomMoodDialogCard(
                     val isLast = index == TodayPreferencesStore.SLOT_COUNT - 1
                     MoodSlotField(
                         state = state,
-                        placeholder = TodayPreferencesStore.DEFAULT_MOOD_LABELS[index],
-                        contentDescription = DialogSlotDescriptions[index],
+                        placeholder = defaultLabels[index],
+                        contentDescription = stringResource(DialogSlotDescriptionRes[index]),
                         iconRes = DialogSlotIcons[index],
                         iconTint = if (index == 0) {
                             scheme.tertiary
                         } else {
                             scheme.onSurfaceVariant
                         },
-                        shape = DialogSlotShapes[index],
+                        shape = ListItemDefaults.segmentedShapes(
+                            index = index,
+                            count = slotStates.size,
+                        ).shape,
                         imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
                         onImeAction = {
                             if (isLast) {
@@ -231,7 +224,7 @@ private fun CustomMoodDialogCard(
                     ),
                 ) {
                     Text(
-                        text = "取消",
+                        text = stringResource(R.string.common_cancel),
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -239,10 +232,6 @@ private fun CustomMoodDialogCard(
                 Button(
                     onClick = onSave,
                     shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = scheme.primary,
-                        contentColor = scheme.onPrimary,
-                    ),
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.check_24px),
@@ -251,12 +240,24 @@ private fun CustomMoodDialogCard(
                     )
                     Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                     Text(
-                        text = "保存",
+                        text = stringResource(R.string.common_save),
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
             }
         }
+    }
+}
+
+private val MoodLabelInputTransformation = InputTransformation {
+    for (i in length - 1 downTo 0) {
+        val ch = charAt(i)
+        if (ch == '\n' || ch == '\r') {
+            replace(i, i + 1, "")
+        }
+    }
+    if (length > TodayPreferencesStore.MAX_LABEL_LENGTH) {
+        replace(TodayPreferencesStore.MAX_LABEL_LENGTH, length, "")
     }
 }
 
@@ -295,6 +296,7 @@ private fun MoodSlotField(
                 .semantics {
                     this.contentDescription = contentDescription
                 },
+            inputTransformation = MoodLabelInputTransformation,
             lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = MaterialTheme.typography.bodyMedium.copy(
                 color = scheme.onSurface,
@@ -318,6 +320,13 @@ private fun MoodSlotField(
                 }
             },
         )
+        Text(
+            text = "${state.text.length}/${TodayPreferencesStore.MAX_LABEL_LENGTH}",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFeatureSettings = TABULAR_FIGURES,
+            ),
+            color = scheme.onSurfaceVariant.copy(alpha = 0.7f),
+        )
     }
 }
 
@@ -326,10 +335,12 @@ private fun MoodSlotField(
 private fun CustomMoodDialogPreview() {
     FitLogTheme(dynamicColor = false) {
         Surface(color = FitLogTokens.colors.page) {
+            val defaults = stringArrayResource(R.array.mood_preset_1).toList()
             CustomMoodDialogCard(
-                slotStates = TodayPreferencesStore.DEFAULT_MOOD_LABELS.map {
+                slotStates = defaults.map {
                     rememberTextFieldState(initialText = it)
                 },
+                defaultLabels = defaults,
                 onDismiss = {},
                 onSave = {},
                 modifier = Modifier.padding(16.dp),

@@ -6,9 +6,6 @@ import android.os.Environment
 import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.DiaryDraft
 import com.example.fitlog.core.model.TrainingFocus
-import com.example.fitlog.feature.catalog.CatalogViewModel
-import com.example.fitlog.feature.home.CalendarViewModel
-import com.example.fitlog.feature.home.HistoryDayViewModel
 import com.example.fitlog.feature.today.TodayViewModel
 import java.io.File
 import java.time.LocalDate
@@ -72,37 +69,22 @@ class VaultSyncAndIntegrityTest {
     }
 
     @Test
-    fun catalogViewModel_save_propagatesToTodayViewModel() = runBlocking {
-        val catalogVm = CatalogViewModel(vaults, exerciseCatalog)
+    fun catalogUpdates_propagateToTodayViewModel() = runBlocking {
         val todayVm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        waitUntil { !todayVm.uiState.value.isLoading && todayVm.uiState.value.catalog.isNotEmpty() }
 
-        waitUntil { !catalogVm.uiState.value.isLoading && !todayVm.uiState.value.isLoading }
+        val vault = vaults.requireCurrentVault()
+        exerciseCatalog.addCustomIfAbsent(vault, "保加利亚分腿蹲单手哑铃")
 
-        catalogVm.openNewEditor()
-        catalogVm.onEditorNameChange("传统硬拉")
-        catalogVm.saveEditor()
-        waitUntil { !catalogVm.uiState.value.isSaving && catalogVm.uiState.value.editor == null }
-
-        waitUntil { todayVm.uiState.value.catalog.any { it.canonicalName == "传统硬拉" } }
-        assertTrue(todayVm.uiState.value.catalog.any { it.canonicalName == "传统硬拉" })
+        waitUntil { todayVm.uiState.value.catalog.any { it.canonicalName == "保加利亚分腿蹲单手哑铃" } }
+        assertTrue(todayVm.uiState.value.catalog.any { it.canonicalName == "保加利亚分腿蹲单手哑铃" })
     }
 
     @Test
-    fun diaryWrites_propagateToCalendarViewModel_andHistoryDayViewModel() = runBlocking {
-        val todayIso = LocalDate.now().toString()
-        val todayDate = DiaryDate(todayIso)
-        val calendarVm = CalendarViewModel(vaults, diaryFiles)
-        val historyVm = HistoryDayViewModel(todayIso, vaults, diaryFiles)
-
-        waitUntil { !calendarVm.uiState.value.isLoading && !historyVm.uiState.value.isLoading }
-        assertEquals(0, calendarVm.uiState.value.totalRecordedDays)
-
-        var reviewSaved = false
-        historyVm.appendReview("回顾测试") { reviewSaved = true }
-        waitUntil { reviewSaved && !historyVm.uiState.value.isAppendingReview }
-
-        waitUntil { calendarVm.uiState.value.totalRecordedDays == 1 }
-        assertEquals(1, calendarVm.uiState.value.totalRecordedDays)
+    fun externalDiaryWrites_preserveExternalLinesInTodayViewModel() = runBlocking {
+        val todayDate = DiaryDate(LocalDate.now().toString())
+        val todayVm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        waitUntil { !todayVm.uiState.value.isLoading }
 
         val vault = vaults.requireCurrentVault()
         diaryFiles.saveDraft(
@@ -110,14 +92,16 @@ class VaultSyncAndIntegrityTest {
             draft = DiaryDraft(
                 date = todayDate,
                 focus = TrainingFocus.CHEST_TRICEPS,
-                note = "卧推状态不错",
+                preservedExternalLines = listOf("- 回顾（2026-04-20）：恢复得很好"),
             ),
-            overwriteIfOwned = false,
+            overwriteIfOwned = true,
             expectedOwnedContent = null,
         )
 
-        waitUntil { historyVm.uiState.value.content.contains("卧推状态不错") }
-        assertTrue(historyVm.uiState.value.content.contains("回顾测试"))
+        waitUntil {
+            todayVm.uiState.value.draft.preservedExternalLines.any { it.contains("恢复得很好") }
+        }
+        assertTrue(todayVm.uiState.value.draft.preservedExternalLines.any { it.contains("恢复得很好") })
     }
 
     private suspend fun waitUntil(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {

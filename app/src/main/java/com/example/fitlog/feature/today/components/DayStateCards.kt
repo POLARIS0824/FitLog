@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -26,13 +25,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.fitlog.R
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
-
-private val StateCardShape = RoundedCornerShape(24.dp)
 
 @Composable
 fun EmptyWorkoutCard(
@@ -43,7 +41,7 @@ fun EmptyWorkoutCard(
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = StateCardShape,
+        shape = MaterialTheme.shapes.largeIncreased,
         color = FitLogTokens.colors.card,
     ) {
         Column(
@@ -54,12 +52,12 @@ fun EmptyWorkoutCard(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "还没有记录今天的动作",
+                    text = stringResource(R.string.today_empty_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = scheme.onSurface,
                 )
                 Text(
-                    text = "先选一个训练部位快速带入常用动作，或者直接记下第一组。",
+                    text = stringResource(R.string.today_empty_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant,
                 )
@@ -74,10 +72,6 @@ fun EmptyWorkoutCard(
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = scheme.primary,
-                        contentColor = scheme.onPrimary,
-                    ),
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.add_24px),
@@ -86,7 +80,7 @@ fun EmptyWorkoutCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "添加第一项动作",
+                        text = stringResource(R.string.today_empty_add_first),
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -95,10 +89,6 @@ fun EmptyWorkoutCard(
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = scheme.secondaryContainer,
-                        contentColor = scheme.onSecondaryContainer,
-                    ),
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.self_improvement_24px),
@@ -107,7 +97,7 @@ fun EmptyWorkoutCard(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "设为休息日",
+                        text = stringResource(R.string.today_empty_set_rest),
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -124,7 +114,7 @@ fun RestDayCard(
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = StateCardShape,
+        shape = MaterialTheme.shapes.largeIncreased,
         color = FitLogTokens.colors.card,
     ) {
         Row(
@@ -155,12 +145,12 @@ fun RestDayCard(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = "主动恢复日",
+                    text = stringResource(R.string.today_rest_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = scheme.onSurface,
                 )
                 Text(
-                    text = "拉伸放松与充分睡眠，不安排负重训练",
+                    text = stringResource(R.string.today_rest_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant,
                 )
@@ -175,7 +165,7 @@ fun RestDayCard(
                 ),
             ) {
                 Text(
-                    text = "改练",
+                    text = stringResource(R.string.today_rest_switch_to_train),
                     style = MaterialTheme.typography.labelMedium,
                 )
             }

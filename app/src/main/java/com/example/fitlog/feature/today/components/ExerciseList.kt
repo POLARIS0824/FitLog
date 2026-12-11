@@ -3,8 +3,6 @@ package com.example.fitlog.feature.today.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
@@ -27,7 +25,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -37,20 +37,24 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -67,13 +71,12 @@ import com.example.fitlog.core.model.WeightBasis
 import com.example.fitlog.core.model.WeightUnit
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
+import com.example.fitlog.core.ui.theme.TABULAR_FIGURES
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 private val OuterCardRadius = 20.dp
 private val InnerCardRadius = 6.dp
-private val ActiveCapsuleRadius = 10.dp
-private val InactiveCapsuleRadius = 20.dp
 private val SwipeDeleteActionWidth = 80.dp
 private val SwipeRevealOffset = 84.dp
 
@@ -88,93 +91,114 @@ fun ExerciseList(
     onDeleteExercise: (String) -> Unit,
     onAddExercise: () -> Unit,
     modifier: Modifier = Modifier,
+    activeRowModifier: Modifier = Modifier,
+    addButtonModifier: Modifier = Modifier,
+    revealedExerciseId: String? = null,
+    onRevealedExerciseIdChange: (String?) -> Unit = {},
 ) {
-    val scheme = MaterialTheme.colorScheme
-    var revealedExerciseId by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(exercises) {
-        if (revealedExerciseId != null && exercises.none { it.localId == revealedExerciseId }) {
-            revealedExerciseId = null
-        }
-    }
-
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
-        if (exercises.isNotEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            ) {
-                exercises.forEachIndexed { index, entry ->
-                    key(entry.localId) {
-                        val isActive = entry.localId == activeExerciseId
-                        val isRevealed = revealedExerciseId == entry.localId
+        exercises.forEachIndexed { index, entry ->
+            key(entry.localId) {
+                val isActive = entry.localId == activeExerciseId
+                val isRevealed = revealedExerciseId == entry.localId
 
-                        SwipeableExerciseRow(
-                            entry = entry,
-                            index = index,
-                            total = exercises.size,
-                            isActive = isActive,
-                            activeGroupIndex = activeGroupIndex,
-                            isRevealed = isRevealed,
-                            onRevealChanged = { open ->
-                                revealedExerciseId = if (open) entry.localId else null
-                            },
-                            onSelectExercise = {
-                                if (revealedExerciseId != null) {
-                                    revealedExerciseId = null
-                                } else {
-                                    onSelectExercise(entry.localId)
-                                }
-                            },
-                            onSelectGroup = { groupIndex ->
-                                if (revealedExerciseId != null) {
-                                    revealedExerciseId = null
-                                } else {
-                                    onSelectGroup(entry.localId, groupIndex)
-                                }
-                            },
-                            onRemoveGroup = { groupIndex ->
-                                onRemoveGroup(entry.localId, groupIndex)
-                            },
-                            onDeleteExercise = {
-                                revealedExerciseId = null
-                                onDeleteExercise(entry.localId)
-                            },
-                        )
-                    }
-                }
+                SwipeableExerciseRow(
+                    entry = entry,
+                    index = index,
+                    isActive = isActive,
+                    activeGroupIndex = activeGroupIndex,
+                    isRevealed = isRevealed,
+                    onRevealChanged = { open ->
+                        onRevealedExerciseIdChange(if (open) entry.localId else null)
+                    },
+                    onSelectExercise = {
+                        if (revealedExerciseId != null) {
+                            onRevealedExerciseIdChange(null)
+                        } else {
+                            onSelectExercise(entry.localId)
+                        }
+                    },
+                    onSelectGroup = { groupIndex ->
+                        if (revealedExerciseId != null) {
+                            onRevealedExerciseIdChange(null)
+                        } else {
+                            onSelectGroup(entry.localId, groupIndex)
+                        }
+                    },
+                    onRemoveGroup = { groupIndex ->
+                        onRemoveGroup(entry.localId, groupIndex)
+                    },
+                    onDeleteExercise = {
+                        onRevealedExerciseIdChange(null)
+                        onDeleteExercise(entry.localId)
+                    },
+                    modifier = if (isActive) activeRowModifier else Modifier,
+                )
             }
         }
 
-        FilledTonalButton(
+        AddExerciseButton(
+            isEmpty = exercises.isEmpty(),
             onClick = {
-                revealedExerciseId = null
+                onRevealedExerciseIdChange(null)
                 onAddExercise()
             },
-            shapes = ButtonDefaults.shapes(),
-            colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = scheme.secondaryContainer,
-                contentColor = scheme.onSecondaryContainer,
-            ),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 44.dp),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.add_24px),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "添加动作",
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
+            modifier = addButtonModifier,
+        )
+    }
+}
+
+@Composable
+private fun AddExerciseButton(
+    isEmpty: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val addTopRadius = animateDpAsState(
+        targetValue = if (isEmpty) OuterCardRadius else InnerCardRadius,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "add_exercise_row_top_radius",
+    )
+
+    FilledTonalButton(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(
+            shape = RectangleShape,
+            pressedShape = RoundedCornerShape(InnerCardRadius),
+        ),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = scheme.secondaryContainer.copy(alpha = 0.7f),
+            contentColor = scheme.onSecondaryContainer,
+        ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .graphicsLayer {
+                clip = true
+                shape = RoundedCornerShape(
+                    topStart = addTopRadius.value,
+                    topEnd = addTopRadius.value,
+                    bottomStart = OuterCardRadius,
+                    bottomEnd = OuterCardRadius,
+                )
+            },
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.add_24px),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = stringResource(R.string.today_add_exercise),
+            style = MaterialTheme.typography.labelLarge,
+        )
     }
 }
 
@@ -182,7 +206,6 @@ fun ExerciseList(
 private fun SwipeableExerciseRow(
     entry: ExerciseEntry,
     index: Int,
-    total: Int,
     isActive: Boolean,
     activeGroupIndex: Int,
     isRevealed: Boolean,
@@ -191,6 +214,7 @@ private fun SwipeableExerciseRow(
     onSelectGroup: (Int) -> Unit,
     onRemoveGroup: (Int) -> Unit,
     onDeleteExercise: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
@@ -199,31 +223,15 @@ private fun SwipeableExerciseRow(
     val offsetX = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
 
-    val targetTopRadius = if (isActive || total <= 1 || index == 0) {
+    val targetTopRadius = if (index == 0) {
         OuterCardRadius
     } else {
         InnerCardRadius
     }
-    val targetBottomRadius = if (isActive || total <= 1 || index == total - 1) {
-        OuterCardRadius
-    } else {
-        InnerCardRadius
-    }
-    val topRadius by animateDpAsState(
+    val topRadius = animateDpAsState(
         targetValue = targetTopRadius,
         animationSpec = motion.fastSpatialSpec(),
         label = "exercise_row_top_radius",
-    )
-    val bottomRadius by animateDpAsState(
-        targetValue = targetBottomRadius,
-        animationSpec = motion.fastSpatialSpec(),
-        label = "exercise_row_bottom_radius",
-    )
-    val rowShape = RoundedCornerShape(
-        topStart = topRadius,
-        topEnd = topRadius,
-        bottomStart = bottomRadius,
-        bottomEnd = bottomRadius,
     )
 
     LaunchedEffect(isRevealed, revealPx) {
@@ -236,7 +244,7 @@ private fun SwipeableExerciseRow(
         }
     }
 
-    val containerColor by animateColorAsState(
+    val containerColor = animateColorAsState(
         targetValue = if (isActive) {
             scheme.primaryContainer
         } else {
@@ -245,7 +253,7 @@ private fun SwipeableExerciseRow(
         animationSpec = motion.defaultEffectsSpec(),
         label = "exercise_row_container",
     )
-    val titleColor by animateColorAsState(
+    val titleColor = animateColorAsState(
         targetValue = if (isActive) {
             scheme.onPrimaryContainer
         } else {
@@ -263,13 +271,23 @@ private fun SwipeableExerciseRow(
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .clip(rowShape),
+            .graphicsLayer {
+                clip = true
+                shape = RoundedCornerShape(
+                    topStart = topRadius.value,
+                    topEnd = topRadius.value,
+                    bottomStart = InnerCardRadius,
+                    bottomEnd = InnerCardRadius,
+                )
+            },
     ) {
+        val deleteDescription = stringResource(R.string.today_cd_delete_exercise, entry.canonicalName)
         FilledTonalButton(
             onClick = onDeleteExercise,
+            enabled = isRevealed,
             shapes = ButtonDefaults.shapes(),
             colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = scheme.errorContainer,
@@ -280,7 +298,13 @@ private fun SwipeableExerciseRow(
                 .align(Alignment.CenterEnd)
                 .width(SwipeDeleteActionWidth)
                 .fillMaxHeight()
-                .semantics { contentDescription = "删除 ${entry.canonicalName}" },
+                .then(
+                    if (isRevealed) {
+                        Modifier.semantics { contentDescription = deleteDescription }
+                    } else {
+                        Modifier.clearAndSetSemantics {}
+                    },
+                ),
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -292,7 +316,7 @@ private fun SwipeableExerciseRow(
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
-                    text = "删除",
+                    text = stringResource(R.string.common_delete),
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
@@ -302,30 +326,49 @@ private fun SwipeableExerciseRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .offset { IntOffset(offsetX.value.roundToInt(), 0) }
-                .clip(rowShape)
-                .background(containerColor)
+                .graphicsLayer {
+                    clip = true
+                    shape = RoundedCornerShape(
+                        topStart = topRadius.value,
+                        topEnd = topRadius.value,
+                        bottomStart = InnerCardRadius,
+                        bottomEnd = InnerCardRadius,
+                    )
+                }
+                .drawBehind { drawRect(containerColor.value) }
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(label = deleteDescription) {
+                            onDeleteExercise()
+                            true
+                        },
+                    )
+                }
                 .draggable(
                     orientation = Orientation.Horizontal,
                     state = draggableState,
                     onDragStopped = { velocity ->
                         val shouldReveal = offsetX.value < -revealPx * 0.45f || velocity < -600f
-                        onRevealChanged(shouldReveal)
-                        scope.launch {
-                            offsetX.animateTo(
-                                targetValue = if (shouldReveal) -revealPx else 0f,
-                                animationSpec = motion.defaultSpatialSpec(),
-                            )
+                        if (shouldReveal != isRevealed) {
+                            onRevealChanged(shouldReveal)
+                        } else {
+                            scope.launch {
+                                offsetX.animateTo(
+                                    targetValue = if (shouldReveal) -revealPx else 0f,
+                                    animationSpec = motion.defaultSpatialSpec(),
+                                )
+                            }
                         }
                     },
                 )
                 .clickable(onClick = onSelectExercise)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
+            BasicText(
                 text = entry.canonicalName,
                 style = MaterialTheme.typography.titleMedium,
-                color = titleColor,
+                color = { titleColor.value },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -352,7 +395,6 @@ private fun SwipeableExerciseRow(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SetGroupCapsule(
     group: SetGroup,
@@ -366,23 +408,18 @@ private fun SetGroupCapsule(
     val motion = MaterialTheme.motionScheme
     val haptic = LocalHapticFeedback.current
 
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isGroupActive) ActiveCapsuleRadius else InactiveCapsuleRadius,
-        animationSpec = motion.fastSpatialSpec(),
-        label = "set_group_capsule_radius",
-    )
-    val backgroundColor by animateColorAsState(
+    val backgroundColor = animateColorAsState(
         targetValue = when {
-            isGroupActive -> scheme.primary
-            isRowActive -> FitLogTokens.colors.noteCanvas
+            isGroupActive -> scheme.secondary
+            isRowActive -> FitLogTokens.colors.noteCanvas.copy(alpha = 0.65f)
             else -> FitLogTokens.colors.cardInset
         },
         animationSpec = motion.defaultEffectsSpec(),
         label = "set_group_capsule_bg",
     )
-    val contentColor by animateColorAsState(
+    val contentColor = animateColorAsState(
         targetValue = when {
-            isGroupActive -> scheme.onPrimary
+            isGroupActive -> scheme.onSecondary
             isRowActive -> scheme.onPrimaryContainer
             else -> scheme.onSurface
         },
@@ -392,8 +429,8 @@ private fun SetGroupCapsule(
 
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(cornerRadius))
-            .background(backgroundColor)
+            .clip(CircleShape)
+            .drawBehind { drawRect(backgroundColor.value) }
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = if (canDelete) {
@@ -408,13 +445,55 @@ private fun SetGroupCapsule(
             .padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = DiaryMarkdownFormatter.formatSetGroupCapsule(group),
-            style = MaterialTheme.typography.labelSmall,
-            color = contentColor,
+        BasicText(
+            text = formatSetGroupCapsule(group),
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR_FIGURES),
+            color = { contentColor.value },
             maxLines = 1,
             softWrap = false,
         )
+    }
+}
+
+@Composable
+private fun formatSetGroupCapsule(group: SetGroup): String {
+    val loadPrefix = when (val load = group.load) {
+        Load.Bodyweight -> stringResource(R.string.exercise_load_bodyweight_short)
+        is Load.Weighted -> {
+            val unitSuffix = stringResource(
+                when (load.unit) {
+                    WeightUnit.KG -> R.string.exercise_unit_kg
+                    WeightUnit.LB -> R.string.exercise_unit_lb
+                },
+            )
+            val weightText = stringResource(
+                R.string.exercise_capsule_weight,
+                DiaryMarkdownFormatter.formatNumber(load.amount),
+                unitSuffix,
+            )
+            when (load.basis) {
+                WeightBasis.TOTAL -> weightText
+                WeightBasis.PER_SIDE -> stringResource(R.string.exercise_capsule_per_side, weightText)
+                WeightBasis.ADDED, WeightBasis.BODYWEIGHT -> {
+                    if (load.amount <= 0.0) {
+                        stringResource(R.string.exercise_load_bodyweight_short)
+                    } else {
+                        stringResource(R.string.exercise_capsule_added_bw, weightText)
+                    }
+                }
+                WeightBasis.ASSISTED -> stringResource(R.string.exercise_capsule_assisted, weightText)
+            }
+        }
+    }
+    val repsCountText = when (val reps = group.reps) {
+        is RepsSpec.Uniform -> reps.reps.toString()
+        is RepsSpec.PerSet -> reps.counts.joinToString("/")
+    }
+    val repsPart = stringResource(R.string.exercise_capsule_reps_sets, repsCountText, group.sets)
+    return if (loadPrefix.isEmpty()) {
+        repsPart
+    } else {
+        stringResource(R.string.exercise_capsule_format, loadPrefix, repsPart)
     }
 }
 

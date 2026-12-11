@@ -11,15 +11,6 @@ sealed interface FitLogRoute : NavKey {
 
     @Serializable
     data object Today : FitLogRoute
-
-    @Serializable
-    data object Calendar : FitLogRoute
-
-    @Serializable
-    data class HistoryDay(val dateIso: String) : FitLogRoute
-
-    @Serializable
-    data object Catalog : FitLogRoute
 }
 
 internal fun VaultStatus.rootRoute(): FitLogRoute? = when (this) {

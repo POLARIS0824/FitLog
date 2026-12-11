@@ -15,9 +15,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.fitlog.R
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 
@@ -45,7 +47,7 @@ fun DeletionUndoBar(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "已删除 $exerciseName",
+                text = stringResource(R.string.today_deleted_exercise, exerciseName),
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.inverseOnSurface,
                 maxLines = 1,
@@ -61,7 +63,7 @@ fun DeletionUndoBar(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             ) {
                 Text(
-                    text = "撤销",
+                    text = stringResource(R.string.common_undo),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }

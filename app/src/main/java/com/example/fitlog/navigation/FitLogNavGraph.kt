@@ -10,7 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -35,12 +35,6 @@ import com.example.fitlog.LaunchGate
 import com.example.fitlog.core.ui.components.LoadingPage
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.vault.VaultStatus
-import com.example.fitlog.feature.catalog.CatalogRoute
-import com.example.fitlog.feature.catalog.CatalogViewModel
-import com.example.fitlog.feature.home.CalendarRoute
-import com.example.fitlog.feature.home.CalendarViewModel
-import com.example.fitlog.feature.home.HistoryDayRoute
-import com.example.fitlog.feature.home.HistoryDayViewModel
 import com.example.fitlog.feature.today.TodayRoute
 import com.example.fitlog.feature.today.TodayViewModel
 import com.example.fitlog.feature.vault.VaultSetupRoute
@@ -57,7 +51,7 @@ fun FitLogNavGraph(
     val readyVault = (status as? VaultStatus.Ready)?.vault
 
     if (root != null) {
-        LaunchedEffect(launchGate) {
+        SideEffect(launchGate) {
             launchGate.release()
         }
     }
@@ -71,10 +65,19 @@ fun FitLogNavGraph(
 
     val backStack = rememberNavBackStack(root)
 
-    if (root == FitLogRoute.VaultSetup && (backStack.size != 1 || backStack.lastOrNull() != FitLogRoute.VaultSetup)) {
-        LaunchedEffect(root) {
-            backStack.clear()
-            backStack.add(FitLogRoute.VaultSetup)
+    SideEffect(root) {
+        when {
+            root == FitLogRoute.VaultSetup &&
+                (backStack.size != 1 || backStack.lastOrNull() != FitLogRoute.VaultSetup) -> {
+                backStack.clear()
+                backStack.add(FitLogRoute.VaultSetup)
+            }
+            root == FitLogRoute.Today &&
+                backStack.size == 1 &&
+                backStack.firstOrNull() == FitLogRoute.VaultSetup -> {
+                backStack.clear()
+                backStack.add(FitLogRoute.Today)
+            }
         }
     }
 
@@ -125,7 +128,7 @@ fun FitLogNavGraph(
                     onConnected = {
                         if (backStack.size > 1 && backStack.firstOrNull() == FitLogRoute.Today) {
                             backStack.removeLastOrNull()
-                        } else {
+                        } else if (backStack.lastOrNull() != FitLogRoute.Today) {
                             backStack.clear()
                             backStack.add(FitLogRoute.Today)
                         }
@@ -146,55 +149,7 @@ fun FitLogNavGraph(
                             app.todayPreferences,
                         ),
                     ),
-                    onOpenCalendar = { pushRoute(FitLogRoute.Calendar) },
-                    onOpenCatalog = { pushRoute(FitLogRoute.Catalog) },
                     onChangeVault = { pushRoute(FitLogRoute.VaultSetup) },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            entry<FitLogRoute.Calendar>(
-                clazzContentKey = { "calendar/${readyVault?.id?.value.orEmpty()}" },
-            ) {
-                CalendarRoute(
-                    viewModel = viewModel(
-                        factory = CalendarViewModel.factory(
-                            app.vaults,
-                            app.diaryFiles,
-                        ),
-                    ),
-                    onJumpToday = onBack,
-                    onOpenDay = { dateIso -> pushRoute(FitLogRoute.HistoryDay(dateIso)) },
-                    onOpenCatalog = { pushRoute(FitLogRoute.Catalog) },
-                    onChangeVault = { pushRoute(FitLogRoute.VaultSetup) },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            entry<FitLogRoute.HistoryDay>(
-                clazzContentKey = { "history/${readyVault?.id?.value.orEmpty()}/${it.dateIso}" },
-            ) { route ->
-                HistoryDayRoute(
-                    viewModel = viewModel(
-                        factory = HistoryDayViewModel.factory(
-                            route.dateIso,
-                            app.vaults,
-                            app.diaryFiles,
-                        ),
-                    ),
-                    onBack = onBack,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            entry<FitLogRoute.Catalog>(
-                clazzContentKey = { "catalog/${readyVault?.id?.value.orEmpty()}" },
-            ) {
-                CatalogRoute(
-                    viewModel = viewModel(
-                        factory = CatalogViewModel.factory(
-                            app.vaults,
-                            app.exerciseCatalog,
-                        ),
-                    ),
-                    onBack = onBack,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

@@ -46,6 +46,8 @@ class TodayViewModel(
     private var catalogJob: Job? = null
     private var diaryObserverJob: Job? = null
     private var saveJob: Job? = null
+    private var pendingDeletionJob: Job? = null
+    private var createExerciseJob: Job? = null
     private var lastSavedMarkdown: String? = null
 
     init {
@@ -80,13 +82,16 @@ class TodayViewModel(
                         loadJob?.cancel()
                         catalogJob?.cancel()
                         diaryObserverJob?.cancel()
+                        saveJob?.cancel()
+                        pendingDeletionJob?.cancel()
                         lastSavedMarkdown = null
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
                                 catalog = emptyList(),
-                                activeExerciseId = null,
-                                isExercisePickerOpen = false,
+                                quickEditor = QuickEditorState.Hidden,
+                                overlay = TodayOverlay.None,
+                                pendingDeletion = null,
                             )
                         }
                     }
@@ -98,11 +103,16 @@ class TodayViewModel(
     // ---- Focus & Day State ----
 
     fun openFocusPicker() {
-        _uiState.update { it.copy(isFocusPickerOpen = true, isExercisePickerOpen = false) }
+        _uiState.update {
+            it.copy(
+                quickEditor = QuickEditorState.Hidden,
+                overlay = TodayOverlay.FocusPicker,
+            )
+        }
     }
 
-    fun closeFocusPicker() {
-        _uiState.update { it.copy(isFocusPickerOpen = false) }
+    fun closeOverlay() {
+        _uiState.update { it.copy(overlay = TodayOverlay.None) }
     }
 
     fun selectFocusPreset(preset: TrainingFocusPreset) {
@@ -110,10 +120,13 @@ class TodayViewModel(
         _uiState.update { state ->
             state.copy(
                 draft = state.draft.copy(focus = nextFocus),
-                isFocusPickerOpen = false,
-                activeExerciseId = if (preset.isRestDay) null else state.activeExerciseId,
-                isExercisePickerOpen = false,
-                errorMessage = null,
+                overlay = TodayOverlay.None,
+                quickEditor = if (preset.isRestDay) {
+                    QuickEditorState.Hidden
+                } else {
+                    state.quickEditor.withPickerClosed()
+                },
+                error = null,
             )
         }
         persistDraftImmediate()
@@ -125,8 +138,8 @@ class TodayViewModel(
         _uiState.update { state ->
             state.copy(
                 draft = state.draft.copy(focus = TrainingFocus.Custom(trimmed)),
-                isFocusPickerOpen = false,
-                errorMessage = null,
+                overlay = TodayOverlay.None,
+                error = null,
             )
         }
         persistDraftImmediate()
@@ -140,8 +153,9 @@ class TodayViewModel(
         _uiState.update { state ->
             state.copy(
                 draft = state.draft.copy(focus = null),
-                isFocusPickerOpen = true,
-                errorMessage = null,
+                quickEditor = QuickEditorState.Hidden,
+                overlay = TodayOverlay.FocusPicker,
+                error = null,
             )
         }
         persistDraftImmediate()
@@ -165,30 +179,44 @@ class TodayViewModel(
             )
             state.copy(
                 draft = nextDraft,
-                activeExerciseId = entry.localId,
-                activeGroupIndex = 0,
-                activeField = EntryField.WEIGHT,
-                fieldInputBuffer = entry.groups.first().formatField(EntryField.WEIGHT),
-                isFieldFresh = true,
-                isExercisePickerOpen = false,
+                quickEditor = QuickEditorState.Active(
+                    exerciseId = entry.localId,
+                    groupIndex = 0,
+                    field = EntryField.WEIGHT,
+                    input = FieldInput.Pristine(entry.groups.first().formatField(EntryField.WEIGHT)),
+                ),
+                overlay = TodayOverlay.None,
                 pendingDeletion = null,
             )
         }
-        if (added) persistDraftImmediate()
+        if (added) {
+            pendingDeletionJob?.cancel()
+            persistDraftImmediate()
+        }
     }
 
     fun selectExercise(localId: String, groupIndex: Int? = null) {
+        val current = _uiState.value
+        val active = current.activeEditor
+        val isSameSelection = current.isKeyboardVisible &&
+            active?.exerciseId == localId &&
+            (groupIndex == null || active.groupIndex == groupIndex)
+        if (isSameSelection) {
+            dismissKeyboard()
+            return
+        }
         _uiState.update { state ->
             val entry = state.draft.exercises.firstOrNull { it.localId == localId } ?: return@update state
             val targetIdx = (groupIndex ?: entry.groups.lastIndex).coerceIn(0, entry.groups.lastIndex)
             val group = entry.groups[targetIdx]
             state.copy(
-                activeExerciseId = entry.localId,
-                activeGroupIndex = targetIdx,
-                activeField = EntryField.WEIGHT,
-                fieldInputBuffer = group.formatField(EntryField.WEIGHT),
-                isFieldFresh = true,
-                isExercisePickerOpen = false,
+                quickEditor = QuickEditorState.Active(
+                    exerciseId = entry.localId,
+                    groupIndex = targetIdx,
+                    field = EntryField.WEIGHT,
+                    input = FieldInput.Pristine(group.formatField(EntryField.WEIGHT)),
+                ),
+                overlay = TodayOverlay.None,
             )
         }
     }
@@ -203,17 +231,19 @@ class TodayViewModel(
                 if (entry.localId == localId) entry.copy(groups = updatedGroups) else entry
             }
             changed = true
-            val nextGroupIdx = if (state.activeExerciseId == localId) {
-                state.activeGroupIndex.coerceAtMost(updatedGroups.lastIndex)
+            val editor = state.quickEditor
+            val nextEditor = if (editor is QuickEditorState.Active && editor.exerciseId == localId) {
+                val nextGroupIdx = editor.groupIndex.coerceAtMost(updatedGroups.lastIndex)
+                editor.copy(
+                    groupIndex = nextGroupIdx,
+                    input = FieldInput.Pristine(updatedGroups[nextGroupIdx].formatField(editor.field)),
+                )
             } else {
-                state.activeGroupIndex
+                editor
             }
-            val activeGroup = if (state.activeExerciseId == localId) updatedGroups[nextGroupIdx] else state.activeGroup
             state.copy(
                 draft = state.draft.copy(exercises = updatedExercises),
-                activeGroupIndex = nextGroupIdx,
-                fieldInputBuffer = activeGroup?.formatField(state.activeField) ?: state.fieldInputBuffer,
-                isFieldFresh = true,
+                quickEditor = nextEditor,
             )
         }
         if (changed) persistDraftImmediate()
@@ -222,6 +252,7 @@ class TodayViewModel(
     fun addSetGroup() {
         var changed = false
         _uiState.update { state ->
+            val editor = state.activeEditor ?: return@update state
             val entry = state.activeExercise ?: return@update state
             val currentGroup = state.activeGroup ?: entry.groups.lastOrNull() ?: return@update state
             val nextGroup = currentGroup.copy(sets = 1)
@@ -232,9 +263,10 @@ class TodayViewModel(
             changed = true
             state.copy(
                 draft = state.draft.copy(exercises = updatedExercises),
-                activeGroupIndex = updatedGroups.lastIndex,
-                fieldInputBuffer = nextGroup.formatField(state.activeField),
-                isFieldFresh = true,
+                quickEditor = editor.copy(
+                    groupIndex = updatedGroups.lastIndex,
+                    input = FieldInput.Pristine(nextGroup.formatField(editor.field)),
+                ),
             )
         }
         if (changed) persistDraftImmediate()
@@ -248,17 +280,22 @@ class TodayViewModel(
             val removed = state.draft.exercises[index]
             val remaining = state.draft.exercises.toMutableList().apply { removeAt(index) }
             changed = true
-            val wasActive = state.activeExerciseId == localId
-            val nextActiveId = if (wasActive) null else state.activeExerciseId
+            val editor = state.quickEditor
+            val nextEditor = if (editor is QuickEditorState.Active && editor.exerciseId == localId) {
+                QuickEditorState.Hidden
+            } else {
+                editor.withPickerClosed()
+            }
             state.copy(
                 draft = state.draft.copy(exercises = remaining),
-                activeExerciseId = nextActiveId,
-                activeGroupIndex = if (wasActive) 0 else state.activeGroupIndex,
-                isExercisePickerOpen = false,
+                quickEditor = nextEditor,
                 pendingDeletion = PendingExerciseDeletion(entry = removed, originalIndex = index),
             )
         }
-        if (changed) persistDraftImmediate()
+        if (changed) {
+            schedulePendingDeletionDismiss()
+            persistDraftImmediate()
+        }
     }
 
     fun undoDeleteExercise() {
@@ -273,22 +310,30 @@ class TodayViewModel(
                 pendingDeletion = null,
             )
         }
-        if (changed) persistDraftImmediate()
+        if (changed) {
+            pendingDeletionJob?.cancel()
+            persistDraftImmediate()
+        }
     }
 
     fun dismissPendingDeletion() {
+        pendingDeletionJob?.cancel()
         _uiState.update { it.copy(pendingDeletion = null) }
     }
 
     // ---- Keyboard & Exercise Picker ----
 
     fun setExercisePickerOpen(open: Boolean) {
-        _uiState.update { it.copy(isExercisePickerOpen = open) }
+        _uiState.update { state ->
+            val editor = state.activeEditor ?: return@update state
+            state.copy(quickEditor = editor.copy(isExercisePickerOpen = open))
+        }
     }
 
     fun replaceActiveExercise(definition: ExerciseDefinition) {
         var changed = false
         _uiState.update { state ->
+            val editor = state.activeEditor ?: return@update state
             val entry = state.activeExercise ?: return@update state
             val updated = entry.copy(
                 exerciseId = definition.id,
@@ -300,7 +345,7 @@ class TodayViewModel(
             changed = true
             state.copy(
                 draft = state.draft.copy(exercises = updatedExercises),
-                isExercisePickerOpen = false,
+                quickEditor = editor.copy(isExercisePickerOpen = false),
             )
         }
         if (changed) persistDraftImmediate()
@@ -309,18 +354,20 @@ class TodayViewModel(
     fun setActiveLoadMode(mode: LoadMode) {
         var changed = false
         _uiState.update { state ->
+            val editor = state.activeEditor ?: return@update state
             val entry = state.activeExercise ?: return@update state
             val group = state.activeGroup ?: return@update state
             val nextGroup = group.withLoadMode(mode)
-            val updatedGroups = entry.groups.toMutableList().apply { set(state.activeGroupIndex, nextGroup) }
+            val updatedGroups = entry.groups.toMutableList().apply { set(editor.groupIndex, nextGroup) }
             val updatedExercises = state.draft.exercises.map { item ->
                 if (item.localId == entry.localId) item.copy(groups = updatedGroups) else item
             }
             changed = true
             state.copy(
                 draft = state.draft.copy(exercises = updatedExercises),
-                fieldInputBuffer = nextGroup.formatField(state.activeField),
-                isFieldFresh = true,
+                quickEditor = editor.copy(
+                    input = FieldInput.Pristine(nextGroup.formatField(editor.field)),
+                ),
             )
         }
         if (changed) persistDraftImmediate()
@@ -328,94 +375,111 @@ class TodayViewModel(
 
     fun focusField(field: EntryField) {
         _uiState.update { state ->
+            val editor = state.activeEditor ?: return@update state
             val group = state.activeGroup ?: return@update state
             state.copy(
-                activeField = field,
-                fieldInputBuffer = group.formatField(field),
-                isFieldFresh = true,
+                quickEditor = editor.copy(
+                    field = field,
+                    input = FieldInput.Pristine(group.formatField(field)),
+                ),
             )
         }
     }
 
     fun inputDigit(digit: Char) {
         if (!digit.isDigit()) return
-        mutateActiveBuffer { current, fresh, field ->
-            val base = if (fresh || current == "0") "" else current
+        mutateActiveBuffer { input, field ->
+            val current = input.text
+            val base = if (input is FieldInput.Pristine || current == "0") "" else current
             val candidate = base + digit
             val maxLen = if (field == EntryField.WEIGHT) 6 else 3
-            if (candidate.length > maxLen) current else candidate
+            val next = if (candidate.length > maxLen) current else candidate
+            FieldInput.Editing(next)
         }
     }
 
     fun inputDecimal() {
-        mutateActiveBuffer { current, fresh, field ->
-            if (field != EntryField.WEIGHT) return@mutateActiveBuffer current
-            val base = if (fresh) "0" else current.ifEmpty { "0" }
-            if ('.' in base) base else "$base."
+        mutateActiveBuffer { input, field ->
+            if (field != EntryField.WEIGHT) return@mutateActiveBuffer input
+            val base = if (input is FieldInput.Pristine) "0" else input.text.ifEmpty { "0" }
+            val next = if ('.' in base) base else "$base."
+            FieldInput.Editing(next)
         }
     }
 
     fun backspace() {
-        mutateActiveBuffer { current, _, _ ->
-            if (current.length <= 1) "0" else current.dropLast(1)
+        mutateActiveBuffer { input, field ->
+            val current = input.text
+            if (current.length <= 1) {
+                if (field == EntryField.WEIGHT) {
+                    FieldInput.Pristine("0")
+                } else {
+                    FieldInput.Pristine("1")
+                }
+            } else {
+                FieldInput.Editing(current.dropLast(1))
+            }
         }
     }
 
     fun clearActiveField() {
-        mutateActiveBuffer { _, _, field ->
-            if (field == EntryField.WEIGHT) "0" else "1"
+        mutateActiveBuffer { _, field ->
+            FieldInput.Pristine(if (field == EntryField.WEIGHT) "0" else "1")
         }
     }
 
     fun stepActiveField(direction: Int) {
         var changed = false
         _uiState.update { state ->
+            val editor = state.activeEditor ?: return@update state
             val entry = state.activeExercise ?: return@update state
             val group = state.activeGroup ?: return@update state
-            val updatedGroup = group.stepped(state.activeField, direction)
-            val updatedGroups = entry.groups.toMutableList().apply { set(state.activeGroupIndex, updatedGroup) }
+            val updatedGroup = group.stepped(editor.field, direction)
+            val updatedGroups = entry.groups.toMutableList().apply { set(editor.groupIndex, updatedGroup) }
             val updatedExercises = state.draft.exercises.map { item ->
                 if (item.localId == entry.localId) item.copy(groups = updatedGroups) else item
             }
             changed = true
             state.copy(
                 draft = state.draft.copy(exercises = updatedExercises),
-                fieldInputBuffer = updatedGroup.formatField(state.activeField),
-                isFieldFresh = true,
+                quickEditor = editor.copy(
+                    input = FieldInput.Pristine(updatedGroup.formatField(editor.field)),
+                ),
             )
         }
         if (changed) persistDraftImmediate()
     }
 
     fun dismissKeyboard() {
-        _uiState.update {
-            it.copy(
-                activeExerciseId = null,
-                isExercisePickerOpen = false,
-            )
+        if (_uiState.value.quickEditor is QuickEditorState.Hidden) {
+            flushPendingSave()
+            return
         }
+        _uiState.update { it.copy(quickEditor = QuickEditorState.Hidden) }
         persistDraftImmediate()
     }
 
     // ---- Custom Exercise Dialog ----
 
     fun openCustomExerciseDialog() {
-        _uiState.update { it.copy(isCustomExerciseDialogOpen = true, isExercisePickerOpen = false) }
-    }
-
-    fun closeCustomExerciseDialog() {
-        _uiState.update { it.copy(isCustomExerciseDialogOpen = false) }
+        _uiState.update { state ->
+            state.copy(
+                quickEditor = state.quickEditor.withPickerClosed(),
+                overlay = TodayOverlay.CustomExercise,
+            )
+        }
     }
 
     fun createCustomExercise(rawName: String, defaultBasis: WeightBasis) {
         val trimmed = rawName.trim()
         if (trimmed.isEmpty()) return
+        if (createExerciseJob?.isActive == true) return
         val vault = (vaults.status.value as? VaultStatus.Ready)?.vault ?: activeVault ?: return
         val focusTags = _uiState.value.draft.focus?.tag?.takeIf { it.isNotBlank() && !_uiState.value.draft.isRestDay }
             ?.let(::listOf)
             .orEmpty()
 
-        viewModelScope.launch {
+        createExerciseJob = viewModelScope.launch {
             try {
                 val (definition, updatedCatalog) = exerciseCatalogStore.addCustomIfAbsent(
                     vault = vault,
@@ -424,11 +488,12 @@ class TodayViewModel(
                     focusTags = focusTags,
                 )
                 _uiState.update { state ->
+                    val editor = state.activeEditor
                     val active = state.activeExercise
-                    if (active != null) {
+                    if (editor != null && active != null) {
                         val targetMode = LoadMode.fromBasis(definition.defaultBasis)
                         val updatedGroups = active.groups.mapIndexed { idx, group ->
-                            if (idx == state.activeGroupIndex) group.withLoadMode(targetMode) else group
+                            if (idx == editor.groupIndex) group.withLoadMode(targetMode) else group
                         }
                         val updatedEntry = active.copy(
                             exerciseId = definition.id,
@@ -441,21 +506,24 @@ class TodayViewModel(
                         state.copy(
                             catalog = updatedCatalog,
                             draft = state.draft.copy(exercises = updatedExercises),
-                            fieldInputBuffer = updatedGroups[state.activeGroupIndex].formatField(state.activeField),
-                            isFieldFresh = true,
-                            isCustomExerciseDialogOpen = false,
+                            quickEditor = editor.copy(
+                                input = FieldInput.Pristine(updatedGroups[editor.groupIndex].formatField(editor.field)),
+                                isExercisePickerOpen = false,
+                            ),
+                            overlay = TodayOverlay.None,
                         )
                     } else {
                         val newEntry = definition.toDefaultEntry()
                         state.copy(
                             catalog = updatedCatalog,
                             draft = state.draft.copy(exercises = state.draft.exercises + newEntry),
-                            activeExerciseId = newEntry.localId,
-                            activeGroupIndex = 0,
-                            activeField = EntryField.WEIGHT,
-                            fieldInputBuffer = newEntry.groups.first().formatField(EntryField.WEIGHT),
-                            isFieldFresh = true,
-                            isCustomExerciseDialogOpen = false,
+                            quickEditor = QuickEditorState.Active(
+                                exerciseId = newEntry.localId,
+                                groupIndex = 0,
+                                field = EntryField.WEIGHT,
+                                input = FieldInput.Pristine(newEntry.groups.first().formatField(EntryField.WEIGHT)),
+                            ),
+                            overlay = TodayOverlay.None,
                         )
                     }
                 }
@@ -463,7 +531,12 @@ class TodayViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = e.message.orEmpty()) }
+                _uiState.update {
+                    it.copy(
+                        overlay = TodayOverlay.None,
+                        error = TodayError.fromThrowable(e),
+                    )
+                }
             }
         }
     }
@@ -475,6 +548,12 @@ class TodayViewModel(
             state.copy(draft = state.draft.copy(note = text))
         }
         persistDraftDebounced()
+    }
+
+    fun flushPendingSave() {
+        if (saveJob?.isActive == true) {
+            persistDraftImmediate()
+        }
     }
 
     fun clearNote() {
@@ -493,9 +572,10 @@ class TodayViewModel(
     }
 
     fun selectMoodPreset(labels: List<String>) {
-        _uiState.update { it.copy(persistentMoodLabels = labels) }
+        val sanitized = labels.map(TodayPreferencesStore::sanitizeMoodLabel)
+        _uiState.update { it.copy(persistentMoodLabels = sanitized) }
         todayPreferencesStore?.let { store ->
-            viewModelScope.launch { store.setPersistentMoodLabels(labels) }
+            viewModelScope.launch { store.setPersistentMoodLabels(sanitized) }
         }
     }
 
@@ -507,21 +587,24 @@ class TodayViewModel(
     }
 
     fun openCustomMoodDialog() {
-        _uiState.update { it.copy(isCustomMoodDialogOpen = true) }
-    }
-
-    fun closeCustomMoodDialog() {
-        _uiState.update { it.copy(isCustomMoodDialogOpen = false) }
+        _uiState.update {
+            it.copy(
+                quickEditor = QuickEditorState.Hidden,
+                overlay = TodayOverlay.CustomMood,
+            )
+        }
     }
 
     fun saveCustomMoodLabels(labels: List<String>) {
+        val defaults = todayPreferencesStore?.defaultMoodLabels().orEmpty()
         val sanitized = List(TodayPreferencesStore.SLOT_COUNT) { idx ->
-            labels.getOrNull(idx)?.trim().orEmpty().ifEmpty { TodayPreferencesStore.DEFAULT_MOOD_LABELS[idx] }
+            TodayPreferencesStore.sanitizeMoodLabel(labels.getOrNull(idx).orEmpty())
+                .ifEmpty { defaults.getOrNull(idx).orEmpty() }
         }
         _uiState.update {
             it.copy(
                 persistentMoodLabels = sanitized,
-                isCustomMoodDialogOpen = false,
+                overlay = TodayOverlay.None,
             )
         }
         todayPreferencesStore?.let { store ->
@@ -530,32 +613,40 @@ class TodayViewModel(
     }
 
     fun clearError() {
-        _uiState.update { it.copy(errorMessage = null) }
+        _uiState.update { it.copy(error = null) }
     }
 
     // ---- Internal orchestration ----
 
     private inline fun mutateActiveBuffer(
-        transform: (current: String, fresh: Boolean, field: EntryField) -> String,
+        transform: (input: FieldInput, field: EntryField) -> FieldInput,
     ) {
         var changed = false
         _uiState.update { state ->
+            val editor = state.activeEditor ?: return@update state
             val entry = state.activeExercise ?: return@update state
             val group = state.activeGroup ?: return@update state
-            val nextBuffer = transform(state.fieldInputBuffer, state.isFieldFresh, state.activeField)
-            val nextGroup = group.withFieldBuffer(state.activeField, nextBuffer)
-            val updatedGroups = entry.groups.toMutableList().apply { set(state.activeGroupIndex, nextGroup) }
+            val nextInput = transform(editor.input, editor.field)
+            val nextGroup = group.withFieldBuffer(editor.field, nextInput.text)
+            val updatedGroups = entry.groups.toMutableList().apply { set(editor.groupIndex, nextGroup) }
             val updatedExercises = state.draft.exercises.map { item ->
                 if (item.localId == entry.localId) item.copy(groups = updatedGroups) else item
             }
             changed = true
             state.copy(
                 draft = state.draft.copy(exercises = updatedExercises),
-                fieldInputBuffer = nextBuffer,
-                isFieldFresh = false,
+                quickEditor = editor.copy(input = nextInput),
             )
         }
         if (changed) persistDraftDebounced()
+    }
+
+    private fun schedulePendingDeletionDismiss() {
+        pendingDeletionJob?.cancel()
+        pendingDeletionJob = viewModelScope.launch {
+            delay(PENDING_DELETION_TIMEOUT_MS)
+            _uiState.update { it.copy(pendingDeletion = null) }
+        }
     }
 
     private fun persistDraftImmediate() {
@@ -579,7 +670,7 @@ class TodayViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = e.message.orEmpty()) }
+                _uiState.update { it.copy(error = TodayError.fromThrowable(e)) }
             }
         }
     }
@@ -587,16 +678,18 @@ class TodayViewModel(
     private fun loadVault(vault: Vault, resetDraft: Boolean) {
         val today = DiaryDate(LocalDate.now().toString())
         if (resetDraft) {
+            saveJob?.cancel()
+            pendingDeletionJob?.cancel()
             lastSavedMarkdown = null
             _uiState.update {
                 it.copy(
                     vaultName = vault.name,
                     isLoading = true,
                     draft = DiaryDraft(date = today),
-                    activeExerciseId = null,
-                    isExercisePickerOpen = false,
+                    quickEditor = QuickEditorState.Hidden,
+                    overlay = TodayOverlay.None,
                     pendingDeletion = null,
-                    errorMessage = null,
+                    error = null,
                 )
             }
         }
@@ -606,14 +699,13 @@ class TodayViewModel(
             exerciseCatalogStore.observe(vault)
                 .catch { e ->
                     if (e is CancellationException) throw e
-                    _uiState.update { it.copy(isLoading = false, errorMessage = e.message.orEmpty()) }
+                    _uiState.update { it.copy(error = TodayError.fromThrowable(e)) }
                 }
                 .collect { catalog ->
                     _uiState.update { state ->
                         state.copy(
                             vaultName = vault.name,
                             catalog = catalog,
-                            isLoading = false,
                         )
                     }
                 }
@@ -636,13 +728,18 @@ class TodayViewModel(
                         catalog = catalog,
                         draft = hydrated,
                         isLoading = false,
-                        errorMessage = null,
+                        error = null,
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, errorMessage = e.message.orEmpty()) }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        error = TodayError.fromThrowable(e),
+                    )
+                }
             }
         }
 
@@ -668,7 +765,14 @@ class TodayViewModel(
         }
     }
 
+    private fun QuickEditorState.withPickerClosed(): QuickEditorState = when (this) {
+        QuickEditorState.Hidden -> QuickEditorState.Hidden
+        is QuickEditorState.Active -> copy(isExercisePickerOpen = false)
+    }
+
     companion object {
+        private const val PENDING_DELETION_TIMEOUT_MS = 4_500L
+
         fun factory(
             vaults: VaultRepository,
             diaryFileStore: DiaryFileStore,

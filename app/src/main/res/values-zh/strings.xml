@@ -23,86 +23,145 @@
     <string name="vault_permission_all_files">请先授予全部文件访问权限</string>
     <string name="vault_permission_storage">请先授予存储空间读写权限</string>
 
-    <string name="home_title">FitLog</string>
-    <string name="home_empty_title">还没有训练日记</string>
-    <string name="home_empty_body">在笔记库文件夹中添加 YYYY-MM-DD.md 文件后，点击刷新即可查看。</string>
-    <string name="home_refresh">刷新</string>
-    <string name="home_change_vault">切换笔记库</string>
-    <string name="home_diary_count">共 %1$d 篇日记</string>
-    <string name="home_error_title">加载训练日记失败</string>
-    <string name="home_retry">重试</string>
+    <string name="common_close">关闭</string>
+    <string name="common_back">返回</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_save">保存</string>
+    <string name="common_delete">删除</string>
+    <string name="common_undo">撤销</string>
+    <string name="common_done">完成</string>
+    <string name="common_clear">清零</string>
+    <string name="common_dismiss">关闭</string>
+    <string name="common_custom">自定义</string>
 
-    <string name="focus_question">今天的训练计划是？</string>
-    <string name="focus_chest_triceps">胸与三头</string>
-    <string name="focus_chest_triceps_sub">卧推、夹胸、臂屈伸</string>
-    <string name="focus_back_biceps">背与二头</string>
-    <string name="focus_back_biceps_sub">引体、划船、弯举</string>
-    <string name="focus_legs_shoulders">腿与肩</string>
-    <string name="focus_legs_shoulders_sub">深蹲、硬拉、推举与侧平举</string>
-    <string name="focus_full_body">全身训练</string>
-    <string name="focus_full_body_sub">全身复合动作组合</string>
-    <string name="focus_cardio">有氧</string>
-    <string name="focus_cardio_sub">跑步、骑行、体能训练</string>
-    <string name="focus_rest">休息日</string>
-    <string name="focus_rest_sub">恢复、拉伸、散步</string>
-    <string name="focus_note_only">只写随记</string>
-    <string name="focus_note_only_sub">不记动作，只记录今天的想法</string>
+    <string name="weekday_mon">周一</string>
+    <string name="weekday_tue">周二</string>
+    <string name="weekday_wed">周三</string>
+    <string name="weekday_thu">周四</string>
+    <string name="weekday_fri">周五</string>
+    <string name="weekday_sat">周六</string>
+    <string name="weekday_sun">周日</string>
 
-    <string name="today_sentence_prefix">"今天是 "</string>
-    <string name="today_sentence_planned">。计划练：</string>
-    <string name="today_sentence_add_exercise">+ 加一个动作</string>
-    <string name="today_sentence_note_prompt">另外，还有什么想记的</string>
-    <string name="today_sentence_done_hint">轻点词块修改，或完成后写入日记。</string>
-    <string name="today_sentence_done_button">今天就是这些了</string>
-    <string name="today_meta_summary">%1$d 个动作 · 共 %2$d 组 · 已完成 %3$d/%1$d</string>
-    <string name="today_meta_notes_only">已写 %1$d 条随记</string>
-    <string name="today_pull_before">以前</string>
-    <string name="today_saved_toast">已写入 %1$s</string>
-    <string name="today_edit_action">继续编辑</string>
-    <string name="today_open_calendar">以前日历</string>
-    <string name="today_open_catalog">动作词典</string>
+    <string name="month_1">1月</string>
+    <string name="month_2">2月</string>
+    <string name="month_3">3月</string>
+    <string name="month_4">4月</string>
+    <string name="month_5">5月</string>
+    <string name="month_6">6月</string>
+    <string name="month_7">7月</string>
+    <string name="month_8">8月</string>
+    <string name="month_9">9月</string>
+    <string name="month_10">10月</string>
+    <string name="month_11">11月</string>
+    <string name="month_12">12月</string>
+    <string name="today_date_format">%2$s%3$d日 %1$s</string>
 
-    <string name="exercise_sheet_title">选择动作</string>
-    <string name="exercise_search_placeholder">搜索动作名或别名</string>
-    <string name="exercise_create_quick">新建规范动作「%1$s」</string>
+    <string name="today_cd_vault">笔记库</string>
+    <string name="today_prefix_train">今天练</string>
+    <string name="today_prefix_rest">今天</string>
+    <string name="today_pick_focus">选择部位</string>
+    <string name="today_error_generic">操作失败，请重试</string>
+
+    <string name="focus_question">今天练什么</string>
+    <string name="focus_custom_hint">自定义今日训练主题…</string>
+    <string name="focus_cd_confirm_custom">确认自定义主题</string>
+    <string name="focus_chest_triceps">胸肌与三头</string>
+    <string name="focus_chest_triceps_sub">卧推 夹胸 臂屈伸</string>
+    <string name="focus_back_biceps">背部与二头</string>
+    <string name="focus_back_biceps_sub">引体 划船 弯举</string>
+    <string name="focus_legs_core">腿部与核心</string>
+    <string name="focus_legs_core_sub">深蹲 硬拉 核心稳定</string>
+    <string name="focus_shoulders">肩部专练</string>
+    <string name="focus_shoulders_sub">推举 侧平举 面拉</string>
+    <string name="focus_full_body">全身复合</string>
+    <string name="focus_full_body_sub">三大项 复合动作</string>
+    <string name="focus_rest">休息与恢复</string>
+    <string name="focus_rest_sub">拉伸 仅记录随记</string>
+
+    <string name="today_empty_title">还没有记录今天的动作</string>
+    <string name="today_empty_subtitle">先选一个训练部位快速带入常用动作，或者直接记下第一组。</string>
+    <string name="today_empty_add_first">添加第一项动作</string>
+    <string name="today_empty_set_rest">设为休息日</string>
+    <string name="today_rest_title">主动恢复日</string>
+    <string name="today_rest_subtitle">拉伸放松与充分睡眠，不安排负重训练</string>
+    <string name="today_rest_switch_to_train">改练</string>
+    <string name="today_add_exercise">添加动作</string>
+    <string name="today_cd_delete_exercise">删除 %1$s</string>
+    <string name="today_deleted_exercise">已删除 %1$s</string>
+
     <string name="exercise_load_bodyweight">自重</string>
     <string name="exercise_load_total">总重</string>
     <string name="exercise_load_per_side">单边</string>
+    <string name="exercise_load_bodyweight_short">自重</string>
+    <string name="exercise_load_total_short">总重</string>
+    <string name="exercise_load_per_side_short">单边</string>
     <string name="exercise_load_added">负重</string>
     <string name="exercise_load_assisted">辅助</string>
+    <string name="exercise_unit_kg">kg</string>
+    <string name="exercise_unit_lb">lb</string>
+    <string name="exercise_capsule_weight">%1$s%2$s</string>
+    <string name="exercise_capsule_per_side">单边 %1$s</string>
+    <string name="exercise_capsule_added_bw">自重+%1$s</string>
+    <string name="exercise_capsule_assisted">辅助 %1$s</string>
+    <string name="exercise_capsule_reps_sets">%1$s次 %2$d组</string>
+    <string name="exercise_capsule_format">%1$s / %2$s</string>
+
     <string name="exercise_weight_label">重量</string>
+    <string name="exercise_added_weight_label">附加负重</string>
     <string name="exercise_sets_label">组数</string>
     <string name="exercise_reps_label">次数</string>
-    <string name="exercise_add_group">+ 增加一组段</string>
-    <string name="exercise_confirm">加入今天</string>
-    <string name="exercise_update">更新动作</string>
-    <string name="exercise_remove">移除</string>
-    <string name="quick_entry_last_chip">上次 %1$s</string>
-    <string name="quick_entry_add_group">+ 组段</string>
-    <string name="quick_entry_commit">记入</string>
-    <string name="quick_entry_update_short">更新</string>
-    <string name="quick_entry_collapse">收起键盘</string>
-    <string name="quick_entry_search">搜索</string>
-    <string name="quick_entry_bw_short">自重</string>
-    <string name="quick_entry_switch_exercise">换动作 ⌄</string>
-    <string name="quick_entry_picker_close">收起 ⌃</string>
+    <string name="exercise_field_weight_value">%1$s %2$s</string>
+    <string name="exercise_field_added_weight_value">+%1$s %2$s</string>
+    <string name="exercise_field_reps_value">%1$s 次</string>
+    <string name="exercise_field_sets_value">%1$s 组</string>
+    <string name="exercise_default_basis">默认负重方式</string>
+    <string name="exercise_picker_cd">选择动作</string>
+    <string name="exercise_custom_title">自定义动作</string>
+    <string name="exercise_custom_name_label">动作名称</string>
+    <string name="exercise_custom_name_hint">输入动作名称，如：蝴蝶机夹胸</string>
 
-    <string name="calendar_title">以前</string>
-    <string name="calendar_month_summary">写了 %1$d 天</string>
-    <string name="calendar_jump_today">今天</string>
-    <string name="history_back">返回</string>
-    <string name="history_add_review">+ 写一句回顾</string>
-    <string name="history_review_placeholder">回头看这一天…</string>
-    <string name="history_review_save">追加回顾</string>
-    <string name="history_empty_content">这篇日记暂无内容。</string>
+    <string name="today_cd_backspace">退格</string>
+    <string name="today_cd_add_set_group">保存当前组并新增下一组</string>
+    <string name="keypad_clear">AC</string>
 
-    <string name="catalog_title">动作词典</string>
-    <string name="catalog_add_action">新建动作</string>
-    <string name="catalog_name_label">规范名称</string>
-    <string name="catalog_aliases_label">别名（用逗号分隔）</string>
-    <string name="catalog_default_basis">默认负重方式</string>
-    <string name="catalog_save">保存</string>
-    <string name="catalog_delete">删除</string>
-    <string name="catalog_cancel">取消</string>
-    <string name="catalog_empty">词典暂无动作。</string>
+    <string name="today_note_placeholder">写下今天的状态、饮食或一件小事…</string>
+    <string name="today_cd_note_options">日常随记选项</string>
+    <string name="today_cd_note_editor">日常随记</string>
+    <string name="today_note_clear">清空随记</string>
+    <string name="today_mood_enable">开启心情栏</string>
+    <string name="today_mood_disable">关闭心情栏</string>
+    <string name="today_mood_customize">自定义常驻心情</string>
+    <string name="today_mood_settings">心情栏设置</string>
+    <string name="today_cd_mood_settings">心情栏设置</string>
+    <string name="today_cd_mood_group">今日状态</string>
+    <string name="today_custom_mood_hint">设置随记底部的 3 个快捷状态标签，建议 4 个字以内，过长将自动省略。</string>
+    <string name="today_mood_slot_1_cd">第一个心情标签</string>
+    <string name="today_mood_slot_2_cd">第二个心情标签</string>
+    <string name="today_mood_slot_3_cd">第三个心情标签</string>
+
+    <string name="mood_preset_1_1">状态很好</string>
+    <string name="mood_preset_1_2">平平淡淡</string>
+    <string name="mood_preset_1_3">有点疲惫</string>
+    <string name="mood_preset_2_1">精力充沛</string>
+    <string name="mood_preset_2_2">心平气和</string>
+    <string name="mood_preset_2_3">需要恢复</string>
+    <string name="mood_preset_3_1">开心满足</string>
+    <string name="mood_preset_3_2">随遇而安</string>
+    <string name="mood_preset_3_3">轻微压力</string>
+
+    <string-array name="mood_preset_1">
+        <item>@string/mood_preset_1_1</item>
+        <item>@string/mood_preset_1_2</item>
+        <item>@string/mood_preset_1_3</item>
+    </string-array>
+    <string-array name="mood_preset_2">
+        <item>@string/mood_preset_2_1</item>
+        <item>@string/mood_preset_2_2</item>
+        <item>@string/mood_preset_2_3</item>
+    </string-array>
+    <string-array name="mood_preset_3">
+        <item>@string/mood_preset_3_1</item>
+        <item>@string/mood_preset_3_2</item>
+        <item>@string/mood_preset_3_3</item>
+    </string-array>
 </resources>

@@ -81,7 +81,7 @@ class TodayViewModelTest {
         val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
         waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.catalog.isNotEmpty() }
 
-        assertTrue(vm.uiState.value.isEmptyWorkoutDay)
+        assertEquals(DayBodyMode.EmptyWorkout, vm.uiState.value.dayBodyMode)
 
         vm.selectFocusPreset(TrainingFocusPreset.CHEST_TRICEPS)
         assertEquals(TrainingFocus.CHEST_TRICEPS, vm.uiState.value.draft.focus)
@@ -102,7 +102,7 @@ class TodayViewModelTest {
         // Add second group and remove first
         vm.addSetGroup()
         assertEquals(2, vm.uiState.value.activeExercise?.groups?.size)
-        val entryId = vm.uiState.value.activeExerciseId!!
+        val entryId = vm.uiState.value.activeEditor!!.exerciseId
         vm.removeSetGroup(entryId, 0)
         assertEquals(1, vm.uiState.value.activeExercise?.groups?.size)
 
@@ -147,10 +147,11 @@ class TodayViewModelTest {
 
         vm.switchFromRestToTraining()
         assertFalse(vm.uiState.value.draft.isRestDay)
-        assertTrue(vm.uiState.value.isFocusPickerOpen)
+        assertEquals(TodayOverlay.FocusPicker, vm.uiState.value.overlay)
 
         vm.selectCustomFocus("核心冲刺")
         assertEquals(TrainingFocus.Custom("核心冲刺"), vm.uiState.value.draft.focus)
+        assertEquals(TodayOverlay.None, vm.uiState.value.overlay)
 
         vm.createCustomExercise("悬垂举腿", WeightBasis.BODYWEIGHT)
         waitUntil { vm.uiState.value.catalog.any { it.canonicalName == "悬垂举腿" } }
@@ -161,6 +162,136 @@ class TodayViewModelTest {
         assertFalse(vm.uiState.value.isMoodBarEnabled)
         vm.saveCustomMoodLabels(listOf("极佳", "正常", "累了"))
         assertEquals(listOf("极佳", "正常", "累了"), vm.uiState.value.persistentMoodLabels)
+
+        vm.saveCustomMoodLabels(listOf("  超开心\n的一天  ", "12345678901234567890", "累"))
+        assertEquals(
+            listOf("超开心 的一天", "1234567890123456", "累"),
+            vm.uiState.value.persistentMoodLabels,
+        )
+    }
+
+    @Test
+    fun stateMachines_overlayMutualExclusion_andBackspaceClampsRepsSets() = runBlocking {
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.catalog.isNotEmpty() }
+
+        vm.addExercise()
+        assertTrue(vm.uiState.value.quickEditor is QuickEditorState.Active)
+        assertTrue(vm.uiState.value.isKeyboardVisible)
+
+        // Backspace on single-digit SETS keeps buffer in sync with persisted model (1)
+        vm.focusField(EntryField.SETS)
+        vm.backspace()
+        assertEquals("1", vm.uiState.value.activeEditor?.input?.text)
+        assertEquals(1, vm.uiState.value.activeGroup?.sets)
+
+        // Opening CustomExercise hides QuickKeyboard while keeping active exercise for replacement
+        vm.openCustomExerciseDialog()
+        assertEquals(TodayOverlay.CustomExercise, vm.uiState.value.overlay)
+        assertFalse(vm.uiState.value.isKeyboardVisible)
+        assertNotNull(vm.uiState.value.activeEditor)
+
+        // Closing overlay restores QuickKeyboard
+        vm.closeOverlay()
+        assertEquals(TodayOverlay.None, vm.uiState.value.overlay)
+        assertTrue(vm.uiState.value.isKeyboardVisible)
+
+        // Opening FocusPicker or CustomMood dismisses QuickKeyboard cleanly
+        vm.openFocusPicker()
+        assertEquals(TodayOverlay.FocusPicker, vm.uiState.value.overlay)
+        assertEquals(QuickEditorState.Hidden, vm.uiState.value.quickEditor)
+
+        vm.addExercise()
+        vm.openCustomMoodDialog()
+        assertEquals(TodayOverlay.CustomMood, vm.uiState.value.overlay)
+        assertEquals(QuickEditorState.Hidden, vm.uiState.value.quickEditor)
+    }
+
+    @Test
+    fun selectExercise_tappingActiveRowDismissesKeyboard_andTappingOtherRowSwitches() = runBlocking {
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.catalog.isNotEmpty() }
+
+        vm.addExercise()
+        val firstId = vm.uiState.value.draft.exercises.first().localId
+        vm.addExercise()
+        val secondId = vm.uiState.value.draft.exercises.last().localId
+        assertEquals(secondId, vm.uiState.value.activeEditor?.exerciseId)
+        assertTrue(vm.uiState.value.isKeyboardVisible)
+
+        // Tapping the already-active exercise row dismisses QuickKeyboard
+        vm.selectExercise(secondId)
+        assertEquals(QuickEditorState.Hidden, vm.uiState.value.quickEditor)
+        assertFalse(vm.uiState.value.isKeyboardVisible)
+
+        // Tapping another exercise row opens QuickKeyboard for that row
+        vm.selectExercise(firstId)
+        assertEquals(firstId, vm.uiState.value.activeEditor?.exerciseId)
+        assertTrue(vm.uiState.value.isKeyboardVisible)
+
+        // Tapping a different row while QuickKeyboard is open switches active exercise and stays open
+        vm.selectExercise(secondId)
+        assertEquals(secondId, vm.uiState.value.activeEditor?.exerciseId)
+        assertTrue(vm.uiState.value.isKeyboardVisible)
+    }
+
+    @Test
+    fun selectExercise_groupCapsuleSwitchesGroups_andRetappingActiveGroupDismissesKeyboard() = runBlocking {
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.catalog.isNotEmpty() }
+
+        vm.addExercise()
+        vm.addSetGroup()
+        val entryId = vm.uiState.value.activeEditor!!.exerciseId
+        assertEquals(2, vm.uiState.value.activeExercise?.groups?.size)
+        assertEquals(1, vm.uiState.value.activeEditor?.groupIndex)
+        assertTrue(vm.uiState.value.isKeyboardVisible)
+
+        // Tapping a different group capsule switches groupIndex and keeps QuickKeyboard open
+        vm.selectExercise(entryId, 0)
+        assertEquals(entryId, vm.uiState.value.activeEditor?.exerciseId)
+        assertEquals(0, vm.uiState.value.activeEditor?.groupIndex)
+        assertTrue(vm.uiState.value.isKeyboardVisible)
+
+        // Tapping the already-active group capsule dismisses QuickKeyboard
+        vm.selectExercise(entryId, 0)
+        assertEquals(QuickEditorState.Hidden, vm.uiState.value.quickEditor)
+        assertFalse(vm.uiState.value.isKeyboardVisible)
+
+        // Re-selecting a group capsule while hidden opens QuickKeyboard at that group
+        vm.selectExercise(entryId, 1)
+        assertEquals(entryId, vm.uiState.value.activeEditor?.exerciseId)
+        assertEquals(1, vm.uiState.value.activeEditor?.groupIndex)
+        assertTrue(vm.uiState.value.isKeyboardVisible)
+
+        // Tapping the active group capsule (index 1) again dismisses QuickKeyboard
+        vm.selectExercise(entryId, 1)
+        assertEquals(QuickEditorState.Hidden, vm.uiState.value.quickEditor)
+        assertFalse(vm.uiState.value.isKeyboardVisible)
+    }
+
+    @Test
+    fun addExercise_selectsNewlyAppendedLastExerciseAndOpensKeyboard() = runBlocking {
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.catalog.isNotEmpty() }
+
+        vm.addExercise()
+        val first = vm.uiState.value.draft.exercises.single()
+        assertEquals(first.localId, vm.uiState.value.activeEditor?.exerciseId)
+        assertEquals(0, vm.uiState.value.activeEditor?.groupIndex)
+        assertTrue(vm.uiState.value.isKeyboardVisible)
+
+        vm.dismissKeyboard()
+        assertFalse(vm.uiState.value.isKeyboardVisible)
+
+        vm.addExercise()
+        val exercises = vm.uiState.value.draft.exercises
+        assertEquals(2, exercises.size)
+        val appended = exercises.last()
+        assertTrue(appended.localId != first.localId)
+        assertEquals(appended.localId, vm.uiState.value.activeEditor?.exerciseId)
+        assertEquals(0, vm.uiState.value.activeEditor?.groupIndex)
+        assertTrue(vm.uiState.value.isKeyboardVisible)
     }
 
     private suspend fun waitUntil(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {

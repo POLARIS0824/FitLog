@@ -23,86 +23,145 @@
     <string name="vault_permission_all_files">Grant all files access to use a vault</string>
     <string name="vault_permission_storage">Grant storage access to use a vault</string>
 
-    <string name="home_title">FitLog</string>
-    <string name="home_empty_title">No training diaries yet</string>
-    <string name="home_empty_body">Add a YYYY-MM-DD.md file in your vault folder, then refresh to view it here.</string>
-    <string name="home_refresh">Refresh</string>
-    <string name="home_change_vault">Change vault</string>
-    <string name="home_diary_count">%1$d diaries</string>
-    <string name="home_error_title">Could not load training diaries</string>
-    <string name="home_retry">Retry</string>
+    <string name="common_close">Close</string>
+    <string name="common_back">Back</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_undo">Undo</string>
+    <string name="common_done">Done</string>
+    <string name="common_clear">Clear</string>
+    <string name="common_dismiss">Dismiss</string>
+    <string name="common_custom">Custom</string>
+
+    <string name="weekday_mon">Mon</string>
+    <string name="weekday_tue">Tue</string>
+    <string name="weekday_wed">Wed</string>
+    <string name="weekday_thu">Thu</string>
+    <string name="weekday_fri">Fri</string>
+    <string name="weekday_sat">Sat</string>
+    <string name="weekday_sun">Sun</string>
+
+    <string name="month_1">Jan</string>
+    <string name="month_2">Feb</string>
+    <string name="month_3">Mar</string>
+    <string name="month_4">Apr</string>
+    <string name="month_5">May</string>
+    <string name="month_6">Jun</string>
+    <string name="month_7">Jul</string>
+    <string name="month_8">Aug</string>
+    <string name="month_9">Sep</string>
+    <string name="month_10">Oct</string>
+    <string name="month_11">Nov</string>
+    <string name="month_12">Dec</string>
+    <string name="today_date_format">%1$s, %2$s %3$d</string>
+
+    <string name="today_cd_vault">Vault</string>
+    <string name="today_prefix_train">Training</string>
+    <string name="today_prefix_rest">Today</string>
+    <string name="today_pick_focus">Pick focus</string>
+    <string name="today_error_generic">Something went wrong. Please try again</string>
 
     <string name="focus_question">What are we training today?</string>
+    <string name="focus_custom_hint">Custom training focus…</string>
+    <string name="focus_cd_confirm_custom">Confirm custom focus</string>
     <string name="focus_chest_triceps">Chest &amp; Triceps</string>
-    <string name="focus_chest_triceps_sub">Pressing, flies, dips</string>
+    <string name="focus_chest_triceps_sub">Bench, flies, dips</string>
     <string name="focus_back_biceps">Back &amp; Biceps</string>
     <string name="focus_back_biceps_sub">Pull-ups, rows, curls</string>
-    <string name="focus_legs_shoulders">Legs &amp; Shoulders</string>
-    <string name="focus_legs_shoulders_sub">Squats, hinges, raises</string>
+    <string name="focus_legs_core">Legs &amp; Core</string>
+    <string name="focus_legs_core_sub">Squats, deadlifts, core</string>
+    <string name="focus_shoulders">Shoulders</string>
+    <string name="focus_shoulders_sub">Presses, raises, face pulls</string>
     <string name="focus_full_body">Full Body</string>
-    <string name="focus_full_body_sub">Compound lifts across all groups</string>
-    <string name="focus_cardio">Cardio</string>
-    <string name="focus_cardio_sub">Running, cycling, conditioning</string>
-    <string name="focus_rest">Rest Day</string>
-    <string name="focus_rest_sub">Recovery, mobility, light walk</string>
-    <string name="focus_note_only">Note Only</string>
-    <string name="focus_note_only_sub">Skip exercises and jot down thoughts</string>
+    <string name="focus_full_body_sub">Big 3 &amp; compound lifts</string>
+    <string name="focus_rest">Rest &amp; Recovery</string>
+    <string name="focus_rest_sub">Stretch &amp; notes only</string>
 
-    <string name="today_sentence_prefix">"Today is "</string>
-    <string name="today_sentence_planned">". Training: "</string>
-    <string name="today_sentence_add_exercise">+ add an exercise</string>
-    <string name="today_sentence_note_prompt">Anything else on your mind?</string>
-    <string name="today_sentence_done_hint">Tap a slot to edit, or finish below.</string>
-    <string name="today_sentence_done_button">That\'s it for today</string>
-    <string name="today_meta_summary">%1$d exercises · %2$d sets · %3$d/%1$d done</string>
-    <string name="today_meta_notes_only">%1$d notes written</string>
-    <string name="today_pull_before">Before</string>
-    <string name="today_saved_toast">Saved to %1$s</string>
-    <string name="today_edit_action">Edit today</string>
-    <string name="today_open_calendar">Before calendar</string>
-    <string name="today_open_catalog">Exercise catalog</string>
+    <string name="today_empty_title">No exercises logged today</string>
+    <string name="today_empty_subtitle">Pick a focus to load common exercises, or log your first set directly.</string>
+    <string name="today_empty_add_first">Add first exercise</string>
+    <string name="today_empty_set_rest">Set as rest day</string>
+    <string name="today_rest_title">Active recovery day</string>
+    <string name="today_rest_subtitle">Stretching and rest, no weighted training today</string>
+    <string name="today_rest_switch_to_train">Train</string>
+    <string name="today_add_exercise">Add exercise</string>
+    <string name="today_cd_delete_exercise">Delete %1$s</string>
+    <string name="today_deleted_exercise">Deleted %1$s</string>
 
-    <string name="exercise_sheet_title">Pick an exercise</string>
-    <string name="exercise_search_placeholder">Search canonical name or alias</string>
-    <string name="exercise_create_quick">Add \"%1$s\" to catalog</string>
     <string name="exercise_load_bodyweight">Bodyweight</string>
     <string name="exercise_load_total">Total</string>
     <string name="exercise_load_per_side">Per side</string>
+    <string name="exercise_load_bodyweight_short">BW</string>
+    <string name="exercise_load_total_short">Total</string>
+    <string name="exercise_load_per_side_short">1-Side</string>
     <string name="exercise_load_added">Added</string>
     <string name="exercise_load_assisted">Assisted</string>
+    <string name="exercise_unit_kg">kg</string>
+    <string name="exercise_unit_lb">lb</string>
+    <string name="exercise_capsule_weight">%1$s%2$s</string>
+    <string name="exercise_capsule_per_side">1-Side %1$s</string>
+    <string name="exercise_capsule_added_bw">BW+%1$s</string>
+    <string name="exercise_capsule_assisted">Assisted %1$s</string>
+    <string name="exercise_capsule_reps_sets">%1$s reps · %2$d sets</string>
+    <string name="exercise_capsule_format">%1$s / %2$s</string>
+
     <string name="exercise_weight_label">Weight</string>
+    <string name="exercise_added_weight_label">Added</string>
     <string name="exercise_sets_label">Sets</string>
     <string name="exercise_reps_label">Reps</string>
-    <string name="exercise_add_group">+ Add set group</string>
-    <string name="exercise_confirm">Add to today</string>
-    <string name="exercise_update">Update exercise</string>
-    <string name="exercise_remove">Remove</string>
-    <string name="quick_entry_last_chip">Last %1$s</string>
-    <string name="quick_entry_add_group">+ Group</string>
-    <string name="quick_entry_commit">Log</string>
-    <string name="quick_entry_update_short">Update</string>
-    <string name="quick_entry_collapse">Hide keypad</string>
-    <string name="quick_entry_search">Search</string>
-    <string name="quick_entry_bw_short">BW</string>
-    <string name="quick_entry_switch_exercise">Switch ⌄</string>
-    <string name="quick_entry_picker_close">Done ⌃</string>
+    <string name="exercise_field_weight_value">%1$s %2$s</string>
+    <string name="exercise_field_added_weight_value">+%1$s %2$s</string>
+    <string name="exercise_field_reps_value">%1$s reps</string>
+    <string name="exercise_field_sets_value">%1$s sets</string>
+    <string name="exercise_default_basis">Default load basis</string>
+    <string name="exercise_picker_cd">Pick an exercise</string>
+    <string name="exercise_custom_title">Custom exercise</string>
+    <string name="exercise_custom_name_label">Exercise name</string>
+    <string name="exercise_custom_name_hint">Enter name, e.g. Pec Deck Fly</string>
 
-    <string name="calendar_title">Before</string>
-    <string name="calendar_month_summary">%1$d days recorded</string>
-    <string name="calendar_jump_today">Today</string>
-    <string name="history_back">Back</string>
-    <string name="history_add_review">+ Write a reflection</string>
-    <string name="history_review_placeholder">Looking back on this day…</string>
-    <string name="history_review_save">Append reflection</string>
-    <string name="history_empty_content">This diary file is empty.</string>
+    <string name="today_cd_backspace">Backspace</string>
+    <string name="today_cd_add_set_group">Save current group and add next</string>
+    <string name="keypad_clear">AC</string>
 
-    <string name="catalog_title">Exercise Catalog</string>
-    <string name="catalog_add_action">New exercise</string>
-    <string name="catalog_name_label">Canonical name</string>
-    <string name="catalog_aliases_label">Aliases (comma separated)</string>
-    <string name="catalog_default_basis">Default load basis</string>
-    <string name="catalog_save">Save</string>
-    <string name="catalog_delete">Delete</string>
-    <string name="catalog_cancel">Cancel</string>
-    <string name="catalog_empty">No exercises in catalog yet.</string>
+    <string name="today_note_placeholder">Jot down how you feel, nutrition, or a quick note…</string>
+    <string name="today_cd_note_options">Daily note options</string>
+    <string name="today_cd_note_editor">Daily note</string>
+    <string name="today_note_clear">Clear note</string>
+    <string name="today_mood_enable">Show mood bar</string>
+    <string name="today_mood_disable">Hide mood bar</string>
+    <string name="today_mood_customize">Customize mood labels</string>
+    <string name="today_mood_settings">Mood bar settings</string>
+    <string name="today_cd_mood_settings">Mood bar settings</string>
+    <string name="today_cd_mood_group">Today\'s mood</string>
+    <string name="today_custom_mood_hint">Set 3 quick mood labels at the bottom of your daily note. Keep each short so all 3 fit on one line.</string>
+    <string name="today_mood_slot_1_cd">First mood label</string>
+    <string name="today_mood_slot_2_cd">Second mood label</string>
+    <string name="today_mood_slot_3_cd">Third mood label</string>
+
+    <string name="mood_preset_1_1">Great</string>
+    <string name="mood_preset_1_2">Steady</string>
+    <string name="mood_preset_1_3">Tired</string>
+    <string name="mood_preset_2_1">Fresh</string>
+    <string name="mood_preset_2_2">Calm</string>
+    <string name="mood_preset_2_3">Sore</string>
+    <string name="mood_preset_3_1">Happy</string>
+    <string name="mood_preset_3_2">Chill</string>
+    <string name="mood_preset_3_3">Tense</string>
+
+    <string-array name="mood_preset_1">
+        <item>@string/mood_preset_1_1</item>
+        <item>@string/mood_preset_1_2</item>
+        <item>@string/mood_preset_1_3</item>
+    </string-array>
+    <string-array name="mood_preset_2">
+        <item>@string/mood_preset_2_1</item>
+        <item>@string/mood_preset_2_2</item>
+        <item>@string/mood_preset_2_3</item>
+    </string-array>
+    <string-array name="mood_preset_3">
+        <item>@string/mood_preset_3_1</item>
+        <item>@string/mood_preset_3_2</item>
+        <item>@string/mood_preset_3_3</item>
+    </string-array>
 </resources>

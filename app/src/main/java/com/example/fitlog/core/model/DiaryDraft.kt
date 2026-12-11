@@ -4,17 +4,15 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 enum class TrainingFocusPreset(
-    val displayName: String,
-    val subtitle: String,
     val tag: String,
     val legacyTags: List<String> = emptyList(),
 ) {
-    CHEST_TRICEPS("胸肌与三头", "卧推 夹胸 臂屈伸", "胸肌与三头", listOf("胸➕三头")),
-    BACK_BICEPS("背部与二头", "引体 划船 弯举", "背部与二头", listOf("背➕二头")),
-    LEGS_CORE("腿部与核心", "深蹲 硬拉 核心稳定", "腿部与核心", listOf("腿➕肩")),
-    SHOULDERS("肩部专练", "推举 侧平举 面拉", "肩部专练"),
-    FULL_BODY("全身复合", "三大项 复合动作", "全身复合", listOf("全身训练")),
-    REST("休息与恢复", "拉伸 仅记录随记", "休息与恢复", listOf("休息日", "有氧恢复"));
+    CHEST_TRICEPS("胸肌与三头", listOf("胸➕三头")),
+    BACK_BICEPS("背部与二头", listOf("背➕二头")),
+    LEGS_CORE("腿部与核心", listOf("腿➕肩")),
+    SHOULDERS("肩部专练"),
+    FULL_BODY("全身复合", listOf("全身训练")),
+    REST("休息与恢复", listOf("休息日", "有氧恢复"));
 
     val isRestDay: Boolean
         get() = this == REST
@@ -24,9 +22,7 @@ enum class TrainingFocusPreset(
             val trimmed = raw.trim()
             if (trimmed.isEmpty()) return null
             return entries.firstOrNull { preset ->
-                preset.displayName == trimmed ||
-                    preset.tag == trimmed ||
-                    trimmed in preset.legacyTags
+                preset.tag == trimmed || trimmed in preset.legacyTags
             }
         }
     }
@@ -34,19 +30,17 @@ enum class TrainingFocusPreset(
 
 @Serializable
 sealed interface TrainingFocus {
-    val label: String
     val tag: String
     val isRestDay: Boolean
 
     @Serializable
     data class Preset(val preset: TrainingFocusPreset) : TrainingFocus {
-        override val label: String get() = preset.displayName
         override val tag: String get() = preset.tag
         override val isRestDay: Boolean get() = preset.isRestDay
     }
 
     @Serializable
-    data class Custom(override val label: String) : TrainingFocus {
+    data class Custom(val label: String) : TrainingFocus {
         override val tag: String get() = label.trim()
         override val isRestDay: Boolean get() = false
     }

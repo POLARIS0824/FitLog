@@ -6,7 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -39,7 +39,7 @@ fun VaultSetupRoute(
     val currentOnConnected by rememberUpdatedState(onConnected)
 
     if (uiState.connected) {
-        LaunchedEffect(Unit) {
+        SideEffect(Unit) {
             currentOnConnected()
         }
     }
