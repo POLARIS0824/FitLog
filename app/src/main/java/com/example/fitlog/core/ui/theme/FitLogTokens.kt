@@ -53,10 +53,10 @@ data class FitLogPreviewTypography(
 
 fun fitLogColors(scheme: ColorScheme): FitLogColors {
     val dark = scheme.surface.luminance() < 0.5f
-    val raised = if (dark) scheme.surfaceContainerHigh else scheme.surface
+    val raised = if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest
     return FitLogColors(
         page = if (dark) scheme.surface else scheme.surfaceContainer,
-        noteCanvas = scheme.surface,
+        noteCanvas = if (dark) scheme.surfaceContainerLow else scheme.surface,
         card = raised,
         cardInset = if (dark) scheme.surfaceContainerHighest else scheme.surfaceContainer,
         sheet = if (dark) scheme.surfaceContainerLow else scheme.surfaceContainer,

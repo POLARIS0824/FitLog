@@ -22,7 +22,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.TABULAR_FIGURES
 
 enum class FeatureStatusTone { Default, Error }
@@ -150,6 +152,112 @@ private fun StatusCard(status: FeatureStatus) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+@Preview(name = "FeatureStatusCard - 默认状态", showBackground = true)
+@Composable
+private fun FeatureStatusCardPreviewDefault() {
+    FitLogTheme(dynamicColor = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            FeatureStatusCard(
+                status = FeatureStatus(
+                    label = "VAULT",
+                    title = "FitLog-Notes",
+                    detail = "已连接本地目录 · 128 条训练记录",
+                    note = "上次扫描于 2 分钟前完成",
+                ),
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+}
+
+@Preview(name = "FeatureStatusCard - 确定进度", showBackground = true)
+@Composable
+private fun FeatureStatusCardPreviewDeterminate() {
+    FitLogTheme(dynamicColor = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            FeatureStatusCard(
+                status = FeatureStatus(
+                    label = "INDEX",
+                    title = "正在建立本地索引",
+                    detail = "84 / 128 文件 (65%)",
+                    progress = FeatureProgress.Determinate(0.65f),
+                ),
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+}
+
+@Preview(name = "FeatureStatusCard - 不确定进度", showBackground = true)
+@Composable
+private fun FeatureStatusCardPreviewIndeterminate() {
+    FitLogTheme(dynamicColor = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            FeatureStatusCard(
+                status = FeatureStatus(
+                    label = "SYNC",
+                    title = "正在对比远端变更",
+                    detail = "正在获取对象列表…",
+                    progress = FeatureProgress.Indeterminate,
+                ),
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+}
+
+@Preview(name = "FeatureStatusCard - 错误状态", showBackground = true)
+@Composable
+private fun FeatureStatusCardPreviewError() {
+    FitLogTheme(dynamicColor = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            FeatureStatusCard(
+                status = FeatureStatus(
+                    label = "SYNC",
+                    title = "同步失败",
+                    detail = "远端签名验证未通过",
+                    tone = FeatureStatusTone.Error,
+                    note = "请检查 Access Key 与 Bucket 配置",
+                ),
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+}
+
+@Preview(name = "FeatureStatusCard - 加载中", showBackground = true)
+@Composable
+private fun FeatureStatusCardPreviewLoading() {
+    FitLogTheme(dynamicColor = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            FeatureStatusCard(
+                status = null,
+                loading = true,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+}
+
+@Preview(name = "FeatureStatusCard - 深色", showBackground = true)
+@Composable
+private fun FeatureStatusCardPreviewDark() {
+    FitLogTheme(darkTheme = true, dynamicColor = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            FeatureStatusCard(
+                status = FeatureStatus(
+                    label = "SYNC",
+                    title = "同步完成",
+                    detail = "上传 12 项 · 拉取 4 项",
+                    progress = FeatureProgress.Determinate(1f),
+                    note = "耗时 3.2 秒",
+                ),
+                modifier = Modifier.padding(16.dp),
+            )
         }
     }
 }

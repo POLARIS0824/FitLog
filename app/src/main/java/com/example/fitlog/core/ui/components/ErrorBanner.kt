@@ -21,8 +21,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.fitlog.R
+import com.example.fitlog.core.ui.theme.FitLogTheme
 
 @Composable
 fun ErrorBanner(
@@ -82,5 +84,51 @@ fun ErrorBannerAction(
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer),
     ) {
         Text(label)
+    }
+}
+
+@Preview(name = "ErrorBanner - 纯文本", showBackground = true)
+@Composable
+private fun ErrorBannerPreviewMessageOnly() {
+    FitLogTheme(dynamicColor = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            ErrorBanner(
+                message = "无法读取本地训练目录，请检查文件夹权限是否仍然有效。",
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+}
+
+@Preview(name = "ErrorBanner - 含操作", showBackground = true)
+@Composable
+private fun ErrorBannerPreviewWithActions() {
+    FitLogTheme(dynamicColor = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            ErrorBanner(
+                message = "同步失败：远程存储凭证已过期，部分训练记录尚未上传。",
+                modifier = Modifier.padding(16.dp),
+                actions = {
+                    ErrorBannerAction(label = "忽略", onClick = {})
+                    ErrorBannerAction(label = "重试", onClick = {})
+                },
+            )
+        }
+    }
+}
+
+@Preview(name = "ErrorBanner - 深色", showBackground = true)
+@Composable
+private fun ErrorBannerPreviewDark() {
+    FitLogTheme(darkTheme = true, dynamicColor = false) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            ErrorBanner(
+                message = "网络连接中断，已暂停后台索引更新。",
+                modifier = Modifier.padding(16.dp),
+                actions = {
+                    ErrorBannerAction(label = "重新连接", onClick = {})
+                },
+            )
+        }
     }
 }

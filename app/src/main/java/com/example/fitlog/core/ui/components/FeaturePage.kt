@@ -86,10 +86,7 @@ fun FeaturePage(
                 .wrapContentWidth(Alignment.CenterHorizontally)
                 .widthIn(max = PageMaxWidth)
                 .fillMaxWidth()
-                .padding(
-                    start = pageMargin(),
-                    end = pageMargin(),
-                ),
+                .padding(horizontal = pageMargin()),
         ) {
             Column(
                 Modifier
