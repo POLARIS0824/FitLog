@@ -152,7 +152,9 @@ class DiaryFileStoreTest {
             ---
 
             - 状态良好
+            <!-- fitlog:workout:start -->
             - **杠铃卧推**：45kg 4×8
+            <!-- fitlog:workout:end -->
             """.trimIndent() + "\n",
             store.readRaw(vault, date),
         )
@@ -229,7 +231,9 @@ class DiaryFileStoreTest {
               - 背部与二头
             ---
 
+            <!-- fitlog:workout:start -->
             - **引体向上**：自重 4×6
+            <!-- fitlog:workout:end -->
             """.trimIndent() + "\n",
             store.readRaw(vault, date),
         )

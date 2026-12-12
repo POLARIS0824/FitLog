@@ -92,13 +92,24 @@ data class SetGroup(
 )
 
 @Serializable
+data class MarkdownParseWarning(
+    val lineNumber: Int,
+    val rawLine: String,
+    val reason: String,
+)
+
+@Serializable
 data class ExerciseEntry(
     val localId: String,
     val exerciseId: ExerciseId,
     val canonicalName: String,
     val groups: List<SetGroup>,
-    val completed: Boolean = false,
-)
+    val sourceName: String? = null,
+    val sourceLineIndex: Int? = null,
+) {
+    val displayName: String
+        get() = sourceName?.takeIf { it.isNotBlank() } ?: canonicalName
+}
 
 @Serializable
 data class DiaryDraft(
@@ -107,8 +118,11 @@ data class DiaryDraft(
     val mood: String? = null,
     val exercises: List<ExerciseEntry> = emptyList(),
     val note: String = "",
+    val extraTags: List<String> = emptyList(),
     val extraFrontmatterLines: List<String> = emptyList(),
     val preservedExternalLines: List<String> = emptyList(),
+    val sourceMarkdown: String? = null,
+    val parseWarnings: List<MarkdownParseWarning> = emptyList(),
 ) {
     val isRestDay: Boolean
         get() = focus?.isRestDay == true
@@ -118,6 +132,7 @@ data class DiaryDraft(
             mood.isNullOrBlank() &&
             exercises.isEmpty() &&
             note.isBlank() &&
+            extraTags.isEmpty() &&
             extraFrontmatterLines.isEmpty() &&
             preservedExternalLines.isEmpty()
 }

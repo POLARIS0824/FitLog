@@ -174,7 +174,9 @@ class DiaryMarkdownFormatterTest {
 
             - 热身充分，左肩无不适
             - 组间休息 90 秒
+            <!-- fitlog:workout:start -->
             - **杠铃卧推**：45kg 4×8
+            <!-- fitlog:workout:end -->
             - 回顾（2026-04-20）：恢复得很好
         """.trimIndent() + "\n"
 
