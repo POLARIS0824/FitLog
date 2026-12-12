@@ -294,6 +294,111 @@ class TodayViewModelTest {
         assertTrue(vm.uiState.value.isKeyboardVisible)
     }
 
+    @Test
+    fun replaceActiveExercise_andCreateCustomExercise_clearStaleSourceNameAlias() = runBlocking {
+        val today = DiaryDate(LocalDate.now().toString())
+        val vault = vaults.requireCurrentVault()
+        val initialMarkdown = """
+            ---
+            tags:
+              - 胸肌与三头
+            ---
+
+            <!-- fitlog:workout:start -->
+            - **平板哑铃卧推**：22.5kg 4×8
+            - **平板哑铃卧推**：20kg 3×10
+            <!-- fitlog:workout:end -->
+        """.trimIndent() + "\n"
+        diaryFiles.writeAtomic(vault, today, initialMarkdown)
+
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.draft.exercises.size == 2 }
+
+        val firstEntry = vm.uiState.value.draft.exercises[0]
+        val secondEntry = vm.uiState.value.draft.exercises[1]
+        assertEquals("平板哑铃卧推", firstEntry.sourceName)
+        assertEquals("平板哑铃卧推", secondEntry.sourceName)
+
+        // 1) Replace first aliased exercise via picker
+        val benchPressDef = vm.uiState.value.catalog.first { it.canonicalName == "杠铃卧推" }
+        vm.selectExercise(firstEntry.localId)
+        vm.replaceActiveExercise(benchPressDef)
+        assertNull(vm.uiState.value.draft.exercises[0].sourceName)
+        assertEquals("杠铃卧推", vm.uiState.value.draft.exercises[0].displayName)
+
+        waitUntil {
+            val raw = runBlocking { diaryFiles.readRaw(vault, today) }.orEmpty()
+            raw.contains("- **杠铃卧推**：22.5kg 4×8")
+        }
+
+        // 2) Replace second aliased exercise via createCustomExercise
+        vm.selectExercise(secondEntry.localId)
+        vm.createCustomExercise("自定义推举", WeightBasis.TOTAL)
+        waitUntil {
+            val second = vm.uiState.value.draft.exercises.getOrNull(1)
+            second?.canonicalName == "自定义推举" && second.sourceName == null
+        }
+
+        waitUntil {
+            val raw = runBlocking { diaryFiles.readRaw(vault, today) }.orEmpty()
+            raw.contains("- **自定义推举**：20kg 3×10") && !raw.contains("平板哑铃卧推")
+        }
+        val finalRaw = diaryFiles.readRaw(vault, today).orEmpty()
+        assertTrue(finalRaw.contains("- **杠铃卧推**：22.5kg 4×8"))
+        assertTrue(finalRaw.contains("- **自定义推举**：20kg 3×10"))
+        assertFalse(finalRaw.contains("平板哑铃卧推"))
+    }
+
+    @Test
+    fun diaryObserverJob_realignsExerciseSourceLineIndexAfterExternalLinesInserted() = runBlocking {
+        val today = DiaryDate(LocalDate.now().toString())
+        val vault = vaults.requireCurrentVault()
+        val initialLegacy = """
+            - **杠铃卧推**：60kg 3×8
+            - **哑铃上斜卧推**：20kg 4×8
+        """.trimIndent() + "\n"
+        diaryFiles.writeAtomic(vault, today, initialLegacy)
+
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.draft.exercises.size == 2 }
+        assertEquals(0, vm.uiState.value.draft.exercises[0].sourceLineIndex)
+        assertEquals(1, vm.uiState.value.draft.exercises[1].sourceLineIndex)
+
+        // Simulate external edit inserting 1 line above exercises (which would shift line 0 -> 1, line 1 -> 2)
+        val externallyEdited = """
+            # 外部插入的标题
+            - **杠铃卧推**：60kg 3×8
+            - **哑铃上斜卧推**：20kg 4×8
+        """.trimIndent() + "\n"
+        diaryFiles.writeAtomic(vault, today, externallyEdited)
+
+        waitUntil {
+            vm.uiState.value.draft.sourceMarkdown?.contains("# 外部插入的标题") == true &&
+                vm.uiState.value.draft.exercises[0].sourceLineIndex == 1 &&
+                vm.uiState.value.draft.exercises[1].sourceLineIndex == 2
+        }
+        assertEquals(1, vm.uiState.value.draft.exercises[0].sourceLineIndex)
+        assertEquals(2, vm.uiState.value.draft.exercises[1].sourceLineIndex)
+
+        // Now modify the first exercise in UI and verify legacy in-place save preserves order without swapping/corrupting
+        val firstId = vm.uiState.value.draft.exercises[0].localId
+        vm.selectExercise(firstId)
+        vm.stepActiveField(1)
+
+        waitUntil {
+            val raw = runBlocking { diaryFiles.readRaw(vault, today) }.orEmpty()
+            raw.contains("# 外部插入的标题") && raw.contains("- **杠铃卧推**：62.5kg 3×8")
+        }
+        val finalRaw = diaryFiles.readRaw(vault, today).orEmpty()
+        val titleIdx = finalRaw.indexOf("# 外部插入的标题")
+        val benchIdx = finalRaw.indexOf("- **杠铃卧推**：62.5kg 3×8")
+        val inclineIdx = finalRaw.indexOf("- **哑铃上斜卧推**：20kg 4×8")
+        assertTrue("External heading must remain at top", titleIdx >= 0)
+        assertTrue("Modified bench press must remain first exercise", benchIdx > titleIdx)
+        assertTrue("Second exercise must remain in place after bench press", inclineIdx > benchIdx)
+        assertFalse("Old bench press weight must be replaced", finalRaw.contains("60kg 3×8"))
+    }
+
     private suspend fun waitUntil(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {

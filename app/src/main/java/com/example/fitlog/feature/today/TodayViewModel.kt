@@ -10,6 +10,7 @@ import com.example.fitlog.core.markdown.DiaryMarkdownParser
 import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.DiaryDraft
 import com.example.fitlog.core.model.ExerciseDefinition
+import com.example.fitlog.core.model.ExerciseEntry
 import com.example.fitlog.core.model.TrainingFocus
 import com.example.fitlog.core.model.TrainingFocusPreset
 import com.example.fitlog.core.model.Vault
@@ -338,6 +339,7 @@ class TodayViewModel(
             val updated = entry.copy(
                 exerciseId = definition.id,
                 canonicalName = definition.canonicalName,
+                sourceName = null,
             )
             val updatedExercises = state.draft.exercises.map { item ->
                 if (item.localId == entry.localId) updated else item
@@ -499,6 +501,7 @@ class TodayViewModel(
                             exerciseId = definition.id,
                             canonicalName = definition.canonicalName,
                             groups = updatedGroups,
+                            sourceName = null,
                         )
                         val updatedExercises = state.draft.exercises.map {
                             if (it.localId == active.localId) updatedEntry else it
@@ -755,13 +758,58 @@ class TodayViewModel(
                         _uiState.update { state ->
                             state.copy(
                                 draft = state.draft.copy(
+                                    exercises = realignExerciseSourceLines(
+                                        current = state.draft.exercises,
+                                        hydrated = hydrated.exercises,
+                                    ),
+                                    extraTags = hydrated.extraTags,
                                     preservedExternalLines = hydrated.preservedExternalLines,
                                     extraFrontmatterLines = hydrated.extraFrontmatterLines,
+                                    sourceMarkdown = hydrated.sourceMarkdown,
+                                    parseWarnings = hydrated.parseWarnings,
                                 ),
                             )
                         }
                     }
                 }
+        }
+    }
+
+    private fun realignExerciseSourceLines(
+        current: List<ExerciseEntry>,
+        hydrated: List<ExerciseEntry>,
+    ): List<ExerciseEntry> {
+        val usedHydratedIndices = mutableSetOf<Int>()
+        val matchedLineIndices = arrayOfNulls<Int>(current.size)
+
+        for (i in current.indices) {
+            val entry = current[i]
+            val exactIdx = hydrated.indices.firstOrNull { j ->
+                j !in usedHydratedIndices &&
+                    hydrated[j].exerciseId == entry.exerciseId &&
+                    hydrated[j].groups == entry.groups
+            }
+            if (exactIdx != null) {
+                usedHydratedIndices += exactIdx
+                matchedLineIndices[i] = hydrated[exactIdx].sourceLineIndex
+            }
+        }
+
+        for (i in current.indices) {
+            if (matchedLineIndices[i] != null) continue
+            val entry = current[i]
+            val idIdx = hydrated.indices.firstOrNull { j ->
+                j !in usedHydratedIndices &&
+                    hydrated[j].exerciseId == entry.exerciseId
+            }
+            if (idIdx != null) {
+                usedHydratedIndices += idIdx
+                matchedLineIndices[i] = hydrated[idIdx].sourceLineIndex
+            }
+        }
+
+        return current.mapIndexed { index, entry ->
+            entry.copy(sourceLineIndex = matchedLineIndices[index])
         }
     }
 
