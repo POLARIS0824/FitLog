@@ -103,7 +103,7 @@
     <string name="exercise_capsule_per_side">1-Side %1$s</string>
     <string name="exercise_capsule_added_bw">BW+%1$s</string>
     <string name="exercise_capsule_assisted">Assisted %1$s</string>
-    <string name="exercise_capsule_reps_sets">%1$s reps · %2$d sets</string>
+    <string name="exercise_capsule_reps_sets">%2$d×%1$s</string>
     <string name="exercise_capsule_format">%1$s / %2$s</string>
 
     <string name="exercise_weight_label">Weight</string>

@@ -103,7 +103,7 @@
     <string name="exercise_capsule_per_side">单边 %1$s</string>
     <string name="exercise_capsule_added_bw">自重+%1$s</string>
     <string name="exercise_capsule_assisted">辅助 %1$s</string>
-    <string name="exercise_capsule_reps_sets">%1$s次 %2$d组</string>
+    <string name="exercise_capsule_reps_sets">%2$d×%1$s</string>
     <string name="exercise_capsule_format">%1$s / %2$s</string>
 
     <string name="exercise_weight_label">重量</string>
