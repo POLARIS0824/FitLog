@@ -1,67 +1,61 @@
 package com.example.fitlog.feature.today.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
+import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.fitlog.R
-import com.example.fitlog.core.markdown.DiaryMarkdownFormatter
 import com.example.fitlog.core.model.ExerciseEntry
 import com.example.fitlog.core.model.ExerciseId
 import com.example.fitlog.core.model.Load
@@ -69,19 +63,17 @@ import com.example.fitlog.core.model.RepsSpec
 import com.example.fitlog.core.model.SetGroup
 import com.example.fitlog.core.model.WeightBasis
 import com.example.fitlog.core.model.WeightUnit
+import com.example.fitlog.core.ui.components.FitLogCard
+import com.example.fitlog.core.ui.components.FitLogDivider
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
-import com.example.fitlog.core.ui.theme.TABULAR_FIGURES
-import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
+import com.example.fitlog.core.ui.theme.tabular
 
-private val OuterCardRadius = 20.dp
-private val InnerCardRadius = 6.dp
-private val SwipeDeleteActionWidth = 80.dp
-private val SwipeRevealOffset = 84.dp
+private const val PillPressedScale = 0.95f
+private val InactiveCapsuleMaxWidth = 160.dp
 
 @Composable
-fun ExerciseList(
+fun ExerciseDatabaseCard(
     exercises: List<ExerciseEntry>,
     activeExerciseId: String?,
     activeGroupIndex: Int,
@@ -91,300 +83,188 @@ fun ExerciseList(
     onDeleteExercise: (String) -> Unit,
     onAddExercise: () -> Unit,
     modifier: Modifier = Modifier,
-    activeRowModifier: Modifier = Modifier,
+    activeExerciseModifier: Modifier = Modifier,
     addButtonModifier: Modifier = Modifier,
-    revealedExerciseId: String? = null,
-    onRevealedExerciseIdChange: (String?) -> Unit = {},
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-    ) {
-        exercises.forEachIndexed { index, entry ->
-            key(entry.localId) {
-                val isActive = entry.localId == activeExerciseId
-                val isRevealed = revealedExerciseId == entry.localId
+    FitLogCard(modifier = modifier) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            exercises.forEach { entry ->
+                key(entry.localId) {
+                    val isActive = entry.localId == activeExerciseId
+                    val deleteDescription = stringResource(
+                        R.string.today_cd_delete_exercise,
+                        entry.canonicalName,
+                    )
 
-                SwipeableExerciseRow(
-                    entry = entry,
-                    index = index,
-                    isActive = isActive,
-                    activeGroupIndex = activeGroupIndex,
-                    isRevealed = isRevealed,
-                    onRevealChanged = { open ->
-                        onRevealedExerciseIdChange(if (open) entry.localId else null)
-                    },
-                    onSelectExercise = {
-                        if (revealedExerciseId != null) {
-                            onRevealedExerciseIdChange(null)
-                        } else {
-                            onSelectExercise(entry.localId)
-                        }
-                    },
-                    onSelectGroup = { groupIndex ->
-                        if (revealedExerciseId != null) {
-                            onRevealedExerciseIdChange(null)
-                        } else {
-                            onSelectGroup(entry.localId, groupIndex)
-                        }
-                    },
-                    onRemoveGroup = { groupIndex ->
-                        onRemoveGroup(entry.localId, groupIndex)
-                    },
-                    onDeleteExercise = {
-                        onRevealedExerciseIdChange(null)
-                        onDeleteExercise(entry.localId)
-                    },
-                    modifier = if (isActive) activeRowModifier else Modifier,
-                )
+                    SwipeToDeleteRow(
+                        deleteDescription = deleteDescription,
+                        onDelete = { onDeleteExercise(entry.localId) },
+                        modifier = if (isActive) activeExerciseModifier else Modifier,
+                    ) {
+                        ExerciseRowContent(
+                            entry = entry,
+                            isActive = isActive,
+                            activeGroupIndex = if (isActive) activeGroupIndex else -1,
+                            onSelectExercise = { onSelectExercise(entry.localId) },
+                            onSelectGroup = { groupIndex -> onSelectGroup(entry.localId, groupIndex) },
+                            onRemoveGroup = { groupIndex -> onRemoveGroup(entry.localId, groupIndex) },
+                        )
+                    }
+
+                    FitLogDivider()
+                }
             }
-        }
 
-        AddExerciseButton(
-            isEmpty = exercises.isEmpty(),
-            onClick = {
-                onRevealedExerciseIdChange(null)
-                onAddExercise()
-            },
-            modifier = addButtonModifier,
-        )
+            AddExerciseRow(
+                onClick = onAddExercise,
+                modifier = addButtonModifier,
+            )
+        }
     }
 }
 
 @Composable
-private fun AddExerciseButton(
-    isEmpty: Boolean,
+private fun AddExerciseRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
-    val addTopRadius = animateDpAsState(
-        targetValue = if (isEmpty) OuterCardRadius else InnerCardRadius,
-        animationSpec = motion.fastSpatialSpec(),
-        label = "add_exercise_row_top_radius",
-    )
+    val accentColor = MaterialTheme.colorScheme.onPrimaryContainer
 
-    FilledTonalButton(
-        onClick = onClick,
-        shapes = ButtonDefaults.shapes(
-            shape = RectangleShape,
-            pressedShape = RoundedCornerShape(InnerCardRadius),
-        ),
-        colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = scheme.secondaryContainer.copy(alpha = 0.7f),
-            contentColor = scheme.onSecondaryContainer,
-        ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .graphicsLayer {
-                clip = true
-                shape = RoundedCornerShape(
-                    topStart = addTopRadius.value,
-                    topEnd = addTopRadius.value,
-                    bottomStart = OuterCardRadius,
-                    bottomEnd = OuterCardRadius,
-                )
-            },
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             painter = painterResource(R.drawable.add_24px),
             contentDescription = null,
+            tint = accentColor,
             modifier = Modifier.size(18.dp),
         )
-        Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = stringResource(R.string.today_add_exercise),
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = accentColor,
         )
     }
 }
 
 @Composable
-private fun SwipeableExerciseRow(
+private fun ExerciseRowContent(
     entry: ExerciseEntry,
-    index: Int,
     isActive: Boolean,
     activeGroupIndex: Int,
-    isRevealed: Boolean,
-    onRevealChanged: (Boolean) -> Unit,
     onSelectExercise: () -> Unit,
     onSelectGroup: (Int) -> Unit,
     onRemoveGroup: (Int) -> Unit,
-    onDeleteExercise: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val colors = FitLogTokens.colors
     val motion = MaterialTheme.motionScheme
-    val density = LocalDensity.current
-    val revealPx = with(density) { SwipeRevealOffset.toPx() }
-    val offsetX = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-
-    val targetTopRadius = if (index == 0) {
-        OuterCardRadius
-    } else {
-        InnerCardRadius
-    }
-    val topRadius = animateDpAsState(
-        targetValue = targetTopRadius,
-        animationSpec = motion.fastSpatialSpec(),
-        label = "exercise_row_top_radius",
+    val displayCapsules = remember(entry.groups) { aggregateDisplayCapsules(entry.groups) }
+    val indicatorPath = remember { Path() }
+    val activeTransition = updateTransition(
+        targetState = isActive,
+        label = "exercise_row_active",
     )
 
-    LaunchedEffect(isRevealed, revealPx) {
-        val target = if (isRevealed) -revealPx else 0f
-        if (offsetX.value != target) {
-            offsetX.animateTo(
-                targetValue = target,
-                animationSpec = motion.defaultSpatialSpec(),
-            )
-        }
-    }
+    val indicatorScaleY = activeTransition.animateFloat(
+        transitionSpec = { motion.defaultSpatialSpec() },
+        label = "active_indicator_scale",
+    ) { active -> if (active) 1f else 0f }
 
-    val containerColor = animateColorAsState(
-        targetValue = if (isActive) {
-            scheme.primaryContainer
-        } else {
-            FitLogTokens.colors.card
-        },
-        animationSpec = motion.defaultEffectsSpec(),
-        label = "exercise_row_container",
-    )
-    val titleColor = animateColorAsState(
-        targetValue = if (isActive) {
-            scheme.onPrimaryContainer
-        } else {
-            scheme.onSurface
-        },
-        animationSpec = motion.defaultEffectsSpec(),
-        label = "exercise_row_title",
-    )
+    val indicatorAlpha = activeTransition.animateFloat(
+        transitionSpec = { motion.defaultEffectsSpec() },
+        label = "active_indicator_alpha",
+    ) { active -> if (active) 1f else 0f }
 
-    val draggableState = rememberDraggableState { delta ->
-        scope.launch {
-            val next = (offsetX.value + delta).coerceIn(-revealPx, 0f)
-            offsetX.snapTo(next)
-        }
-    }
-
-    Box(
-        modifier = modifier
+    Column(
+        modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .graphicsLayer {
-                clip = true
-                shape = RoundedCornerShape(
-                    topStart = topRadius.value,
-                    topEnd = topRadius.value,
-                    bottomStart = InnerCardRadius,
-                    bottomEnd = InnerCardRadius,
-                )
-            },
+            .background(colors.surface)
+            .drawWithContent {
+                drawContent()
+                val alpha = indicatorAlpha.value.coerceIn(0f, 1f)
+                val scaleY = indicatorScaleY.value.coerceIn(0f, 1f)
+                if (alpha > 0f && scaleY > 0f) {
+                    val barWidth = 3.dp.toPx()
+                    val verticalInset = 12.dp.toPx()
+                    val baseHeight = (size.height - verticalInset * 2f).coerceAtLeast(0f)
+                    val barHeight = baseHeight * scaleY
+                    val top = (size.height - barHeight) / 2f
+                    val corner = CornerRadius(2.dp.toPx())
+                    indicatorPath.reset()
+                    indicatorPath.addRoundRect(
+                        RoundRect(
+                            left = 0f,
+                            top = top,
+                            right = barWidth,
+                            bottom = top + barHeight,
+                            topRightCornerRadius = corner,
+                            bottomRightCornerRadius = corner,
+                        ),
+                    )
+                    drawPath(
+                        path = indicatorPath,
+                        color = colors.primary,
+                        alpha = alpha,
+                    )
+                }
+            }
+            .toggleable(
+                value = isActive,
+                onValueChange = { onSelectExercise() },
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        val deleteDescription = stringResource(R.string.today_cd_delete_exercise, entry.canonicalName)
-        FilledTonalButton(
-            onClick = onDeleteExercise,
-            enabled = isRevealed,
-            shapes = ButtonDefaults.shapes(),
-            colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = scheme.errorContainer,
-                contentColor = scheme.onErrorContainer,
-            ),
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .width(SwipeDeleteActionWidth)
-                .fillMaxHeight()
-                .then(
-                    if (isRevealed) {
-                        Modifier.semantics { contentDescription = deleteDescription }
-                    } else {
-                        Modifier.clearAndSetSemantics {}
-                    },
-                ),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+            Text(
+                text = entry.canonicalName,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+
+            activeTransition.AnimatedVisibility(
+                visible = { active -> !active && displayCapsules.isNotEmpty() },
+                enter = fadeIn(motion.defaultEffectsSpec()),
+                exit = fadeOut(motion.fastEffectsSpec()),
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.delete_24px),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    text = stringResource(R.string.common_delete),
-                    style = MaterialTheme.typography.labelSmall,
-                )
+                if (displayCapsules.isNotEmpty()) {
+                    InactiveCapsulesSummary(displayCapsules = displayCapsules)
+                }
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
-                .graphicsLayer {
-                    clip = true
-                    shape = RoundedCornerShape(
-                        topStart = topRadius.value,
-                        topEnd = topRadius.value,
-                        bottomStart = InnerCardRadius,
-                        bottomEnd = InnerCardRadius,
-                    )
-                }
-                .drawBehind { drawRect(containerColor.value) }
-                .semantics {
-                    customActions = listOf(
-                        CustomAccessibilityAction(label = deleteDescription) {
-                            onDeleteExercise()
-                            true
-                        },
-                    )
-                }
-                .draggable(
-                    orientation = Orientation.Horizontal,
-                    state = draggableState,
-                    onDragStopped = { velocity ->
-                        val shouldReveal = offsetX.value < -revealPx * 0.45f || velocity < -600f
-                        if (shouldReveal != isRevealed) {
-                            onRevealChanged(shouldReveal)
-                        } else {
-                            scope.launch {
-                                offsetX.animateTo(
-                                    targetValue = if (shouldReveal) -revealPx else 0f,
-                                    animationSpec = motion.defaultSpatialSpec(),
-                                )
-                            }
-                        }
-                    },
-                )
-                .clickable(onClick = onSelectExercise)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+        activeTransition.AnimatedVisibility(
+            visible = { active -> active },
+            enter = fadeIn(motion.defaultEffectsSpec()) +
+                expandVertically(motion.defaultSpatialSpec()),
+            exit = fadeOut(motion.fastEffectsSpec()) +
+                shrinkVertically(motion.defaultSpatialSpec()),
         ) {
-            BasicText(
-                text = entry.canonicalName,
-                style = MaterialTheme.typography.titleMedium,
-                color = { titleColor.value },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            FlowRow(
+                modifier = Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 entry.groups.forEachIndexed { groupIndex, group ->
-                    SetGroupCapsule(
+                    SetGroupPill(
                         group = group,
-                        isRowActive = isActive,
-                        isGroupActive = isActive && groupIndex == activeGroupIndex,
+                        isSelected = groupIndex == activeGroupIndex,
                         canDelete = entry.groups.size > 1,
                         onClick = { onSelectGroup(groupIndex) },
                         onLongPressDelete = { onRemoveGroup(groupIndex) },
@@ -396,169 +276,169 @@ private fun SwipeableExerciseRow(
 }
 
 @Composable
-private fun SetGroupCapsule(
+private fun InactiveCapsulesSummary(
+    displayCapsules: List<List<SetGroup>>,
+) {
+    val colors = FitLogTokens.colors
+    val scheme = MaterialTheme.colorScheme
+    val primaryCapsule = displayCapsules.first()
+    val overflowCount = displayCapsules.size - 1
+    val capsuleText = formatSameLoadCapsule(
+        groups = primaryCapsule,
+        loadColor = colors.ink,
+        repsColor = colors.inkSub,
+    )
+
+    if (overflowCount > 0) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            InactivePrimaryCapsule(text = capsuleText)
+            Text(
+                text = stringResource(R.string.exercise_capsule_more_groups, overflowCount),
+                style = MaterialTheme.typography.labelSmall.tabular,
+                color = scheme.onPrimaryContainer,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .background(colors.primarySoft, CircleShape)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+    } else {
+        InactivePrimaryCapsule(text = capsuleText)
+    }
+}
+
+@Composable
+private fun InactivePrimaryCapsule(
+    text: AnnotatedString,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium.tabular,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        softWrap = false,
+        modifier = Modifier
+            .widthIn(max = InactiveCapsuleMaxWidth)
+            .background(FitLogTokens.colors.stone, CircleShape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun SetGroupPill(
     group: SetGroup,
-    isRowActive: Boolean,
-    isGroupActive: Boolean,
+    isSelected: Boolean,
     canDelete: Boolean,
     onClick: () -> Unit,
     onLongPressDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val colors = FitLogTokens.colors
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
-    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
 
-    val backgroundColor = animateColorAsState(
-        targetValue = when {
-            isGroupActive -> scheme.secondary
-            isRowActive -> FitLogTokens.colors.noteCanvas.copy(alpha = 0.65f)
-            else -> FitLogTokens.colors.cardInset
-        },
-        animationSpec = motion.defaultEffectsSpec(),
-        label = "set_group_capsule_bg",
-    )
-    val contentColor = animateColorAsState(
-        targetValue = when {
-            isGroupActive -> scheme.onSecondary
-            isRowActive -> scheme.onPrimaryContainer
-            else -> scheme.onSurface
-        },
-        animationSpec = motion.defaultEffectsSpec(),
-        label = "set_group_capsule_fg",
+    val pressScale = animateFloatAsState(
+        targetValue = if (isPressed) PillPressedScale else 1f,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "set_group_pill_press_scale",
     )
 
-    Box(
-        modifier = Modifier
+    val selectionTransition = updateTransition(
+        targetState = isSelected,
+        label = "set_group_pill_selection",
+    )
+    val backgroundColor = selectionTransition.animateColor(
+        transitionSpec = { motion.defaultEffectsSpec() },
+        label = "set_group_pill_bg",
+    ) { selected -> if (selected) colors.primarySoft else colors.stone }
+    val loadColor = selectionTransition.animateColor(
+        transitionSpec = { motion.defaultEffectsSpec() },
+        label = "set_group_pill_load_color",
+    ) { selected -> if (selected) scheme.onPrimaryContainer else colors.ink }
+    val repsColor = selectionTransition.animateColor(
+        transitionSpec = { motion.defaultEffectsSpec() },
+        label = "set_group_pill_reps_color",
+    ) { selected -> if (selected) scheme.onPrimaryContainer else colors.inkSub }
+
+    val loadLabel = formatLoadLabel(group.load)
+    val setsRepsLabel = formatSetsRepsLabel(group)
+    val labelStyle = MaterialTheme.typography.labelMedium.tabular
+    val deleteLabel = if (canDelete) stringResource(R.string.common_delete) else null
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .graphicsLayer {
+                val scale = pressScale.value
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(CircleShape)
             .drawBehind { drawRect(backgroundColor.value) }
+            .semantics { selected = isSelected }
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
                 onClick = onClick,
-                onLongClick = if (canDelete) {
-                    {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onLongPressDelete()
-                    }
-                } else {
-                    null
-                },
+                onLongClickLabel = deleteLabel,
+                onLongClick = if (canDelete) onLongPressDelete else null,
             )
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
+        if (loadLabel.isNotEmpty()) {
+            BasicText(
+                text = loadLabel,
+                style = labelStyle.copy(fontWeight = FontWeight.SemiBold),
+                color = { loadColor.value },
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
         BasicText(
-            text = formatSetGroupCapsule(group),
-            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR_FIGURES),
-            color = { contentColor.value },
+            text = setsRepsLabel,
+            style = labelStyle.copy(fontWeight = FontWeight.Normal),
+            color = { repsColor.value },
             maxLines = 1,
             softWrap = false,
         )
     }
 }
 
+@Preview(name = "动作卡片 - 浅色阅读态", showBackground = true, locale = "zh-rCN")
 @Composable
-private fun formatSetGroupCapsule(group: SetGroup): String {
-    val loadPrefix = when (val load = group.load) {
-        Load.Bodyweight -> stringResource(R.string.exercise_load_bodyweight_short)
-        is Load.Weighted -> {
-            val unitSuffix = stringResource(
-                when (load.unit) {
-                    WeightUnit.KG -> R.string.exercise_unit_kg
-                    WeightUnit.LB -> R.string.exercise_unit_lb
-                },
+private fun ExerciseDatabaseCardReadingPreview() {
+    FitLogTheme {
+        Surface(color = FitLogTokens.colors.paperBg) {
+            ExerciseDatabaseCard(
+                exercises = sampleExercises(),
+                activeExerciseId = null,
+                activeGroupIndex = 0,
+                onSelectExercise = {},
+                onSelectGroup = { _, _ -> },
+                onRemoveGroup = { _, _ -> },
+                onDeleteExercise = {},
+                onAddExercise = {},
+                modifier = Modifier.padding(16.dp),
             )
-            val weightText = stringResource(
-                R.string.exercise_capsule_weight,
-                DiaryMarkdownFormatter.formatNumber(load.amount),
-                unitSuffix,
-            )
-            when (load.basis) {
-                WeightBasis.TOTAL -> weightText
-                WeightBasis.PER_SIDE -> stringResource(R.string.exercise_capsule_per_side, weightText)
-                WeightBasis.ADDED, WeightBasis.BODYWEIGHT -> {
-                    if (load.amount <= 0.0) {
-                        stringResource(R.string.exercise_load_bodyweight_short)
-                    } else {
-                        stringResource(R.string.exercise_capsule_added_bw, weightText)
-                    }
-                }
-                WeightBasis.ASSISTED -> stringResource(R.string.exercise_capsule_assisted, weightText)
-            }
         }
-    }
-    val repsCountText = when (val reps = group.reps) {
-        is RepsSpec.Uniform -> reps.reps.toString()
-        is RepsSpec.PerSet -> reps.counts.joinToString("/")
-    }
-    val repsPart = stringResource(R.string.exercise_capsule_reps_sets, repsCountText, group.sets)
-    return if (loadPrefix.isEmpty()) {
-        repsPart
-    } else {
-        stringResource(R.string.exercise_capsule_format, loadPrefix, repsPart)
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "动作卡片 - 浅色编辑态", showBackground = true, locale = "zh-rCN")
 @Composable
-private fun ExerciseListPreview() {
-    FitLogTheme(dynamicColor = false) {
-        Surface(color = FitLogTokens.colors.page) {
-            ExerciseList(
-                exercises = listOf(
-                    ExerciseEntry(
-                        localId = "ex-1",
-                        exerciseId = ExerciseId("dumbbell_flat_bench_press"),
-                        canonicalName = "哑铃平板卧推",
-                        groups = listOf(
-                            SetGroup(
-                                load = Load.Weighted(
-                                    amount = 20.0,
-                                    unit = WeightUnit.KG,
-                                    basis = WeightBasis.PER_SIDE,
-                                ),
-                                sets = 4,
-                                reps = RepsSpec.Uniform(10),
-                            ),
-                            SetGroup(
-                                load = Load.Weighted(
-                                    amount = 22.5,
-                                    unit = WeightUnit.KG,
-                                    basis = WeightBasis.PER_SIDE,
-                                ),
-                                sets = 2,
-                                reps = RepsSpec.PerSet(listOf(8, 7)),
-                            ),
-                        ),
-                    ),
-                    ExerciseEntry(
-                        localId = "ex-2",
-                        exerciseId = ExerciseId("incline_barbell_bench_press"),
-                        canonicalName = "上斜杠铃卧推",
-                        groups = listOf(
-                            SetGroup(
-                                load = Load.Weighted(
-                                    amount = 60.0,
-                                    unit = WeightUnit.KG,
-                                    basis = WeightBasis.TOTAL,
-                                ),
-                                sets = 3,
-                                reps = RepsSpec.Uniform(10),
-                            ),
-                        ),
-                    ),
-                    ExerciseEntry(
-                        localId = "ex-3",
-                        exerciseId = ExerciseId("parallel_bar_dip"),
-                        canonicalName = "双杠臂屈伸",
-                        groups = listOf(
-                            SetGroup(
-                                load = Load.Bodyweight,
-                                sets = 4,
-                                reps = RepsSpec.Uniform(12),
-                            ),
-                        ),
-                    ),
-                ),
-                activeExerciseId = "ex-1",
+private fun ExerciseDatabaseCardPreview() {
+    FitLogTheme {
+        Surface(color = FitLogTokens.colors.paperBg) {
+            ExerciseDatabaseCard(
+                exercises = sampleExercises(),
+                activeExerciseId = "ex-3",
                 activeGroupIndex = 1,
                 onSelectExercise = {},
                 onSelectGroup = { _, _ -> },
@@ -570,3 +450,131 @@ private fun ExerciseListPreview() {
         }
     }
 }
+
+@Preview(
+    name = "动作卡片 - 暗色编辑态",
+    showBackground = true,
+    locale = "zh-rCN",
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun ExerciseDatabaseCardDarkPreview() {
+    FitLogTheme(darkTheme = true) {
+        Surface(color = FitLogTokens.colors.paperBg) {
+            ExerciseDatabaseCard(
+                exercises = sampleExercises(),
+                activeExerciseId = "ex-3",
+                activeGroupIndex = 1,
+                onSelectExercise = {},
+                onSelectGroup = { _, _ -> },
+                onRemoveGroup = { _, _ -> },
+                onDeleteExercise = {},
+                onAddExercise = {},
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+    }
+}
+
+private fun sampleExercises(): List<ExerciseEntry> = listOf(
+    ExerciseEntry(
+        localId = "ex-1",
+        exerciseId = ExerciseId("barbell_flat_bench_press"),
+        canonicalName = "平板杠铃卧推",
+        groups = listOf(
+            SetGroup(
+                load = Load.Weighted(
+                    amount = 60.0,
+                    unit = WeightUnit.KG,
+                    basis = WeightBasis.TOTAL,
+                ),
+                sets = 4,
+                reps = RepsSpec.Uniform(8),
+            ),
+        ),
+    ),
+    ExerciseEntry(
+        localId = "ex-2",
+        exerciseId = ExerciseId("incline_dumbbell_press"),
+        canonicalName = "上斜哑铃卧推",
+        groups = listOf(
+            SetGroup(
+                load = Load.Weighted(
+                    amount = 22.5,
+                    unit = WeightUnit.KG,
+                    basis = WeightBasis.PER_SIDE,
+                ),
+                sets = 2,
+                reps = RepsSpec.Uniform(8),
+            ),
+            SetGroup(
+                load = Load.Weighted(
+                    amount = 22.5,
+                    unit = WeightUnit.KG,
+                    basis = WeightBasis.PER_SIDE,
+                ),
+                sets = 2,
+                reps = RepsSpec.Uniform(7),
+            ),
+        ),
+    ),
+    ExerciseEntry(
+        localId = "ex-3",
+        exerciseId = ExerciseId("triceps_pushdown"),
+        canonicalName = "绳索下压",
+        groups = listOf(
+            SetGroup(
+                load = Load.Weighted(
+                    amount = 20.0,
+                    unit = WeightUnit.KG,
+                    basis = WeightBasis.TOTAL,
+                ),
+                sets = 2,
+                reps = RepsSpec.Uniform(8),
+            ),
+            SetGroup(
+                load = Load.Weighted(
+                    amount = 25.0,
+                    unit = WeightUnit.KG,
+                    basis = WeightBasis.TOTAL,
+                ),
+                sets = 2,
+                reps = RepsSpec.Uniform(6),
+            ),
+        ),
+    ),
+    ExerciseEntry(
+        localId = "ex-4",
+        exerciseId = ExerciseId("seated_row_wide"),
+        canonicalName = "坐姿器械划船（宽握）",
+        groups = listOf(
+            SetGroup(
+                load = Load.Weighted(
+                    amount = 40.0,
+                    unit = WeightUnit.KG,
+                    basis = WeightBasis.TOTAL,
+                ),
+                sets = 3,
+                reps = RepsSpec.Uniform(10),
+            ),
+            SetGroup(
+                load = Load.Weighted(
+                    amount = 45.0,
+                    unit = WeightUnit.KG,
+                    basis = WeightBasis.TOTAL,
+                ),
+                sets = 2,
+                reps = RepsSpec.Uniform(8),
+            ),
+            SetGroup(
+                load = Load.Weighted(
+                    amount = 50.0,
+                    unit = WeightUnit.KG,
+                    basis = WeightBasis.TOTAL,
+                ),
+                sets = 1,
+                reps = RepsSpec.Uniform(6),
+            ),
+        ),
+    ),
+)

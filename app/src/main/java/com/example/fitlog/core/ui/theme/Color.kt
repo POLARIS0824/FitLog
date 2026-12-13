@@ -11,15 +11,15 @@ internal val keyMutedLight = Color(0xFFEAE9E4)
 
 internal val primaryLight = Color(0xFF0075DE)
 internal val primarySoftLight = Color(0xFFEBF4FC)
-internal val onPrimarySoftLight = Color(0xFF004A8F)
+internal val onPrimarySoftLight = Color(0xFF005BAB)
 
 internal val inkLight = Color(0xFF37352F)
-internal val inkSubLight = Color(0xFF6E6D6B)
+internal val inkSubLight = Color(0xFF63625E)
 internal val inkMutedLight = Color(0xFF9B9A97)
 internal val borderLight = Color(0xFFF0EFEA)
 internal val shadowLight = Color(0x1237352F)
 
-internal val errorLight = Color(0xFFE03E3E)
+internal val errorLight = Color(0xFFDC2626)
 internal val errorContainerLight = Color(0xFFFBE4E4)
 internal val onErrorContainerLight = Color(0xFF8F1D1D)
 

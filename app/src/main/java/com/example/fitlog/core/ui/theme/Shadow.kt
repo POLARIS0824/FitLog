@@ -64,10 +64,10 @@ private val lightFitLogShadows = FitLogShadows(
         FitLogShadowLayer(radius = 2.dp, offsetY = 1.dp, color = inkLight.copy(alpha = 0.04f)),
     ),
     bottomSheet = listOf(
-        FitLogShadowLayer(radius = 28.dp, offsetY = (-8).dp, color = inkLight.copy(alpha = 0.10f)),
+        FitLogShadowLayer(radius = 28.dp, offsetY = (-8).dp, color = inkLight.copy(alpha = 0.08f)),
     ),
     popover = listOf(
-        FitLogShadowLayer(radius = 24.dp, offsetY = 8.dp, color = inkLight.copy(alpha = 0.14f)),
+        FitLogShadowLayer(radius = 24.dp, offsetY = 8.dp, color = inkLight.copy(alpha = 0.16f)),
         FitLogShadowLayer(radius = 6.dp, offsetY = 2.dp, color = inkLight.copy(alpha = 0.06f)),
     ),
     primaryBlue = listOf(

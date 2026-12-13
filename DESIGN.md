@@ -1,69 +1,150 @@
-# Design System: FitLog
+---
+name: "FitLog — Notion 纸感文档风设计规范（无描边轻阴影版）"
+description: "Jetpack Compose 设计速查：明确颜色、阴影、圆角、字体与基础组件的选用规则，保证全站页面、弹窗与组件视觉一致、写法收敛。"
+---
 
-Design system specification extracted from the FitLog Android (Jetpack Compose / Material 3 Expressive) codebase.
+## 原则
 
-## 1. Visual Theme & Atmosphere
+- **视觉冻结**：全站采用 **Notion 纸感无描边轻阴影风**，只使用规范内定义的语义 Token，不临时生造色值、阴影或圆角。
+- **层级靠轻阴影，不靠外描边**：浅色模式下，结构化白卡、顶栏浮起控件、数字键盘键帽统一采用 **无外描边 + 语义轻阴影** 表达层级；暗色模式下阴影对比度低，由基础组件内部通过 `fitLogSurfaceBorder()` 自动补 `1.dp` `border` 细描边兜底，业务层禁止自行判断暗色描边。
+- **同一层级控件必须视觉一致**：例如顶栏左右圆形按钮同层，禁止一侧有框/有阴影、一侧裸奔。
+- **分格卡内不框套框**：白卡内部行间仅使用 `FitLogDivider()`（`1.dp` `colors.border`）；行内动作组胶囊（`stone` / `primarySoft`）不加边框也不加阴影。
+- **能用实色就不用透明**：拖手统一用实色 `keyMuted`（通过 `FitLogSheetDragHandle`）；全站唯一半透明背景遮罩 Token 为 `scrim`（`colors.ink.copy(alpha = 0.16f)`），仅用于菜单与浮层出现时的 Z 轴景深隔离。
+- **空白页与随记无框落纸**：空白页（无动作时）与日常随记正文直接落在 `paperBg` 暖纸底上，不画多余白卡或边框；顶栏采用自动保存，不设确认钩按钮；底部抽屉不设关闭图标按钮，单选列表项不画外圈圆环也不整行染底色。
 
-FitLog is a calm, tactile personal strength-training journal and Markdown workout logbook built on **Material 3 Expressive**. Its physical metaphor is a crisp, structured athletic field notebook combined with modern tonal layering rather than noisy fitness dashboards or neon gym tropes. Surfaces rely on subtle tonal elevation (`page` canvas beneath crisp `card` surfaces and recessed `cardInset` wells) with generous breathing room, expressive rounded geometry, and spring-based motion (`MotionScheme.expressive()`). Supports both Light and Dark themes, Material You dynamic color, and four curated tonal presets (`Indigo`, `Teal`, `Rose`, `Amber`), with **Indigo Light** serving as the canonical design baseline.
+---
 
-## 2. Color Palette & Roles
+## 颜色：何时选择何种
 
-### Primary Foundation (Canonical Indigo Light / Dark)
-- **Page Canvas (`#efedf4` light / `#121318` dark)**: Tonal app backdrop (`surfaceContainer` in light, `surface` in dark) that grounds cards without heavy shadows.
-- **Note Canvas (`#fbf8ff` light / `#121318` dark)**: Clean paper-like reading and writing surface for Markdown workout diaries (`surface`).
-- **Raised Card & Search Surface (`#ffffff`–`#fbf8ff` light / `#29292f` dark)**: Elevated tonal container (`surface` / `surfaceContainerLowest` in light, `surfaceContainerHigh` in dark) for workout entries, calendar modules, and settings groups.
-- **Card Inset (`#efedf4` light / `#34343a` dark)**: Recessed secondary surface for nested chips, numeric steppers, and quick-entry keys (`surfaceContainer` in light, `surfaceContainerHighest` in dark).
-- **Sheet Surface (`#efedf4` light / `#1b1b21` dark)**: Bottom sheets and modal overlays (`surfaceContainer` in light, `surfaceContainerLow` in dark).
+全站严格从 `FitLogTokens.colors` 或 `MaterialTheme.colorScheme` 取色（定义见 `core/ui/theme/Color.kt` 与 `Theme.kt`），禁止在页面或组件中写死十六进制色值或 `Color.White`。
 
-### Accent & Interactive
-- **FitLog Indigo (`#525b92` light / `#bbc3ff` dark)**: Primary calls to action, active workout controls, selected dates, and FAB fills (`primary`), paired with `#ffffff` (`onPrimary` light) or `#232c61` (`onPrimary` dark).
-- **Periwinkle Container (`#dee0ff` light / `#3a4379` dark)**: Tonal primary badges, active navigation pills, and filled tonal buttons (`primaryContainer`), paired with `#3a4379` (`onPrimaryContainer` light).
-- **Slate Secondary (`#5b5d72` light / `#c3c5dd` dark)** & **Secondary Container (`#e0e1f9` light / `#434659` dark)**: Supporting chips, filter pills, and secondary actions.
-- **Plum Tertiary (`#77536d` light / `#e6bad7` dark)** & **Tertiary Container (`#ffd7f1` light / `#5d3c55` dark)**: Rest-day markers, AI-extracted insight highlights, and editorial accents.
-- **Curated Preset Seeds**: Indigo (`#4155c6`), Teal (`#00696b`), Rose (`#9c4146`), Amber (`#7c5800`).
+### 1. 页面与容器层级
 
-### Typography & Text Hierarchy
-- **Obsidian Ink (`#1b1b21` light / `#e4e1e9` dark)**: Primary headings, exercise names, and body copy (`onSurface`).
-- **Slate Variant (`#46464f` light / `#c7c5d0` dark)**: Secondary metadata, set/rep labels, and supporting descriptions (`onSurfaceVariant`).
-- **Muted Outline (`#767680` light / `#90909a` dark)**: Borders, inactive icons, and input strokes (`outline`).
-- **Subtle Hairline (`#c7c5d0` light / `#46464f` dark)**: `1px` dividers and calendar grid separators (`outlineVariant`).
+| Token（Compose 入口） | 浅色 / 暗色 | 何时使用 |
+|---|---|---|
+| `colors.paperBg` / `colorScheme.background` | `#FBFBF9` / `#191919` | 页面根背景、`Scaffold` 底色、空白页与自由书写纸面、顶栏安静日期文本底面、底部抽屉（`FitLogModalBottomSheet`）底面。 |
+| `colors.surface` / `colorScheme.surfaceContainerLowest` | `#FFFFFF` / `#202020` | 动作分格卡、顶栏圆形按钮（返回/更多/排序与排序确认）、弹出菜单（更多/动作切换/共享元素重量）与展开态触发胶囊、浮层内选项卡、输入框、数字键盘数字键。 |
+| `colors.dock` / `colorScheme.surfaceContainerLow` | `#F6F5F1` / `#1D1D1C` | 仅用于底部快捷键盘托盘底板。 |
+| `colors.stone` / `colorScheme.surfaceContainer` | `#F1F1EF` / `#2B2B29` | 动作行内未选中的组数胶囊、模板页纯文字重量胶囊、弹出菜单与单选抽屉滑动暂选态内嵌胶囊、温和次级按钮（如“休息日”/“继续记录”）。 |
+| `colors.keyMuted` / `colorScheme.surfaceContainerHigh` | `#EAE9E4` / `#343432` | 键盘次级功能键（`+2.5`、`-2.5`、`AC`、退格）、负重方式分段底座、收起态动作切换胶囊、抽屉拖手。 |
 
-### Functional States
-- **Alert Red (`#ba1a1a` light / `#ffb4ab` dark)** on **Error Container (`#ffdad6` light / `#93000a` dark)**: Error banners, destructive confirmations, and vault permission warnings.
+### 2. 品牌强调与选中态
 
-## 3. Typography Rules
+| Token（Compose 入口） | 浅色 / 暗色 | 何时使用 |
+|---|---|---|
+| `colors.primary` | `#0075DE` / `#1E73CA` | 仅用于全屏最高优先级结构锚点：当前编辑行左侧 `3.dp` 竖条、键盘当前选中参数键、键盘右下角完成按钮、抽屉主 CTA、选中圆点。其上文字/图标固定用 `colorScheme.onPrimary`。 |
+| `colors.primarySoft` | `#EBF4FC` / `#173654` | 柔和强调与选中底色：编辑态选中组胶囊、`+N组` 溢出徽标、顶部切换按钮选中态、休息日图标圆底（单选列表与弹出菜单选中项不整行染此色）。 |
+| `colorScheme.onPrimaryContainer` | `#005BAB` / `#B5D8FF` | 专配 `primarySoft` 背景上的文字与图标（如编辑态选中组胶囊、`+N组` 徽标），以及白底/暖石底上的文字动作与图标（如“+ 添加动作”、弹出菜单与单选抽屉已选定项对勾、模板排序确认 `check` 图标），保证浅暗双色达到 4.5:1 对比度。**禁止在 `primarySoft` 上直接用 `colors.primary` 文字/图标。** |
 
-- **Google Sans Flex (Headings & Display)**: Variable sans-serif tuned with condensed expressive width (`wdth: 90`) and softened terminals (`ROND: 80`), optical sizing enabled.
-  - `heroTitle` (`headlineLargeEmphasized`): `32px/40px`, weight `750` for screen titles and daily dates.
-  - `headlineMediumEmphasized` / `headlineSmallEmphasized`: `28px/36px` and `24px/32px`, weight `600`–`700` for Markdown `H1`/`H2` and sentence-scaffold prompts (`36px` line-height).
-- **Google Sans Flex (UI & Body)**: Standard width (`wdth: 100`) and crisp terminals (`ROND: 0`).
-  - `titleMediumEmphasized`: `16px/24px`, weight `600` for section headers and card titles.
-  - `noteBody` (`bodyLarge`): `16px/27px`, weight `400`, `+0.15px` letter-spacing for comfortable Markdown journal reading.
-  - `count` & `cardMeta` (`labelMediumEmphasized` / `labelMedium`): `12px/16px`, weight `500`–`600` with **tabular figures (`font-feature-settings: "tnum" 1`)** so weights, reps, set counts, and dates align cleanly in columns.
-- **Google Sans Code (Monospace)**: `14px/27px`, weight `400` for inline Markdown syntax, raw workout tokens, and vault file paths.
+### 3. 文字三阶墨色
 
-## 4. Component Stylings
+| Token（Compose 入口） | 浅色 / 暗色 | 何时使用 |
+|---|---|---|
+| `colors.ink` / `colorScheme.onSurface` | `#37352F` / `#E6E5E1` | 主标题、动作名称、胶囊重量数字（`60kg`）、日常随记正文、按键数字。 |
+| `colors.inkSub` / `colorScheme.onSurfaceVariant` | `#63625E` / `#9B9A97` | 日期标签、次级说明、字段小标（重量/次数/组数）、胶囊次数（`4×8`）、纯文字暖石胶囊（如模板页 `总重量`）、右侧计数（浅色已压深以确保在 `stone` / `keyMuted` 上过 4.5:1 对比度）。 |
+| `colors.inkMuted` / `colorScheme.outline` | `#9B9A97` / `#7F7E7A` | 输入框占位提示、弱化装饰图标。 |
 
-- **Buttons & Action Bars**: Material 3 Expressive pill-shaped `Filled` (`#525b92` fill, `#ffffff` label) and `FilledTonal` (`#dee0ff` fill, `#3a4379` label) buttons with generous `48px`–`56px` height (`MediumContainerHeight`), arranged in `FlowRow` with `8px` gaps.
-- **Segmented Lists & Cards**: Material 3 Expressive `SegmentedListItem` groups (`2px`–`4px` inner gap between stacked rows; `16px`–`20px` outer corner radius on first/last items, `4px`–`8px` inner corners), using flat tonal `card` surfaces over the `page` backdrop rather than heavy drop shadows.
-- **Today Quick Entry & Sentence Scaffold**: Natural-language workout entry header (`sentenceScaffold` + emphasized `sentenceSlot` pills at `24px/36px`) paired with a custom bottom `ExerciseQuickKeyboard` using recessed `cardInset` numeric/unit keys for rapid one-handed gym logging.
-- **Diary Preview & Calendar**: Monthly calendar grid marking workout days and rest days with tonal pills, paired with a clean `noteCanvas` card displaying formatted Markdown headings, set lists, and tabular volume summaries.
-- **Inputs & Search**: Pill-shaped tonal search bar (`searchField` surface, no harsh outline) and clean borderless `BasicTextField` slots inside entry cards.
+### 4. 线条、阴影与危险态
 
-## 5. Layout Principles
+| Token（Compose 入口） | 浅色 / 暗色 | 何时使用 |
+|---|---|---|
+| `colors.border` / `colorScheme.outlineVariant` | `#F0EFEA` / `#333331` | 仅用于白卡内部行间分割线（`FitLogDivider()`）、垂直细分隔线，以及暗色模式下由 `fitLogSurfaceBorder()` 自动叠加的 `1.dp` 兜底描边。 |
+| `colorScheme.error` / `errorContainer` / `onErrorContainer` | `#DC2626` / `#FBE4E4` / `#8F1D1D`（暗 `#FF7369` / `#4A2322` / `#FFD5D2`） | 左滑删除从第 1px 起恒定露出 `error` 实色底配 `onError` 白色垃圾桶；亦用于错误提示横幅与危险菜单项（浅色已压深以确保白底文字过 4.5:1 对比度）。 |
+| `FitLogTokens.scrim` | `ink` 16% 透明度 | 全站唯一半透明背景压暗遮罩，用于动作切换菜单、共享元素重量菜单与底部抽屉弹出时的 Z 轴景深隔离。 |
 
-- **Viewport & Container**: Mobile-first Android layout (`390x884` mobile canvas baseline), edge-to-edge with status bar and navigation bar insets respected. Content constrains to `max-width: 640px` (`PageMaxWidth`) centered on tablets/foldables, switching margins at the `600px` compact breakpoint.
-- **Spacing & Rhythm**: Strict `4px` / `8px` baseline grid.
-  - Horizontal page margins: `16px` on compact mobile, `24px` on expanded screens.
-  - Section rhythm: `SectionHeader` uses `16px` bottom gap to content (`ContentGap`) and `24px` top gap between groups (`GroupGap`).
-  - Feature pages use `32px` header-to-content spacing and `24px` bottom safe padding.
-  - Minimum `48x48px` touch targets across all interactive controls.
+---
 
-## 6. Design System Notes for Stitch Generation
+## 阴影：六档语义 Token
 
-- **Atmosphere keywords**: Material 3 Expressive, calm athletic field notebook, tonal surface layering, Indigo Light (`#525b92`) on Page Canvas (`#efedf4`) and Note Canvas (`#fbf8ff`), Google Sans Flex rounded expressive headings, tabular numeric readouts, clean segmented list groups, zero neon gradients or cluttered SaaS dashboards.
-- **Canonical colors**: FitLog Indigo (`#525b92`), Periwinkle Container (`#dee0ff`), Page Canvas (`#efedf4`), Note Canvas (`#fbf8ff`), Obsidian Ink (`#1b1b21`), Slate Variant (`#46464f`), Plum Tertiary (`#77536d`), Alert Red (`#ba1a1a`).
-- **Component prompts**:
-  - Mobile Android screen (`390x884`) with edge-to-edge top bar, bold Google Sans Flex (`750` weight, rounded) date title, and flat white tonal cards over `#efedf4` page canvas.
-  - Material 3 Expressive segmented list rows with `20px` outer radius, `4px` inner gaps, tabular-figure weight/rep badges (`60 kg × 8`), and pill-shaped Filled/Tonal action buttons.
-  - Sentence-style quick workout logger with emphasized interactive slots (`Bench Press · 60 kg · 3 × 8`) and a clean tonal quick-entry keypad anchored above the bottom bar.
+全站定义于 `core/ui/theme/Shadow.kt`，通过 `Modifier.fitLogShadow(level, shape)` 唯一入口施加。**严禁在业务组件中手写 `Modifier.shadow(...)` 或 `Modifier.dropShadow(...)`。**
+
+| 档位（`FitLogShadow`） | 浅色参数（暖炭灰 `#37352F` / 品牌蓝 `#0075DE`） | 何时使用 |
+|---|---|---|
+| `FitLogShadow.TactileKey` | `0 1dp 0dp 11%` + `0 1dp 2dp 4%` | 数字键盘白键、未选中参数块、分段器选中白滑块。 |
+| `FitLogShadow.Card` | `0 2dp 12dp 5%` + `0 1dp 2dp 3%` | 今日动作列表卡、日志首页每日记录卡、日历月视图卡、动作库与设置分组卡、抽屉内嵌选项白卡（优先用 `FitLogCard`）。 |
+| `FitLogShadow.FloatingPill` | `0 2dp 10dp 7%` + `0 1dp 2dp 4%` | 顶栏返回/更多/模板排序与确认圆钮、悬浮筛选条、底部悬浮导航胶囊（优先用 `FitLogFloatingIconButton` / `FitLogFloatingPill`）。 |
+| `FitLogShadow.BottomSheet` | `0 -8dp 28dp 8%` | 快捷输入键盘、切换训练部位抽屉、添加动作浮层（向上投影）。 |
+| `FitLogShadow.Popover` | `0 8dp 24dp 16%` + `0 2dp 6dp 6%` | 顶栏「更多」下拉菜单、动作切换弹出菜单、共享元素重量菜单、动作行菜单、自定义动作/心情弹窗、底部「撤销」提示条（全站 Z 轴最高）。 |
+| `FitLogShadow.PrimaryBlue` | `0 3dp 10dp primary@24%` | 键盘选中「重量」参数键、键盘右下角完成键、抽屉主按钮、悬浮新建按钮。 |
+
+- **0 阴影元素**：日记正文、大标题、卡片内的灰米色胶囊（`stone`）、键盘上的辅助灰键（`keyMuted`）一律保持 0 阴影。
+
+---
+
+## 圆角：何时选择何种
+
+已统一注册在 `FitLogTheme` 的 `MaterialTheme.shapes` 中（见 `core/ui/theme/Theme.kt`），**禁止在各业务文件重复声明 `RoundedCornerShape(16.dp)` 等私有常量**。
+
+| 圆角值 | Compose 写法 | 何时使用 |
+|---|---|---|
+| `8.dp` | `MaterialTheme.shapes.small` | 数字键盘的密集小键帽（数字键、功能键）、菜单滑过高亮行（`8.dp`–`12.dp`）。 |
+| `12.dp` | `MaterialTheme.shapes.medium` | 键盘顶部参数选择卡（重量/次数/组数）、单行输入框、弹窗内次级块、菜单滑过高亮行。 |
+| `16.dp` | `MaterialTheme.shapes.large` | 结构化分格主卡片（`FitLogCard`：动作列表卡、抽屉选项组、休息日卡）、顶栏更多菜单、动作切换弹出菜单、共享元素重量菜单。 |
+| `24.dp` | `MaterialTheme.shapes.extraLarge` / `BottomSheetDefaults.ExpandedShape` | 底部抽屉与底部快捷键盘托盘（仅顶部 `24.dp` 圆角，底部贴边直角）。 |
+| 全圆角 | `CircleShape` | 动作组胶囊、心情胶囊、`+N组` 徽标、动作切换触发胶囊、顶栏圆形图标按钮、分段切换按钮、底部抽屉主按钮与完成按钮、底部撤销提示条。 |
+
+嵌套容器遵循 `内圆角 = 外圆角 - 内边距`（最小不低于 `8.dp`）。
+
+---
+
+## 字体：何时选择何种
+
+全站唯一字体为 **Google Sans Flex**（由 `core/ui/theme/Type.kt` 注入 Material 3 `Typography`）。页面直接调用 `MaterialTheme.typography.*`，**禁止新建自定义 Typography 类，禁止在组件中手写 `.copy(fontSize = xx.sp)`**。
+
+### 1. 字轴与字重约束
+
+- **标题系**（`display*`、`headline*` 含 `*Emphasized`）：保留 `wdth = 90`、`ROND = 80`、`opsz = fontSize` 品牌标题声调。
+- **正文与标签系**（`title*`、`body*`、`label*`）：保持默认轴 `wdth = 100`、`ROND = 0`。
+- **四档核心字重**：`Normal (400)`、`Medium (500)`、`SemiBold (600)`、`Bold (700)`（仅 `headlineLargeEmphasized` 保留 `750`）。
+
+### 2. 场景对照表
+
+| 场景 | 选用的 Typography 角色 | 字重与数字规则 |
+|---|---|---|
+| 功能页大标题（如引导/空态页） | `headlineLargeEmphasized` | 默认 `750`，标题轴。 |
+| 今日训练主题标题（如“胸肌与三头”） | `headlineMedium`（28sp） | `Bold (700)`，标题轴。 |
+| 抽屉/弹层标题、次级区块标题 | `titleMediumEmphasized` / `titleMedium` | `SemiBold (600)` / `Medium (500)`。 |
+| 数字键盘按键数字 | `titleLarge`（20sp） | `Medium (500)` + `.tabular`。 |
+| 动作名称、抽屉选项名 | `bodyLarge` | 未选中 `Medium (500)`，编辑态/选中态 `SemiBold (600)`。 |
+| 日常随记正文、长说明 | `bodyLarge` / `bodyMedium` | `Normal (400)`，**禁止开启 `.tabular`**（保持自然字距）。 |
+| 主按钮、次级按钮、菜单项 | `labelLarge` / `titleSmall` | `SemiBold (600)`（主操作）或 `Medium (500)`（次操作）。 |
+| 动作组胶囊、日期标签、选项计数 | `labelMedium.tabular` | 胶囊内重量 `SemiBold (600)` + `ink`，次数 `Normal (400)` + `inkSub`；开启 `.tabular` 防数字跳动。 |
+| `+N组` 溢出徽标、字段小标 | `labelSmall.tabular` | `Medium (500)` / `SemiBold (600)`；纯数字/计数开启 `.tabular`。 |
+
+---
+
+## 布局、交互与浮层规范
+
+- **间距网格**：移动端基准宽 `390.dp`，宽屏居中上限 `640.dp`；基础间距阶梯为 `4 / 6 / 12 / 16 / 20 / 24.dp`，页面左右边距 `16.dp`；快捷键盘托盘贴底全宽对齐，水平内边距 `14.dp`，顶部 `14.dp`、底部 `20.dp`。
+- **顶栏（自动保存）**：
+  - 一级今日页左侧为返回圆钮紧邻直接落在纸面上的安静日期文本，右侧仅保留单个 `more_horiz` 圆钮，展开 4 项菜单（「更改训练部位」「显示/隐藏心情栏」「查看 Markdown 源码」「删除今日记录」），展开时对应圆钮浮出 `scrim` 之上并带浅蓝激活描边。
+  - 二级模板管理页顶栏采用次级标题配右侧 `swap_vert` 排序圆钮；进入排序态后确认圆钮保持纯白柔影底（不加彩色背景，仅图标切为 `onPrimaryContainer` 的 `check`）；列表行左侧 6 点拖拽把手默认隐藏，开启排序时带错峰滑入动画。
+- **空白页（无动作）**：不渲染「今天还没有记录动作」等占位白卡，仅保留顶部「选择今日训练部位 ▾」、轻量无框「+ 添加动作」入口与直接可写的空白日记纸面。
+- **心情栏与左滑删除**：心情栏位于动作卡与随记正文之间（3 枚 `32.dp` 胶囊 + 右侧纯图标 `tune` 圆钮），由顶栏更多菜单控制显隐；左滑删除从第 1px 起恒定露出 `colorScheme.error` 实色底配 `onError` 白色垃圾桶渐进绘制动效。
+- **动作切换弹出菜单（方案 3）**：点击键盘左上角纯文字动作胶囊（无箭头图标）时，全屏压暗 `scrim`，仅让纯白菜单（`16.dp` 圆角）与纯白触发胶囊（带浅蓝激活描边）以 `4.dp` 间距共同浮出遮罩之上。菜单内仅列动作名，已选定项无底色、加粗 `ink` 字配右侧 `onPrimaryContainer` 对勾（禁止整行染蓝），仅滑动暂选时显示内嵌 `stone` 胶囊。
+- **共享元素重量菜单**：点击模板行内重量胶囊（`总重量` / `单边重量` / `自重`）时，原胶囊隐去，纯白菜单（`16.dp` 圆角）从原胶囊位置原地变形展开，并按当前选中项自动对齐第 1/2/3 行的纵向位置与展开原点，支持按住滑动松手即选。
+- **Bottom Sheet（底部抽屉）**：统一使用暖纸底（`colors.paperBg`）承载纯白柔影卡（`FitLogCard`），**不设右上角关闭图标按钮**（通过点击遮罩或手势下滑关闭）；单选列表项统一无外圈圆环、无行底色，仅用沉稳炭黑或深蓝文字配右侧 `onPrimaryContainer` 对勾指示选中；新建/添加类抽屉采用「顶部单输入框白卡 + 实时推荐列表 + 底部全圆角主按钮」；自定义入口与抽屉操作优先使用纯图标表达。
+- **触控微交互**：按键与胶囊按下时产生 `0.95` 缩放反馈；所有过渡与进出场曲线统一使用 `MaterialTheme.motionScheme.*Spec()`。
+
+---
+
+## 基础组件白名单与 Compose 写法约束（AI 必读）
+
+新增或修改任何 Compose UI 时，必须优先复用 `core/ui/components/` 下的公共原语，禁止重复造轮子：
+
+| 组件 | 路径 | 用途 |
+|---|---|---|
+| `FitLogCard` | `core/ui/components/FitLogSurface.kt` | 所有结构化白卡（动作表、抽屉分组框、休息日卡；空白页不使用白卡）。 |
+| `FitLogFloatingPill` | `core/ui/components/FitLogSurface.kt` | 悬浮筛选条等承载复合内容的悬浮白胶囊（纯图标按钮与顶栏日期文本禁用）。 |
+| `FitLogFloatingIconButton` | `core/ui/components/FitLogSurface.kt` | 顶栏返回/更多/模板排序与确认等带轻阴影的圆形图标按钮（保留 M3 48dp 热区与 40dp 视觉；底部抽屉不使用关闭圆钮）。 |
+| `FitLogDivider` | `core/ui/components/FitLogSurface.kt` | 白卡内部 `1.dp` 行间分割线。 |
+| `FitLogModalBottomSheet` | `core/ui/components/FitLogBottomSheet.kt` | 所有底部抽屉（统一 `paperBg` 暖纸底、拖手、`scrim` 遮罩，无关闭按钮）。 |
+| `FitLogSheetHeader` | `core/ui/components/FitLogBottomSheet.kt` | 抽屉顶栏（标题 + 可选纯图标动作槽，不放关闭按钮）。 |
+| `SettingsGroup` / `SettingsRow` | `core/ui/components/SettingsList.kt` | 设置页分段列表（M3 `SegmentedListItem` 风格，不与 `FitLogCard` 混用）。 |
+
+### 防代码冗杂的 4 条硬规则
+
+1. **禁止手写容器样板**：需要白卡就用 `FitLogCard`，需要复合悬浮胶囊就用 `FitLogFloatingPill`，需要带阴影的圆形图标按钮就用 `FitLogFloatingIconButton`，需要阴影就用 `Modifier.fitLogShadow(FitLogShadow.*, shape)`，禁止在业务组件写 `BorderStroke(1.dp, ...)` 或 `Modifier.shadow(...)`。
+2. **禁止为装饰硬套 `Box(matchParentSize)`**：左侧选中指示条、细边等纯视觉装饰一律用 `Modifier.drawBehind` / `Modifier.drawWithContent` 绘制，减少布局层级与二次测量。
+3. **交互壳与排版分离（Slot API）**：手势（如左滑删除）、容器（卡片/抽屉）、业务内容拆成独立 Composable 通过 `content: @Composable () -> Unit` 组合；纯数据聚合与文案格式化抽离到独立文件，不与布局混写。
+4. **交互尺寸顺从 M3 默认，视觉风格遵循 FitLog Token**：图标尺寸、48dp 点击热区、按钮高度尽量保留 Android / M3 1.5.0 官方默认（禁止在业务页面随意写 `LocalMinimumInteractiveComponentSize provides 0.dp`）；纯图标按钮一律用 `IconButton` / `FilledIconButton` / `FitLogFloatingIconButton`，禁止用 `Surface + Box + Icon` 手搓按钮；常规按钮用 `Button(shapes = ButtonDefaults.shapes())` / `ToggleButton`；自定义动画统一使用 `MaterialTheme.motionScheme.*Spec()`，禁止手写 `tween(300)`。
