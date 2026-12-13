@@ -1,62 +1,73 @@
 package com.example.fitlog.feature.today.components
 
-import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorPosition
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.SelectableDropdownMenuItem
+import androidx.compose.material3.Scrim
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.PopupProperties
 import com.example.fitlog.R
 import com.example.fitlog.core.model.ExerciseDefinition
 import com.example.fitlog.core.model.ExerciseEntry
@@ -65,16 +76,21 @@ import com.example.fitlog.core.model.Load
 import com.example.fitlog.core.model.RepsSpec
 import com.example.fitlog.core.model.SetGroup
 import com.example.fitlog.core.model.WeightBasis
+import com.example.fitlog.core.ui.components.FitLogDivider
+import com.example.fitlog.core.ui.theme.FitLogShadow
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
+import com.example.fitlog.core.ui.theme.fitLogShadow
+import com.example.fitlog.core.ui.theme.fitLogSurfaceBorder
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 private const val MaxSuggestedExercises = 5
-private const val DismissReopenGuardMs = 200L
-private val PillClosedCornerRadius = 20.dp
-private val PillOpenCornerRadius = 12.dp
+private val MenuGapAboveTrigger = 4.dp
+private val MenuWidth = 240.dp
+private val MenuMaxHeight = 340.dp
 
-private sealed interface PickerTarget {
+internal sealed interface PickerTarget {
     data class Suggestion(val index: Int) : PickerTarget
     data object Custom : PickerTarget
 }
@@ -85,12 +101,24 @@ private sealed interface PillGestureState {
     data class Sliding(val hovered: PickerTarget? = null) : PillGestureState
 }
 
-private class PillPointerTrackers {
-    var triggerBoundsInWindow: Rect = Rect.Zero
-    var lastDismissUptimeMs: Long = 0L
-    val optionScreenBounds: HashMap<PickerTarget, Rect> = HashMap()
-    val windowLocation: IntArray = IntArray(2)
+internal class ExercisePickerOverlayController {
+    var rootCoords: LayoutCoordinates? = null
+    var triggerBounds by mutableStateOf(Rect.Zero)
+    var hoveredTarget by mutableStateOf<PickerTarget?>(null)
+    val optionBounds: HashMap<PickerTarget, Rect> = HashMap()
+
+    fun boundsInRoot(coords: LayoutCoordinates): Rect {
+        val root = rootCoords
+        return if (root != null && root.isAttached && coords.isAttached) {
+            root.localBoundingBoxOf(coords, clipBounds = false)
+        } else {
+            Rect.Zero
+        }
+    }
 }
+
+internal val LocalExercisePickerOverlay =
+    staticCompositionLocalOf<ExercisePickerOverlayController?> { null }
 
 @Composable
 internal fun ExercisePickerPill(
@@ -103,17 +131,11 @@ internal fun ExercisePickerPill(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
-    val triggerView = LocalView.current
-
+    val overlay = LocalExercisePickerOverlay.current
     val displayedSuggestions = remember(suggestedExercises) {
         suggestedExercises.take(MaxSuggestedExercises)
     }
-
-    val trackers = remember { PillPointerTrackers() }
     var gestureState by remember { mutableStateOf<PillGestureState>(PillGestureState.Idle) }
-
-    val isPressSliding = gestureState !is PillGestureState.Idle
-    val hoveredTarget = (gestureState as? PillGestureState.Sliding)?.hovered
 
     val latestPickerOpen by rememberUpdatedState(isPickerOpen)
     val latestSuggested by rememberUpdatedState(displayedSuggestions)
@@ -121,160 +143,241 @@ internal fun ExercisePickerPill(
     val latestOnSelectExercise by rememberUpdatedState(onSelectExercise)
     val latestOnOpenCustomDialog by rememberUpdatedState(onOpenCustomExerciseDialog)
 
-    SideEffect(isPickerOpen, displayedSuggestions) {
+    SideEffect {
         if (!isPickerOpen) {
-            trackers.optionScreenBounds.clear()
-            if (gestureState is PillGestureState.Sliding) {
-                gestureState = PillGestureState.Idle
-            }
-        } else {
-            trackers.optionScreenBounds.keys.retainAll { target ->
-                target !is PickerTarget.Suggestion || target.index in displayedSuggestions.indices
-            }
+            overlay?.optionBounds?.clear()
         }
     }
 
-    Box(modifier = modifier) {
-        val pickerActionDescription = stringResource(R.string.exercise_picker_cd)
-        ExercisePickerTrigger(
-            canonicalName = activeExercise.canonicalName,
-            isPickerOpen = isPickerOpen,
-            isPressSliding = isPressSliding,
-            pickerActionDescription = pickerActionDescription,
-            onTogglePicker = {
-                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                latestOnSetPickerOpen(!latestPickerOpen)
+    ExercisePickerTrigger(
+        canonicalName = activeExercise.canonicalName,
+        isHighlighted = false,
+        pickerActionDescription = stringResource(R.string.exercise_picker_cd),
+        onTogglePicker = {
+            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            latestOnSetPickerOpen(!latestPickerOpen)
+        },
+        modifier = modifier
+            .onPlaced { coords ->
+                overlay?.triggerBounds = overlay.boundsInRoot(coords)
+            }
+            .exercisePickerPressSlide(
+                overlay = overlay,
+                haptic = haptic,
+                getIsPickerOpen = { latestPickerOpen },
+                getSuggested = { latestSuggested },
+                getGestureState = { gestureState },
+                setGestureState = { state ->
+                    gestureState = state
+                    overlay?.hoveredTarget = (state as? PillGestureState.Sliding)?.hovered
+                },
+                onSetPickerOpen = { latestOnSetPickerOpen(it) },
+                onSelectExercise = { latestOnSelectExercise(it) },
+                onOpenCustomDialog = { latestOnOpenCustomDialog() },
+            ),
+    )
+}
+
+@Composable
+internal fun ExercisePickerOverlayHost(
+    controller: ExercisePickerOverlayController,
+    activeExercise: ExerciseEntry?,
+    isPickerOpen: Boolean,
+    suggestedExercises: List<ExerciseDefinition>,
+    onSetPickerOpen: (Boolean) -> Unit,
+    onSelectExercise: (ExerciseDefinition) -> Unit,
+    onOpenCustomExerciseDialog: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val motion = MaterialTheme.motionScheme
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val displayedSuggestions = remember(suggestedExercises) {
+        suggestedExercises.take(MaxSuggestedExercises)
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = isPickerOpen && activeExercise != null,
+            enter = fadeIn(motion.fastEffectsSpec()),
+            exit = fadeOut(motion.fastEffectsSpec()),
+        ) {
+            Scrim(
+                contentDescription = stringResource(R.string.common_close),
+                onClick = { onSetPickerOpen(false) },
+                color = FitLogTokens.scrim,
+            )
+        }
+
+        val triggerBounds = controller.triggerBounds
+        AnimatedVisibility(
+            visible = isPickerOpen && activeExercise != null && triggerBounds != Rect.Zero,
+            enter = fadeIn(motion.fastEffectsSpec()) + scaleIn(
+                animationSpec = motion.fastSpatialSpec(),
+                initialScale = 0.92f,
+                transformOrigin = TransformOrigin(0.15f, 1f),
+            ),
+            exit = fadeOut(motion.fastEffectsSpec()) + scaleOut(
+                animationSpec = motion.fastEffectsSpec(),
+                targetScale = 0.95f,
+                transformOrigin = TransformOrigin(0.15f, 1f),
+            ),
+            modifier = Modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val gapPx = MenuGapAboveTrigger.roundToPx()
+                val horizontalMarginPx = 12.dp.roundToPx()
+                val maxX = (constraints.maxWidth - placeable.width - horizontalMarginPx)
+                    .coerceAtLeast(horizontalMarginPx)
+                val x = triggerBounds.left.roundToInt().coerceIn(horizontalMarginPx, maxX)
+                val y = (triggerBounds.top.roundToInt() - placeable.height - gapPx).coerceAtLeast(0)
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    placeable.placeRelative(x, y)
+                }
             },
-            onTriggerBoundsChanged = { bounds ->
-                trackers.triggerBoundsInWindow = bounds
-            },
-            gestureModifier = Modifier.pointerInput(Unit) {
-                val touchSlop = viewConfiguration.touchSlop
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    if (
-                        !latestPickerOpen &&
-                        SystemClock.uptimeMillis() - trackers.lastDismissUptimeMs < DismissReopenGuardMs
-                    ) {
-                        down.consume()
-                        return@awaitEachGesture
-                    }
-                    val wasOpen = latestPickerOpen
-                    val downPos = down.position
-                    gestureState = PillGestureState.Pressed(wasOpen = wasOpen)
-                    if (!wasOpen) {
+        ) {
+            if (activeExercise != null) {
+                ExercisePickerMenu(
+                    suggestedExercises = displayedSuggestions,
+                    activeExerciseId = activeExercise.exerciseId.value,
+                    hoveredTarget = controller.hoveredTarget,
+                    onOptionBoundsChanged = { target, coords ->
+                        controller.optionBounds[target] = controller.boundsInRoot(coords)
+                    },
+                    onSelectExercise = { def ->
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onSelectExercise(def)
+                        onSetPickerOpen(false)
+                    },
+                    onOpenCustomExerciseDialog = {
                         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        latestOnSetPickerOpen(true)
-                    }
+                        onSetPickerOpen(false)
+                        onOpenCustomExerciseDialog()
+                    },
+                )
+            }
+        }
 
-                    try {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Main)
-                            val change = event.changes.firstOrNull { it.id == down.id }
-                                ?: event.changes.firstOrNull()
-                                ?: break
+        AnimatedVisibility(
+            visible = isPickerOpen && activeExercise != null && triggerBounds != Rect.Zero,
+            enter = fadeIn(motion.fastEffectsSpec()),
+            exit = fadeOut(motion.fastEffectsSpec()),
+        ) {
+            if (activeExercise != null) {
+                val widthDp = with(density) { triggerBounds.width.toDp() }
+                val heightDp = with(density) { triggerBounds.height.toDp() }
+                ExercisePickerTrigger(
+                    canonicalName = activeExercise.canonicalName,
+                    isHighlighted = true,
+                    pickerActionDescription = stringResource(R.string.exercise_picker_cd),
+                    onTogglePicker = {
+                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onSetPickerOpen(false)
+                    },
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onSetPickerOpen(false)
+                    },
+                    modifier = Modifier
+                        .offset {
+                            IntOffset(
+                                x = triggerBounds.left.roundToInt(),
+                                y = triggerBounds.top.roundToInt(),
+                            )
+                        }
+                        .size(width = widthDp, height = heightDp),
+                )
+            }
+        }
+    }
+}
 
-                            if (!change.pressed) {
-                                when (val finalState = gestureState) {
-                                    is PillGestureState.Sliding -> when (val target = finalState.hovered) {
-                                        is PickerTarget.Suggestion -> {
-                                            val def = latestSuggested.getOrNull(target.index)
-                                            if (def != null) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                                latestOnSelectExercise(def)
-                                            }
-                                            latestOnSetPickerOpen(false)
-                                        }
-                                        PickerTarget.Custom -> {
-                                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                            latestOnSetPickerOpen(false)
-                                            latestOnOpenCustomDialog()
-                                        }
-                                        null -> latestOnSetPickerOpen(false)
-                                    }
-                                    is PillGestureState.Pressed -> {
-                                        if (finalState.wasOpen) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                            latestOnSetPickerOpen(false)
-                                        }
-                                    }
-                                    PillGestureState.Idle -> Unit
+private fun Modifier.exercisePickerPressSlide(
+    overlay: ExercisePickerOverlayController?,
+    haptic: HapticFeedback,
+    getIsPickerOpen: () -> Boolean,
+    getSuggested: () -> List<ExerciseDefinition>,
+    getGestureState: () -> PillGestureState,
+    setGestureState: (PillGestureState) -> Unit,
+    onSetPickerOpen: (Boolean) -> Unit,
+    onSelectExercise: (ExerciseDefinition) -> Unit,
+    onOpenCustomDialog: () -> Unit,
+): Modifier = pointerInput(overlay) {
+    val touchSlop = viewConfiguration.touchSlop
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val wasOpen = getIsPickerOpen()
+        val downPos = down.position
+        setGestureState(PillGestureState.Pressed(wasOpen = wasOpen))
+        if (!wasOpen) {
+            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            onSetPickerOpen(true)
+        }
+
+        try {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Main)
+                val change = event.changes.firstOrNull { it.id == down.id }
+                    ?: event.changes.firstOrNull()
+                    ?: break
+
+                if (!change.pressed) {
+                    when (val finalState = getGestureState()) {
+                        is PillGestureState.Sliding -> when (val target = finalState.hovered) {
+                            is PickerTarget.Suggestion -> {
+                                val def = getSuggested().getOrNull(target.index)
+                                if (def != null) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    onSelectExercise(def)
                                 }
-                                change.consume()
-                                break
+                                onSetPickerOpen(false)
                             }
-
-                            val distance = hypot(
-                                (change.position.x - downPos.x).toDouble(),
-                                (change.position.y - downPos.y).toDouble(),
-                            ).toFloat()
-                            if (gestureState is PillGestureState.Pressed && distance > touchSlop) {
-                                gestureState = PillGestureState.Sliding(hovered = null)
+                            PickerTarget.Custom -> {
+                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onSetPickerOpen(false)
+                                onOpenCustomDialog()
                             }
-
-                            val slidingState = gestureState as? PillGestureState.Sliding
-                            if (slidingState != null) {
-                                change.consume()
-                                val windowLoc = trackers.windowLocation
-                                triggerView.getLocationOnScreen(windowLoc)
-                                val pointerScreen = Offset(
-                                    x = windowLoc[0] + trackers.triggerBoundsInWindow.left + change.position.x,
-                                    y = windowLoc[1] + trackers.triggerBoundsInWindow.top + change.position.y,
-                                )
-                                val hit = trackers.optionScreenBounds.entries.firstOrNull { (_, rect) ->
-                                    rect.contains(pointerScreen)
-                                }?.key
-                                if (hit != slidingState.hovered) {
-                                    gestureState = PillGestureState.Sliding(hovered = hit)
-                                    if (hit != null) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
-                                }
+                            null -> onSetPickerOpen(false)
+                        }
+                        is PillGestureState.Pressed -> {
+                            if (finalState.wasOpen) {
+                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onSetPickerOpen(false)
                             }
                         }
-                    } finally {
-                        gestureState = PillGestureState.Idle
+                        PillGestureState.Idle -> Unit
+                    }
+                    change.consume()
+                    break
+                }
+
+                val distance = hypot(
+                    (change.position.x - downPos.x).toDouble(),
+                    (change.position.y - downPos.y).toDouble(),
+                ).toFloat()
+                if (getGestureState() is PillGestureState.Pressed && distance > touchSlop) {
+                    setGestureState(PillGestureState.Sliding(hovered = null))
+                }
+
+                val slidingState = getGestureState() as? PillGestureState.Sliding
+                if (slidingState != null && overlay != null) {
+                    change.consume()
+                    val pointerInRoot = Offset(
+                        x = overlay.triggerBounds.left + change.position.x,
+                        y = overlay.triggerBounds.top + change.position.y,
+                    )
+                    val hit = overlay.optionBounds.entries.firstOrNull { (_, rect) ->
+                        rect.contains(pointerInRoot)
+                    }?.key
+                    if (hit != slidingState.hovered) {
+                        if (hit != null) {
+                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        }
+                        setGestureState(PillGestureState.Sliding(hovered = hit))
                     }
                 }
-            },
-        )
-
-        DropdownMenuPopup(
-            expanded = isPickerOpen,
-            onDismissRequest = {
-                if (!isPressSliding) {
-                    trackers.lastDismissUptimeMs = SystemClock.uptimeMillis()
-                    onSetPickerOpen(false)
-                }
-            },
-            popupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(
-                dropdownMenuAnchorPosition = MenuAnchorPosition.Above,
-                offset = DpOffset(0.dp, (-6).dp),
-            ),
-            properties = PopupProperties(
-                focusable = !isPressSliding,
-                dismissOnBackPress = true,
-                dismissOnClickOutside = !isPressSliding,
-            ),
-        ) {
-            ExercisePickerMenu(
-                suggestedExercises = displayedSuggestions,
-                activeExerciseId = activeExercise.exerciseId.value,
-                hoveredTarget = hoveredTarget,
-                onOptionBoundsChanged = { target, rect ->
-                    trackers.optionScreenBounds[target] = rect
-                },
-                onSelectExercise = { def ->
-                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onSelectExercise(def)
-                    onSetPickerOpen(false)
-                },
-                onOpenCustomExerciseDialog = {
-                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    onSetPickerOpen(false)
-                    onOpenCustomExerciseDialog()
-                },
-            )
+            }
+        } finally {
+            setGestureState(PillGestureState.Idle)
         }
     }
 }
@@ -282,94 +385,58 @@ internal fun ExercisePickerPill(
 @Composable
 private fun ExercisePickerTrigger(
     canonicalName: String,
-    isPickerOpen: Boolean,
-    isPressSliding: Boolean,
+    isHighlighted: Boolean,
     pickerActionDescription: String,
     onTogglePicker: () -> Unit,
-    onTriggerBoundsChanged: (Rect) -> Unit,
-    gestureModifier: Modifier,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val colors = FitLogTokens.colors
     val motion = MaterialTheme.motionScheme
-    val isDark = scheme.surface.luminance() < 0.5f
-    val closedContainerColor = if (isDark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest
 
-    val triggerCornerState = animateDpAsState(
-        targetValue = if (isPickerOpen || isPressSliding) {
-            PillOpenCornerRadius
-        } else {
-            PillClosedCornerRadius
-        },
-        animationSpec = motion.fastSpatialSpec(),
-        label = "exercise_pill_corner",
-    )
-    val triggerBgState = animateColorAsState(
-        targetValue = if (isPickerOpen) {
-            scheme.primaryContainer
-        } else {
-            closedContainerColor
-        },
+    val triggerBg by animateColorAsState(
+        targetValue = if (isHighlighted) colors.surface else colors.keyMuted,
         animationSpec = motion.fastEffectsSpec(),
         label = "exercise_pill_bg",
     )
-    val triggerFg by animateColorAsState(
-        targetValue = if (isPickerOpen) {
-            scheme.onPrimaryContainer
-        } else {
-            scheme.onSurface
-        },
-        animationSpec = motion.fastEffectsSpec(),
-        label = "exercise_pill_fg",
-    )
-    val triggerIconTint by animateColorAsState(
-        targetValue = if (isPickerOpen) {
-            scheme.onPrimaryContainer
-        } else {
-            scheme.onSurfaceVariant
-        },
-        animationSpec = motion.fastEffectsSpec(),
-        label = "exercise_pill_icon_tint",
-    )
 
-    Row(
-        modifier = Modifier
-            .heightIn(min = 36.dp)
+    Box(
+        modifier = modifier
+            .height(KeyboardHeaderControlHeight)
             .widthIn(max = 180.dp)
-            .graphicsLayer {
-                clip = true
-                shape = RoundedCornerShape(triggerCornerState.value)
-            }
-            .drawBehind {
-                drawRect(triggerBgState.value)
-            }
-            .semantics(mergeDescendants = true) {
-                role = Role.DropdownList
-                onClick(label = pickerActionDescription) {
-                    onTogglePicker()
-                    true
-                }
-            }
-            .onPlaced { coords ->
-                onTriggerBoundsChanged(coords.boundsInWindow())
-            }
-            .then(gestureModifier)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .then(
+                if (isHighlighted) {
+                    Modifier.fitLogShadow(FitLogShadow.TactileKey, CircleShape)
+                } else {
+                    Modifier
+                },
+            )
+            .clip(CircleShape)
+            .background(triggerBg)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.DropdownList, onClick = onClick)
+                } else {
+                    Modifier.semantics(mergeDescendants = true) {
+                        role = Role.DropdownList
+                        onClick(label = pickerActionDescription) {
+                            onTogglePicker()
+                            true
+                        }
+                    }
+                },
+            )
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = canonicalName,
-            style = MaterialTheme.typography.titleMedium,
-            color = triggerFg,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = colors.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        Icon(
-            painter = painterResource(R.drawable.unfold_more_24px),
-            contentDescription = pickerActionDescription,
-            tint = triggerIconTint,
-            modifier = Modifier.size(16.dp),
         )
     }
 }
@@ -379,161 +446,238 @@ private fun ExercisePickerMenu(
     suggestedExercises: List<ExerciseDefinition>,
     activeExerciseId: String,
     hoveredTarget: PickerTarget?,
-    onOptionBoundsChanged: (PickerTarget, Rect) -> Unit,
+    onOptionBoundsChanged: (PickerTarget, LayoutCoordinates) -> Unit,
     onSelectExercise: (ExerciseDefinition) -> Unit,
     onOpenCustomExerciseDialog: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val colors = FitLogTokens.colors
     val scheme = MaterialTheme.colorScheme
-    val popupView = LocalView.current
-    val popupWindowLocation = remember { IntArray(2) }
-    val hasSuggestions = suggestedExercises.isNotEmpty()
-    val groupCount = if (hasSuggestions) 2 else 1
+    val menuShape = MaterialTheme.shapes.large
+    val itemShape = MaterialTheme.shapes.medium
 
-    if (hasSuggestions) {
-        DropdownMenuGroup(
-            shapes = MenuDefaults.groupShape(index = 0, count = groupCount),
-            containerColor = FitLogTokens.colors.noteCanvas,
-            modifier = Modifier.width(224.dp),
+    Surface(
+        shape = menuShape,
+        color = colors.surface,
+        border = fitLogSurfaceBorder(),
+        shadowElevation = 0.dp,
+        modifier = modifier
+            .width(MenuWidth)
+            .fitLogShadow(level = FitLogShadow.Popover, shape = menuShape),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = MenuMaxHeight)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 6.dp),
         ) {
             suggestedExercises.forEachIndexed { index, definition ->
                 val target = PickerTarget.Suggestion(index)
                 val isCurrent = definition.id.value == activeExerciseId
-                val isHighlighted = if (hoveredTarget != null) {
-                    hoveredTarget == target
-                } else {
-                    isCurrent
-                }
+                val isHovered = hoveredTarget == target
 
-                SelectableDropdownMenuItem(
-                    selected = isHighlighted,
-                    onClick = { onSelectExercise(definition) },
-                    text = {
-                        Text(
-                            text = definition.canonicalName,
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    shapes = MenuDefaults.itemShape(
-                        index = index,
-                        count = suggestedExercises.size,
-                    ),
-                    trailingContent = if (isCurrent || hoveredTarget == target) {
-                        {
-                            Icon(
-                                painter = painterResource(R.drawable.check_24px),
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp)
+                        .heightIn(min = 40.dp)
+                        .clip(itemShape)
+                        .background(if (isHovered) colors.stone else Color.Transparent)
+                        .semantics {
+                            role = Role.RadioButton
+                            selected = isCurrent
                         }
-                    } else {
-                        null
-                    },
-                    colors = MenuDefaults.selectableItemColors(
-                        containerColor = FitLogTokens.colors.noteCanvas,
-                        textColor = scheme.onSurface,
-                        trailingContentColor = scheme.onSurface,
-                        selectedContainerColor = scheme.tertiaryContainer,
-                        selectedTextColor = scheme.onTertiaryContainer,
-                        selectedTrailingContentColor = scheme.onTertiaryContainer,
-                    ),
-                    modifier = Modifier.onPlaced { coords ->
-                        popupView.getLocationOnScreen(popupWindowLocation)
-                        val win = coords.boundsInWindow()
-                        onOptionBoundsChanged(
-                            target,
-                            win.translate(popupWindowLocation[0].toFloat(), popupWindowLocation[1].toFloat()),
+                        .clickable { onSelectExercise(definition) }
+                        .onPlaced { coords -> onOptionBoundsChanged(target, coords) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = definition.canonicalName,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (isCurrent) {
+                        Icon(
+                            painter = painterResource(R.drawable.check_24px),
+                            contentDescription = null,
+                            tint = scheme.onPrimaryContainer,
+                            modifier = Modifier.size(16.dp),
                         )
-                    },
+                    }
+                }
+            }
+
+            FitLogDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+            val isCustomHovered = hoveredTarget == PickerTarget.Custom
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp)
+                    .heightIn(min = 40.dp)
+                    .clip(itemShape)
+                    .background(if (isCustomHovered) colors.stone else Color.Transparent)
+                    .clickable(onClick = onOpenCustomExerciseDialog)
+                    .onPlaced { coords -> onOptionBoundsChanged(PickerTarget.Custom, coords) }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.add_24px),
+                    contentDescription = null,
+                    tint = scheme.onPrimaryContainer,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = stringResource(R.string.today_add_exercise),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = scheme.onPrimaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-
-        Spacer(modifier = Modifier.height(MenuDefaults.GroupSpacing))
-    }
-
-    val isCustomHovered = hoveredTarget == PickerTarget.Custom
-    val customGroupIndex = if (hasSuggestions) 1 else 0
-
-    DropdownMenuGroup(
-        shapes = MenuDefaults.groupShape(index = customGroupIndex, count = groupCount),
-        containerColor = FitLogTokens.colors.noteCanvas,
-        modifier = Modifier.width(224.dp),
-    ) {
-        SelectableDropdownMenuItem(
-            selected = isCustomHovered,
-            onClick = onOpenCustomExerciseDialog,
-            text = {
-                Text(
-                    text = stringResource(R.string.common_custom),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            },
-            shapes = MenuDefaults.itemShape(index = 0, count = 1),
-            leadingIcon = {
-                Icon(
-                    painter = painterResource(R.drawable.keyboard_24px),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            },
-            colors = MenuDefaults.selectableItemColors(
-                containerColor = FitLogTokens.colors.noteCanvas,
-                textColor = scheme.onSurface,
-                leadingIconColor = scheme.onSurfaceVariant,
-                selectedContainerColor = scheme.tertiaryContainer,
-                selectedTextColor = scheme.onTertiaryContainer,
-                selectedLeadingIconColor = scheme.onTertiaryContainer,
-            ),
-            modifier = Modifier.onPlaced { coords ->
-                popupView.getLocationOnScreen(popupWindowLocation)
-                val win = coords.boundsInWindow()
-                onOptionBoundsChanged(
-                    PickerTarget.Custom,
-                    win.translate(popupWindowLocation[0].toFloat(), popupWindowLocation[1].toFloat()),
-                )
-            },
-        )
     }
 }
+
+private fun sampleSuggestedExercises(): List<ExerciseDefinition> = listOf(
+    ExerciseDefinition(
+        id = ExerciseId("flat_bench_press"),
+        canonicalName = "平板杠铃卧推",
+        defaultBasis = WeightBasis.TOTAL,
+    ),
+    ExerciseDefinition(
+        id = ExerciseId("incline_dumbbell_press"),
+        canonicalName = "上斜哑铃卧推",
+        defaultBasis = WeightBasis.PER_SIDE,
+    ),
+    ExerciseDefinition(
+        id = ExerciseId("cable_pushdown"),
+        canonicalName = "绳索下压",
+        defaultBasis = WeightBasis.TOTAL,
+    ),
+    ExerciseDefinition(
+        id = ExerciseId("seated_cable_row"),
+        canonicalName = "坐姿器械划船（宽握）",
+        defaultBasis = WeightBasis.TOTAL,
+    ),
+    ExerciseDefinition(
+        id = ExerciseId("parallel_bar_dip"),
+        canonicalName = "双杠臂屈伸",
+        defaultBasis = WeightBasis.BODYWEIGHT,
+    ),
+)
 
 @Preview(name = "动作选择胶囊", showBackground = true)
 @Composable
 private fun ExercisePickerPillPreview() {
-    FitLogTheme(dynamicColor = false) {
-        Surface(color = FitLogTokens.colors.page) {
+    FitLogTheme {
+        Surface(color = FitLogTokens.colors.dock) {
             ExercisePickerPill(
                 activeExercise = ExerciseEntry(
                     localId = "ex-1",
-                    exerciseId = ExerciseId("dumbbell_flat_bench_press"),
-                    canonicalName = "哑铃平板卧推",
+                    exerciseId = ExerciseId("cable_pushdown"),
+                    canonicalName = "绳索下压",
                     groups = listOf(
                         SetGroup(
-                            load = Load.Weighted(22.5, basis = WeightBasis.PER_SIDE),
-                            sets = 4,
-                            reps = RepsSpec.Uniform(10),
+                            load = Load.Weighted(25.0, basis = WeightBasis.TOTAL),
+                            sets = 2,
+                            reps = RepsSpec.Uniform(6),
                         ),
                     ),
                 ),
                 isPickerOpen = false,
-                suggestedExercises = listOf(
-                    ExerciseDefinition(
-                        id = ExerciseId("dumbbell_flat_bench_press"),
-                        canonicalName = "哑铃平板卧推",
-                        defaultBasis = WeightBasis.PER_SIDE,
-                    ),
-                    ExerciseDefinition(
-                        id = ExerciseId("incline_dumbbell_press"),
-                        canonicalName = "上斜哑铃卧推",
-                        defaultBasis = WeightBasis.PER_SIDE,
-                    ),
-                ),
+                suggestedExercises = sampleSuggestedExercises(),
                 onSetPickerOpen = {},
                 onSelectExercise = {},
                 onOpenCustomExerciseDialog = {},
                 modifier = Modifier.padding(16.dp),
             )
+        }
+    }
+}
+
+@Preview(name = "动作选择菜单", showBackground = true)
+@Composable
+private fun ExercisePickerMenuPreview() {
+    FitLogTheme {
+        Surface(color = FitLogTokens.colors.paperBg) {
+            Box(modifier = Modifier.padding(24.dp)) {
+                ExercisePickerMenu(
+                    suggestedExercises = sampleSuggestedExercises(),
+                    activeExerciseId = "cable_pushdown",
+                    hoveredTarget = PickerTarget.Suggestion(1),
+                    onOptionBoundsChanged = { _, _ -> },
+                    onSelectExercise = {},
+                    onOpenCustomExerciseDialog = {},
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "动作选择展开态", showBackground = true, widthDp = 390, heightDp = 640)
+@Composable
+private fun ExercisePickerExpandedPreview() {
+    val activeExercise = ExerciseEntry(
+        localId = "ex-1",
+        exerciseId = ExerciseId("cable_pushdown"),
+        canonicalName = "绳索下压",
+        groups = listOf(
+            SetGroup(
+                load = Load.Weighted(25.0, basis = WeightBasis.TOTAL),
+                sets = 2,
+                reps = RepsSpec.Uniform(6),
+            ),
+        ),
+    )
+    val controller = remember { ExercisePickerOverlayController() }
+    val suggestions = sampleSuggestedExercises()
+    FitLogTheme {
+        CompositionLocalProvider(LocalExercisePickerOverlay provides controller) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(FitLogTokens.colors.paperBg)
+                    .onPlaced { controller.rootCoords = it },
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(FitLogTokens.colors.dock)
+                        .padding(14.dp),
+                ) {
+                    ExercisePickerPill(
+                        activeExercise = activeExercise,
+                        isPickerOpen = true,
+                        suggestedExercises = suggestions,
+                        onSetPickerOpen = {},
+                        onSelectExercise = {},
+                        onOpenCustomExerciseDialog = {},
+                    )
+                }
+                ExercisePickerOverlayHost(
+                    controller = controller,
+                    activeExercise = activeExercise,
+                    isPickerOpen = true,
+                    suggestedExercises = suggestions,
+                    onSetPickerOpen = {},
+                    onSelectExercise = {},
+                    onOpenCustomExerciseDialog = {},
+                )
+            }
         }
     }
 }
