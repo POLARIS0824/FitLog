@@ -1,44 +1,198 @@
 package com.example.fitlog.core.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+// Reuse the core palette across M3 roles so system components never fall back to default purple.
+private val lightScheme: ColorScheme = lightColorScheme(
+    primary = primaryLight,
+    onPrimary = Color.White,
+    primaryContainer = primarySoftLight,
+    onPrimaryContainer = onPrimarySoftLight,
+    inversePrimary = primarySoftLight,
+    secondary = inkSubLight,
+    onSecondary = Color.White,
+    secondaryContainer = stoneLight,
+    onSecondaryContainer = inkLight,
+    tertiary = primaryLight,
+    onTertiary = Color.White,
+    tertiaryContainer = primarySoftLight,
+    onTertiaryContainer = onPrimarySoftLight,
+    background = paperBgLight,
+    onBackground = inkLight,
+    surface = paperBgLight,
+    onSurface = inkLight,
+    surfaceVariant = keyMutedLight,
+    onSurfaceVariant = inkSubLight,
+    surfaceTint = primaryLight,
+    inverseSurface = inkLight,
+    inverseOnSurface = paperBgLight,
+    error = errorLight,
+    onError = Color.White,
+    errorContainer = errorContainerLight,
+    onErrorContainer = onErrorContainerLight,
+    outline = inkMutedLight,
+    outlineVariant = borderLight,
+    scrim = Color.Black,
+    surfaceBright = paperBgLight,
+    surfaceContainerLowest = surfaceLight,
+    surfaceContainerLow = dockLight,
+    surfaceContainer = stoneLight,
+    surfaceContainerHigh = keyMutedLight,
+    surfaceContainerHighest = keyMutedLight,
+    surfaceDim = borderLight,
+)
+
+private val darkScheme: ColorScheme = darkColorScheme(
+    primary = primaryDark,
+    onPrimary = Color.White,
+    primaryContainer = primarySoftDark,
+    onPrimaryContainer = onPrimarySoftDark,
+    inversePrimary = primaryLight,
+    secondary = inkSubDark,
+    onSecondary = paperBgDark,
+    secondaryContainer = stoneDark,
+    onSecondaryContainer = inkDark,
+    tertiary = primaryDark,
+    onTertiary = Color.White,
+    tertiaryContainer = primarySoftDark,
+    onTertiaryContainer = onPrimarySoftDark,
+    background = paperBgDark,
+    onBackground = inkDark,
+    surface = paperBgDark,
+    onSurface = inkDark,
+    surfaceVariant = keyMutedDark,
+    onSurfaceVariant = inkSubDark,
+    surfaceTint = primaryDark,
+    inverseSurface = inkDark,
+    inverseOnSurface = paperBgDark,
+    error = errorDark,
+    onError = paperBgDark,
+    errorContainer = errorContainerDark,
+    onErrorContainer = onErrorContainerDark,
+    outline = inkMutedDark,
+    outlineVariant = borderDark,
+    scrim = Color.Black,
+    surfaceBright = keyMutedDark,
+    surfaceContainerLowest = paperBgDark,
+    surfaceDim = paperBgDark,
+    surfaceContainerLow = surfaceDark,
+    surfaceContainer = stoneDark,
+    surfaceContainerHigh = keyMutedDark,
+    surfaceContainerHighest = keyMutedDark,
+)
+
+@Immutable
+data class FitLogColors(
+    val paperBg: Color,
+    val surface: Color,
+    val dock: Color,
+    val stone: Color,
+    val keyMuted: Color,
+    val primary: Color,
+    val primarySoft: Color,
+    val ink: Color,
+    val inkSub: Color,
+    val inkMuted: Color,
+    val border: Color,
+    val shadow: Color,
+)
+
+private val lightCustomColors = FitLogColors(
+    paperBg = paperBgLight,
+    surface = surfaceLight,
+    dock = dockLight,
+    stone = stoneLight,
+    keyMuted = keyMutedLight,
+    primary = primaryLight,
+    primarySoft = primarySoftLight,
+    ink = inkLight,
+    inkSub = inkSubLight,
+    inkMuted = inkMutedLight,
+    border = borderLight,
+    shadow = shadowLight,
+)
+
+private val darkCustomColors = FitLogColors(
+    paperBg = paperBgDark,
+    surface = surfaceDark,
+    dock = dockDark,
+    stone = stoneDark,
+    keyMuted = keyMutedDark,
+    primary = primaryDark,
+    primarySoft = primarySoftDark,
+    ink = inkDark,
+    inkSub = inkSubDark,
+    inkMuted = inkMutedDark,
+    border = borderDark,
+    shadow = shadowDark,
+)
+
+internal val FitLogShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(24.dp),
+)
+
+internal val LocalFitLogColors = staticCompositionLocalOf { lightCustomColors }
+internal val LocalFitLogShadows = staticCompositionLocalOf { fitLogShadowsFor(darkTheme = false) }
+internal val LocalFitLogDarkTheme = staticCompositionLocalOf { false }
+
+val MaterialTheme.fitLogColors: FitLogColors
+    @Composable @ReadOnlyComposable get() = LocalFitLogColors.current
+
+private const val ScrimStrength = 0.16f
+
+object FitLogTokens {
+    val colors: FitLogColors
+        @Composable @ReadOnlyComposable get() = LocalFitLogColors.current
+
+    val shadows: FitLogShadows
+        @Composable @ReadOnlyComposable get() = LocalFitLogShadows.current
+
+    val isDark: Boolean
+        @Composable @ReadOnlyComposable get() = LocalFitLogDarkTheme.current
+
+    val scrim: Color
+        @Composable @ReadOnlyComposable get() = colors.ink.copy(alpha = ScrimStrength)
+}
 
 @Composable
 fun FitLogTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
-    preset: ThemePreset = ThemePreset.Default,
     content: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
-    val colorScheme = remember(context, darkTheme, dynamicColor, preset) {
-        when {
-            dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            }
-            else -> presetScheme(preset, darkTheme)
-        }
-    }
+    val colorScheme = if (darkTheme) darkScheme else lightScheme
     val typography = rememberFitLogTypography()
-    val colors = remember(colorScheme) { fitLogColors(colorScheme) }
-    val type = remember(typography) { fitLogTypography(typography) }
+    val colors = if (darkTheme) darkCustomColors else lightCustomColors
+    val shadows = fitLogShadowsFor(darkTheme)
 
     CompositionLocalProvider(
         LocalFitLogColors provides colors,
-        LocalFitLogTypography provides type,
+        LocalFitLogShadows provides shadows,
+        LocalFitLogDarkTheme provides darkTheme,
         LocalContentColor provides colorScheme.onBackground,
     ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
+            shapes = FitLogShapes,
             typography = typography,
             motionScheme = MotionScheme.expressive(),
             content = content,
