@@ -10,11 +10,24 @@ sealed interface FitLogRoute : NavKey {
     data object VaultSetup : FitLogRoute
 
     @Serializable
+    data object Onboarding : FitLogRoute
+
+    @Serializable
     data object Today : FitLogRoute
+
+    @Serializable
+    data object TemplateList : FitLogRoute
+
+    @Serializable
+    data class TemplateEdit(val templateId: String) : FitLogRoute
 }
 
-internal fun VaultStatus.rootRoute(): FitLogRoute? = when (this) {
+internal fun VaultStatus.rootRoute(hasSavedTemplates: Boolean? = null): FitLogRoute? = when (this) {
     VaultStatus.Checking -> null
     VaultStatus.None, is VaultStatus.Unavailable -> FitLogRoute.VaultSetup
-    is VaultStatus.Ready -> FitLogRoute.Today
+    is VaultStatus.Ready -> when (hasSavedTemplates) {
+        null -> null
+        true -> FitLogRoute.Today
+        false -> FitLogRoute.Onboarding
+    }
 }

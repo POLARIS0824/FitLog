@@ -10,9 +10,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -32,9 +35,16 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.compose.NavigationBackHandler
 import com.example.fitlog.FitLogApp
 import com.example.fitlog.LaunchGate
+import com.example.fitlog.core.model.TrainingTemplateId
 import com.example.fitlog.core.ui.components.FitLogLoadingPage
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.vault.VaultStatus
+import com.example.fitlog.feature.onboarding.OnboardingRoute
+import com.example.fitlog.feature.onboarding.OnboardingViewModel
+import com.example.fitlog.feature.template.TemplateEditRoute
+import com.example.fitlog.feature.template.TemplateEditViewModel
+import com.example.fitlog.feature.template.TemplateListRoute
+import com.example.fitlog.feature.template.TemplateListViewModel
 import com.example.fitlog.feature.today.TodayRoute
 import com.example.fitlog.feature.today.TodayViewModel
 import com.example.fitlog.feature.vault.VaultSetupRoute
@@ -47,8 +57,21 @@ fun FitLogNavGraph(
     modifier: Modifier = Modifier,
 ) {
     val status by app.vaults.status.collectAsStateWithLifecycle()
-    val root = status.rootRoute()
     val readyVault = (status as? VaultStatus.Ready)?.vault
+    var templateCheck by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    LaunchedEffect(readyVault?.rootPath) {
+        if (readyVault == null) {
+            templateCheck = null
+        } else {
+            templateCheck = readyVault.rootPath to app.trainingTemplates.hasSavedTemplates(readyVault)
+        }
+    }
+    val hasSavedTemplates = if (readyVault != null && templateCheck?.first == readyVault.rootPath) {
+        templateCheck?.second
+    } else {
+        null
+    }
+    val root = status.rootRoute(hasSavedTemplates)
 
     if (root != null) {
         SideEffect(launchGate) {
@@ -57,7 +80,7 @@ fun FitLogNavGraph(
     }
     if (root == null) {
         FitLogLoadingPage(
-            modifier = modifier.background(FitLogTokens.colors.page),
+            modifier = modifier.background(FitLogTokens.colors.paperBg),
             loading = launchGate.isReleased,
         )
         return
@@ -71,6 +94,11 @@ fun FitLogNavGraph(
                 (backStack.size != 1 || backStack.lastOrNull() != FitLogRoute.VaultSetup) -> {
                 backStack.clear()
                 backStack.add(FitLogRoute.VaultSetup)
+            }
+            root == FitLogRoute.Onboarding &&
+                (backStack.size != 1 || backStack.lastOrNull() != FitLogRoute.Onboarding) -> {
+                backStack.clear()
+                backStack.add(FitLogRoute.Onboarding)
             }
             root == FitLogRoute.Today &&
                 backStack.size == 1 &&
@@ -126,12 +154,39 @@ fun FitLogNavGraph(
                     ),
                     storage = app.vaultStorage,
                     onConnected = {
-                        if (backStack.size > 1 && backStack.firstOrNull() == FitLogRoute.Today) {
-                            backStack.removeLastOrNull()
-                        } else if (backStack.lastOrNull() != FitLogRoute.Today) {
-                            backStack.clear()
-                            backStack.add(FitLogRoute.Today)
+                        when {
+                            hasSavedTemplates == false -> {
+                                backStack.clear()
+                                backStack.add(FitLogRoute.Onboarding)
+                            }
+                            backStack.size > 1 && backStack.firstOrNull() == FitLogRoute.Today -> {
+                                backStack.removeLastOrNull()
+                            }
+                            backStack.lastOrNull() != FitLogRoute.Today -> {
+                                backStack.clear()
+                                backStack.add(FitLogRoute.Today)
+                            }
                         }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            entry<FitLogRoute.Onboarding>(
+                clazzContentKey = { "onboarding/${readyVault?.id?.value.orEmpty()}" },
+                metadata = fadeMetadata,
+            ) {
+                OnboardingRoute(
+                    viewModel = viewModel(
+                        factory = OnboardingViewModel.factory(
+                            app.vaults,
+                            app.exerciseCatalog,
+                            app.trainingTemplates,
+                        ),
+                    ),
+                    onCompleted = {
+                        readyVault?.let { templateCheck = it.rootPath to true }
+                        backStack.clear()
+                        backStack.add(FitLogRoute.Today)
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -146,10 +201,50 @@ fun FitLogNavGraph(
                             app.vaults,
                             app.diaryFiles,
                             app.exerciseCatalog,
-                            app.todayPreferences,
+                            app.trainingTemplates,
                         ),
                     ),
                     onChangeVault = { pushRoute(FitLogRoute.VaultSetup) },
+                    onManageTemplates = { pushRoute(FitLogRoute.TemplateList) },
+                    onEditTemplate = { templateId ->
+                        pushRoute(FitLogRoute.TemplateEdit(templateId.value))
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            entry<FitLogRoute.TemplateList>(
+                clazzContentKey = { "template_list/${readyVault?.id?.value.orEmpty()}" },
+            ) {
+                TemplateListRoute(
+                    viewModel = viewModel(
+                        factory = TemplateListViewModel.factory(
+                            app.vaults,
+                            app.trainingTemplates,
+                            app.exerciseCatalog,
+                        ),
+                    ),
+                    onBack = onBack,
+                    onOpenTemplate = { templateId ->
+                        pushRoute(FitLogRoute.TemplateEdit(templateId.value))
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            entry<FitLogRoute.TemplateEdit>(
+                clazzContentKey = { route ->
+                    "template_edit/${readyVault?.id?.value.orEmpty()}/${route.templateId}"
+                },
+            ) { route ->
+                TemplateEditRoute(
+                    viewModel = viewModel(
+                        factory = TemplateEditViewModel.factory(
+                            templateId = TrainingTemplateId(route.templateId),
+                            vaults = app.vaults,
+                            templateStore = app.trainingTemplates,
+                            catalogStore = app.exerciseCatalog,
+                        ),
+                    ),
+                    onBack = onBack,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -175,7 +270,7 @@ fun FitLogNavGraph(
         navigationEventState = sceneBackState,
         modifier = modifier
             .fillMaxSize()
-            .background(FitLogTokens.colors.page),
+            .background(FitLogTokens.colors.paperBg),
         transitionSpec = {
             slideInHorizontally(
                 animationSpec = motion.defaultSpatialSpec(),

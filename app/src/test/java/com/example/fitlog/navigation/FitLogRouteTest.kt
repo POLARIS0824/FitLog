@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [29])
 class FitLogRouteTest {
     @Test
-    fun rootRoute_entersTodayDirectlyWhenVaultIsReady() {
+    fun rootRoute_resolvesVaultSetupOnboardingAndToday() {
         val vault = Vault(VaultId("vault-1"), "/storage/emulated/0/FitLog")
 
         assertNull(VaultStatus.Checking.rootRoute())
@@ -29,7 +29,15 @@ class FitLogRouteTest {
             FitLogRoute.VaultSetup,
             VaultStatus.Unavailable(vault, VaultProblem.NoPermission).rootRoute(),
         )
-        assertEquals(FitLogRoute.Today, VaultStatus.Ready(vault).rootRoute())
+        assertNull(VaultStatus.Ready(vault).rootRoute(hasSavedTemplates = null))
+        assertEquals(
+            FitLogRoute.Onboarding,
+            VaultStatus.Ready(vault).rootRoute(hasSavedTemplates = false),
+        )
+        assertEquals(
+            FitLogRoute.Today,
+            VaultStatus.Ready(vault).rootRoute(hasSavedTemplates = true),
+        )
     }
 
     @Test
