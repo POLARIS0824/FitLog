@@ -9,21 +9,27 @@ import com.example.fitlog.core.model.Load
 import com.example.fitlog.core.model.TrainingFocus
 import com.example.fitlog.core.model.TrainingFocusPreset
 import com.example.fitlog.core.model.WeightBasis
+import com.example.fitlog.core.model.WeightMode
 import com.example.fitlog.core.vault.DiaryFileStore
 import com.example.fitlog.core.vault.ExerciseCatalogStore
+import com.example.fitlog.core.vault.TrainingTemplateStore
 import com.example.fitlog.core.vault.VaultRepository
 import com.example.fitlog.core.vault.VaultStatus
 import com.example.fitlog.core.vault.VaultStorageAccess
 import java.io.File
 import java.time.LocalDate
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -81,17 +87,17 @@ class TodayViewModelTest {
         val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
         waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.catalog.isNotEmpty() }
 
-        assertEquals(DayBodyMode.EmptyWorkout, vm.uiState.value.dayBodyMode)
+        assertEquals(DayBodyMode.PickFocus, vm.uiState.value.dayBodyMode)
 
         vm.selectFocusPreset(TrainingFocusPreset.CHEST_TRICEPS)
         assertEquals(TrainingFocus.CHEST_TRICEPS, vm.uiState.value.draft.focus)
+        assertEquals(DayBodyMode.EmptyWorkout, vm.uiState.value.dayBodyMode)
 
         vm.addExercise()
         assertEquals(1, vm.uiState.value.draft.exercises.size)
         assertTrue(vm.uiState.value.isKeyboardVisible)
 
-        // Switch to bodyweight + add extra weight 10kg
-        vm.setActiveLoadMode(LoadMode.BODYWEIGHT)
+        vm.setActiveLoadMode(WeightMode.BODYWEIGHT)
         assertEquals(Load.Bodyweight, vm.uiState.value.activeGroup?.load)
 
         vm.inputDigit('1')
@@ -115,8 +121,7 @@ class TodayViewModelTest {
         assertEquals(1, vm.uiState.value.draft.exercises.size)
         assertNull(vm.uiState.value.pendingDeletion)
 
-        // Toggle mood and write note
-        vm.toggleMood("状态很好")
+        // Write note and dismiss keyboard
         vm.updateNote("今天推得很稳")
         vm.dismissKeyboard()
         assertFalse(vm.uiState.value.isKeyboardVisible)
@@ -124,22 +129,23 @@ class TodayViewModelTest {
         val vault = vaults.requireCurrentVault()
         waitUntil {
             val raw = runBlocking { diaryFiles.readRaw(vault, today) }.orEmpty()
-            raw.contains("mood: 状态很好") && raw.contains("今天推得很稳") && raw.contains("自重+10kg")
+            raw.contains("今天推得很稳") && raw.contains("自重+10kg")
         }
 
         // Fresh ViewModel hydrates from disk
         val reloaded = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
         waitUntil { !reloaded.uiState.value.isLoading && reloaded.uiState.value.draft.exercises.isNotEmpty() }
         assertEquals(TrainingFocus.CHEST_TRICEPS, reloaded.uiState.value.draft.focus)
-        assertEquals("状态很好", reloaded.uiState.value.draft.mood)
         assertEquals("今天推得很稳", reloaded.uiState.value.draft.note)
         assertEquals(1, reloaded.uiState.value.draft.exercises.size)
     }
 
     @Test
-    fun restDay_customExercise_andMoodPreferences() = runBlocking {
+    fun restDay_switchFlow_requiresConfirmationWhenExercisesExistAndClearsOnConfirm() = runBlocking {
+        val today = DiaryDate(LocalDate.now().toString())
+        val vault = vaults.requireCurrentVault()
         val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
-        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.catalog.isNotEmpty() }
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.templates.isNotEmpty() }
 
         vm.setRestDay()
         assertTrue(vm.uiState.value.draft.isRestDay)
@@ -149,69 +155,86 @@ class TodayViewModelTest {
         assertFalse(vm.uiState.value.draft.isRestDay)
         assertEquals(TodayOverlay.FocusPicker, vm.uiState.value.overlay)
 
-        vm.selectCustomFocus("核心冲刺")
-        assertEquals(TrainingFocus.Custom("核心冲刺"), vm.uiState.value.draft.focus)
+        vm.applyFocus(TrainingFocus.CHEST_TRICEPS, importExercises = true)
+        assertTrue(vm.uiState.value.draft.exercises.isNotEmpty())
+        val countBefore = vm.uiState.value.draft.exercises.size
+
+        vm.setRestDay()
+        assertEquals(TodayOverlay.ConfirmSwitchToRestDay(countBefore), vm.uiState.value.overlay)
+        assertFalse(vm.uiState.value.draft.isRestDay)
+        assertEquals(countBefore, vm.uiState.value.draft.exercises.size)
+
+        vm.closeOverlay()
         assertEquals(TodayOverlay.None, vm.uiState.value.overlay)
+        assertEquals(countBefore, vm.uiState.value.draft.exercises.size)
 
-        vm.createCustomExercise("悬垂举腿", WeightBasis.BODYWEIGHT)
-        waitUntil { vm.uiState.value.catalog.any { it.canonicalName == "悬垂举腿" } }
-        val customDef = vm.uiState.value.catalog.first { it.canonicalName == "悬垂举腿" }
-        assertEquals(WeightBasis.BODYWEIGHT, customDef.defaultBasis)
-
-        vm.setMoodBarEnabled(false)
-        assertFalse(vm.uiState.value.isMoodBarEnabled)
-        vm.saveCustomMoodLabels(listOf("极佳", "正常", "累了"))
-        assertEquals(listOf("极佳", "正常", "累了"), vm.uiState.value.persistentMoodLabels)
-
-        vm.saveCustomMoodLabels(listOf("  超开心\n的一天  ", "12345678901234567890", "累"))
-        assertEquals(
-            listOf("超开心 的一天", "1234567890123456", "累"),
-            vm.uiState.value.persistentMoodLabels,
-        )
+        vm.setRestDay()
+        vm.onAction(TodayAction.ConfirmOverlayAction)
+        assertEquals(TodayOverlay.None, vm.uiState.value.overlay)
+        assertTrue(vm.uiState.value.draft.isRestDay)
+        assertTrue(vm.uiState.value.draft.exercises.isEmpty())
+        waitUntil {
+            val raw = runBlocking { diaryFiles.readRaw(vault, today) }.orEmpty()
+            raw.contains("休息与恢复") && !raw.contains("fitlog:workout:start")
+        }
     }
 
     @Test
-    fun stateMachines_overlayMutualExclusion_andBackspaceClampsRepsSets() = runBlocking {
+    fun stateMachines_addExerciseWithoutFocusOpensPicker_andBackspaceClampsRepsSets() = runBlocking {
         val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
-        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.catalog.isNotEmpty() }
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.templates.isNotEmpty() }
 
+        vm.addExercise()
+        assertEquals(TodayOverlay.FocusPicker, vm.uiState.value.overlay)
+        assertTrue(vm.uiState.value.draft.exercises.isEmpty())
+
+        vm.selectFocusPreset(TrainingFocusPreset.CHEST_TRICEPS)
         vm.addExercise()
         assertTrue(vm.uiState.value.quickEditor is QuickEditorState.Active)
         assertTrue(vm.uiState.value.isKeyboardVisible)
 
-        // Backspace on single-digit SETS keeps buffer in sync with persisted model (1)
         vm.focusField(EntryField.SETS)
         vm.backspace()
         assertEquals("1", vm.uiState.value.activeEditor?.input?.text)
         assertEquals(1, vm.uiState.value.activeGroup?.sets)
 
-        // Opening CustomExercise hides QuickKeyboard while keeping active exercise for replacement
-        vm.openCustomExerciseDialog()
-        assertEquals(TodayOverlay.CustomExercise, vm.uiState.value.overlay)
-        assertFalse(vm.uiState.value.isKeyboardVisible)
-        assertNotNull(vm.uiState.value.activeEditor)
-
-        // Closing overlay restores QuickKeyboard
-        vm.closeOverlay()
-        assertEquals(TodayOverlay.None, vm.uiState.value.overlay)
-        assertTrue(vm.uiState.value.isKeyboardVisible)
-
-        // Opening FocusPicker or CustomMood dismisses QuickKeyboard cleanly
         vm.openFocusPicker()
         assertEquals(TodayOverlay.FocusPicker, vm.uiState.value.overlay)
         assertEquals(QuickEditorState.Hidden, vm.uiState.value.quickEditor)
+    }
 
-        vm.addExercise()
-        vm.openCustomMoodDialog()
-        assertEquals(TodayOverlay.CustomMood, vm.uiState.value.overlay)
+    @Test
+    fun completeEditing_dismissesQuickEditorAndFlushesPendingSave() = runBlocking {
+        val today = DiaryDate(LocalDate.now().toString())
+        val vault = vaults.requireCurrentVault()
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.templates.isNotEmpty() }
+
+        vm.selectFocusPreset(TrainingFocusPreset.CHEST_TRICEPS)
+        vm.onAction(TodayAction.AddExercise)
+        assertTrue(vm.uiState.value.quickEditor is QuickEditorState.Active)
+        assertTrue(vm.uiState.value.isKeyboardVisible)
+
+        vm.onAction(TodayAction.UpdateNote("训练完成，立即落盘"))
+        vm.onAction(TodayAction.CompleteEditing)
+
         assertEquals(QuickEditorState.Hidden, vm.uiState.value.quickEditor)
+        assertFalse(vm.uiState.value.isKeyboardVisible)
+
+        waitUntil {
+            val raw = runBlocking { diaryFiles.readRaw(vault, today) }.orEmpty()
+            raw.contains("训练完成，立即落盘")
+        }
+        val persisted = diaryFiles.readRaw(vault, today).orEmpty()
+        assertTrue(persisted.contains("训练完成，立即落盘"))
     }
 
     @Test
     fun selectExercise_tappingActiveRowDismissesKeyboard_andTappingOtherRowSwitches() = runBlocking {
         val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
-        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.catalog.isNotEmpty() }
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.templates.isNotEmpty() }
 
+        vm.selectFocusPreset(TrainingFocusPreset.CHEST_TRICEPS)
         vm.addExercise()
         val firstId = vm.uiState.value.draft.exercises.first().localId
         vm.addExercise()
@@ -238,10 +261,12 @@ class TodayViewModelTest {
     @Test
     fun selectExercise_groupCapsuleSwitchesGroups_andRetappingActiveGroupDismissesKeyboard() = runBlocking {
         val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
-        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.catalog.isNotEmpty() }
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.templates.isNotEmpty() }
 
+        vm.selectFocusPreset(TrainingFocusPreset.CHEST_TRICEPS)
         vm.addExercise()
         vm.addSetGroup()
+        vm.stepActiveField(1)
         val entryId = vm.uiState.value.activeEditor!!.exerciseId
         assertEquals(2, vm.uiState.value.activeExercise?.groups?.size)
         assertEquals(1, vm.uiState.value.activeEditor?.groupIndex)
@@ -271,10 +296,77 @@ class TodayViewModelTest {
     }
 
     @Test
+    fun autoMerge_sameLoadSameReps_mergesOnDismissAndSwitch_whileDifferentLoadsStaySeparate() = runBlocking {
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.templates.isNotEmpty() }
+
+        vm.selectFocusPreset(TrainingFocusPreset.CHEST_TRICEPS)
+        vm.addExercise()
+        val entryId = vm.uiState.value.activeEditor!!.exerciseId
+        val initialSets = vm.uiState.value.activeGroup!!.sets
+
+        // Adding a new group copies the same load and reps; it stays editable until leaving the group.
+        vm.addSetGroup()
+        assertEquals(2, vm.uiState.value.activeExercise?.groups?.size)
+
+        // Dismissing keyboard auto-merges the two identical load+reps groups into one.
+        vm.dismissKeyboard()
+        val mergedGroups = vm.uiState.value.draft.exercises.single().groups
+        assertEquals(1, mergedGroups.size)
+        assertEquals(initialSets + 1, mergedGroups.single().sets)
+
+        // Adding another group with a different weight keeps both groups separate.
+        vm.selectExercise(entryId)
+        vm.addSetGroup()
+        vm.stepActiveField(1)
+        vm.dismissKeyboard()
+        val twoWeightGroups = vm.uiState.value.draft.exercises.single().groups
+        assertEquals(2, twoWeightGroups.size)
+
+        // Editing the second group back to the same load and switching to group 0 merges them.
+        vm.selectExercise(entryId, 1)
+        vm.stepActiveField(-1)
+        vm.selectExercise(entryId, 0)
+        val mergedOnSwitch = vm.uiState.value.draft.exercises.single().groups
+        assertEquals(1, mergedOnSwitch.size)
+        assertEquals(initialSets + 2, mergedOnSwitch.single().sets)
+        assertEquals(0, vm.uiState.value.activeEditor?.groupIndex)
+    }
+
+    @Test
+    fun aggregateDisplayCapsules_groupsSameLoadAndKeepsDifferentLoadsSeparate() {
+        val load20 = Load.Weighted(20.0, basis = WeightBasis.PER_SIDE)
+        val load22 = Load.Weighted(22.5, basis = WeightBasis.PER_SIDE)
+        val load25 = Load.Weighted(25.0, basis = WeightBasis.PER_SIDE)
+
+        val capsules = com.example.fitlog.core.ui.format.aggregateDisplayCapsules(
+            listOf(
+                com.example.fitlog.core.model.SetGroup(load = load22, sets = 2, reps = com.example.fitlog.core.model.RepsSpec.Uniform(8)),
+                com.example.fitlog.core.model.SetGroup(load = load22, sets = 1, reps = com.example.fitlog.core.model.RepsSpec.Uniform(8)),
+                com.example.fitlog.core.model.SetGroup(load = load22, sets = 2, reps = com.example.fitlog.core.model.RepsSpec.Uniform(7)),
+                com.example.fitlog.core.model.SetGroup(load = load20, sets = 2, reps = com.example.fitlog.core.model.RepsSpec.Uniform(10)),
+                com.example.fitlog.core.model.SetGroup(load = load25, sets = 1, reps = com.example.fitlog.core.model.RepsSpec.Uniform(6)),
+            ),
+        )
+
+        assertEquals(3, capsules.size)
+        // First capsule merges 2x8 + 1x8 into 3x8 and keeps 2x7 in the same load display capsule.
+        assertEquals(2, capsules[0].size)
+        assertEquals(3, capsules[0][0].sets)
+        assertEquals(com.example.fitlog.core.model.RepsSpec.Uniform(8), capsules[0][0].reps)
+        assertEquals(2, capsules[0][1].sets)
+        assertEquals(com.example.fitlog.core.model.RepsSpec.Uniform(7), capsules[0][1].reps)
+        // Different loads remain distinct capsules (giving +2 overflow badge).
+        assertEquals(load20, capsules[1].single().load)
+        assertEquals(load25, capsules[2].single().load)
+    }
+
+    @Test
     fun addExercise_selectsNewlyAppendedLastExerciseAndOpensKeyboard() = runBlocking {
         val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
-        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.catalog.isNotEmpty() }
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.templates.isNotEmpty() }
 
+        vm.selectFocusPreset(TrainingFocusPreset.CHEST_TRICEPS)
         vm.addExercise()
         val first = vm.uiState.value.draft.exercises.single()
         assertEquals(first.localId, vm.uiState.value.activeEditor?.exerciseId)
@@ -295,7 +387,7 @@ class TodayViewModelTest {
     }
 
     @Test
-    fun replaceActiveExercise_andCreateCustomExercise_clearStaleSourceNameAlias() = runBlocking {
+    fun replaceActiveExercise_clearsStaleSourceNameAlias_andSyncsDefaultBasis() = runBlocking {
         val today = DiaryDate(LocalDate.now().toString())
         val vault = vaults.requireCurrentVault()
         val initialMarkdown = """
@@ -319,33 +411,24 @@ class TodayViewModelTest {
         assertEquals("平板哑铃卧推", firstEntry.sourceName)
         assertEquals("平板哑铃卧推", secondEntry.sourceName)
 
-        // 1) Replace first aliased exercise via picker
         val benchPressDef = vm.uiState.value.catalog.first { it.canonicalName == "杠铃卧推" }
         vm.selectExercise(firstEntry.localId)
         vm.replaceActiveExercise(benchPressDef)
         assertNull(vm.uiState.value.draft.exercises[0].sourceName)
         assertEquals("杠铃卧推", vm.uiState.value.draft.exercises[0].displayName)
 
-        waitUntil {
-            val raw = runBlocking { diaryFiles.readRaw(vault, today) }.orEmpty()
-            raw.contains("- **杠铃卧推**：22.5kg 4×8")
-        }
-
-        // 2) Replace second aliased exercise via createCustomExercise
+        val dipsDef = vm.uiState.value.catalog.first { it.canonicalName == "双杠臂屈伸" }
         vm.selectExercise(secondEntry.localId)
-        vm.createCustomExercise("自定义推举", WeightBasis.TOTAL)
-        waitUntil {
-            val second = vm.uiState.value.draft.exercises.getOrNull(1)
-            second?.canonicalName == "自定义推举" && second.sourceName == null
-        }
+        vm.replaceActiveExercise(dipsDef)
+        assertNull(vm.uiState.value.draft.exercises[1].sourceName)
+        assertEquals(WeightMode.BODYWEIGHT, vm.uiState.value.activeLoadMode)
 
         waitUntil {
             val raw = runBlocking { diaryFiles.readRaw(vault, today) }.orEmpty()
-            raw.contains("- **自定义推举**：20kg 3×10") && !raw.contains("平板哑铃卧推")
+            raw.contains("- **杠铃卧推**：22.5kg 4×8") && raw.contains("- **双杠臂屈伸**：")
         }
         val finalRaw = diaryFiles.readRaw(vault, today).orEmpty()
         assertTrue(finalRaw.contains("- **杠铃卧推**：22.5kg 4×8"))
-        assertTrue(finalRaw.contains("- **自定义推举**：20kg 3×10"))
         assertFalse(finalRaw.contains("平板哑铃卧推"))
     }
 
@@ -397,6 +480,241 @@ class TodayViewModelTest {
         assertTrue("Modified bench press must remain first exercise", benchIdx > titleIdx)
         assertTrue("Second exercise must remain in place after bench press", inclineIdx > benchIdx)
         assertFalse("Old bench press weight must be replaced", finalRaw.contains("60kg 3×8"))
+    }
+
+    @Test
+    fun applyFocusWithImport_confirmsBeforeReplacingExisting_andSuggestedUsesAllTemplateExercises() = runBlocking {
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.templates.isNotEmpty() }
+
+        vm.openFocusPicker()
+        assertEquals(TodayOverlay.FocusPicker, vm.uiState.value.overlay)
+
+        vm.onAction(TodayAction.ApplyFocusWithImport(TrainingFocus.CHEST_TRICEPS))
+        assertEquals(TodayOverlay.None, vm.uiState.value.overlay)
+        assertEquals(TrainingFocus.CHEST_TRICEPS, vm.uiState.value.draft.focus)
+        val expectedChestCount = vm.uiState.value.exercisesForFocus(TrainingFocus.CHEST_TRICEPS).size
+        assertEquals(6, expectedChestCount)
+        assertEquals(expectedChestCount, vm.uiState.value.draft.exercises.size)
+        assertEquals(expectedChestCount, vm.uiState.value.suggestedExercises.size)
+
+        val chestExercises = vm.uiState.value.draft.exercises
+        val expectedBackCount = vm.uiState.value.exercisesForFocus(TrainingFocus.BACK_BICEPS).size
+        vm.openFocusPicker()
+        vm.onAction(TodayAction.ApplyFocusWithImport(TrainingFocus.BACK_BICEPS))
+        assertEquals(
+            TodayOverlay.ConfirmReplaceExercises(
+                targetFocus = TrainingFocus.BACK_BICEPS,
+                currentCount = expectedChestCount,
+                importCount = expectedBackCount,
+            ),
+            vm.uiState.value.overlay,
+        )
+        assertEquals(TrainingFocus.CHEST_TRICEPS, vm.uiState.value.draft.focus)
+        assertEquals(chestExercises, vm.uiState.value.draft.exercises)
+
+        vm.onAction(TodayAction.ConfirmOverlayAction)
+        assertEquals(TodayOverlay.None, vm.uiState.value.overlay)
+        assertEquals(TrainingFocus.BACK_BICEPS, vm.uiState.value.draft.focus)
+        assertEquals(expectedBackCount, vm.uiState.value.draft.exercises.size)
+
+        val backExercises = vm.uiState.value.draft.exercises
+        vm.openFocusPicker()
+        vm.onAction(TodayAction.ApplyFocusOnly(TrainingFocus.SHOULDERS))
+        assertEquals(TodayOverlay.None, vm.uiState.value.overlay)
+        assertEquals(TrainingFocus.SHOULDERS, vm.uiState.value.draft.focus)
+        assertEquals(backExercises, vm.uiState.value.draft.exercises)
+    }
+
+    @Test
+    fun deleteLastExercise_preservesFocusAndRestoresOnUndo() = runBlocking {
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.templates.isNotEmpty() }
+
+        vm.selectFocusPreset(TrainingFocusPreset.CHEST_TRICEPS)
+        vm.addExercise()
+        vm.addExercise()
+        assertEquals(2, vm.uiState.value.draft.exercises.size)
+        assertEquals(TrainingFocus.CHEST_TRICEPS, vm.uiState.value.draft.focus)
+
+        val firstId = vm.uiState.value.draft.exercises.first().localId
+        val lastId = vm.uiState.value.draft.exercises.last().localId
+
+        vm.deleteExercise(firstId)
+        assertEquals(1, vm.uiState.value.draft.exercises.size)
+        assertEquals(TrainingFocus.CHEST_TRICEPS, vm.uiState.value.draft.focus)
+
+        vm.deleteExercise(lastId)
+        assertTrue(vm.uiState.value.draft.exercises.isEmpty())
+        assertEquals(TrainingFocus.CHEST_TRICEPS, vm.uiState.value.draft.focus)
+        assertEquals(DayBodyMode.EmptyWorkout, vm.uiState.value.dayBodyMode)
+
+        vm.undoDeleteExercise()
+        assertEquals(1, vm.uiState.value.draft.exercises.size)
+        assertEquals(TrainingFocus.CHEST_TRICEPS, vm.uiState.value.draft.focus)
+        assertEquals(DayBodyMode.Exercises, vm.uiState.value.dayBodyMode)
+    }
+
+    @Test
+    fun firstLoad_populatesCatalogTemplatesAndDraftAtomicallyBeforeClearingIsLoading() = runBlocking {
+        val today = DiaryDate(LocalDate.now().toString())
+        val vault = vaults.requireCurrentVault()
+        val initialMarkdown = """
+            ---
+            tags:
+              - 胸肌与三头
+            ---
+
+            <!-- fitlog:workout:start -->
+            - **杠铃卧推**：80kg 4×8
+            <!-- fitlog:workout:end -->
+
+            - 状态不错
+        """.trimIndent() + "\n"
+        diaryFiles.writeAtomic(vault, today, initialMarkdown)
+
+        val observed = CopyOnWriteArrayList<TodayUiState>()
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog, TrainingTemplateStore())
+        val collector = launch(Dispatchers.Unconfined) {
+            vm.uiState.collect { observed.add(it) }
+        }
+        try {
+            waitUntil { !vm.uiState.value.isLoading }
+
+            assertTrue(observed.any { it.isLoading })
+            val firstLoaded = observed.firstOrNull { !it.isLoading }
+            assertNotNull(firstLoaded)
+            assertTrue(firstLoaded!!.catalog.isNotEmpty())
+            assertTrue(firstLoaded.templates.isNotEmpty())
+            assertEquals(TrainingFocus.CHEST_TRICEPS, firstLoaded.draft.focus)
+            assertEquals(1, firstLoaded.draft.exercises.size)
+            assertEquals("状态不错", firstLoaded.draft.note)
+            assertTrue(observed.none { !it.isLoading && (it.catalog.isEmpty() || it.templates.isEmpty()) })
+        } finally {
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun refreshFromDiskIfChanged_updatesOnExternalEdit_noOpsWhenUnchanged_andClearsOnExternalDelete() = runBlocking {
+        val today = DiaryDate(LocalDate.now().toString())
+        val vault = vaults.requireCurrentVault()
+        val diaryFile = File(vault.rootPath, "${today.iso}.md")
+        val initialMarkdown = """
+            ---
+            tags:
+              - 胸肌与三头
+            ---
+
+            <!-- fitlog:workout:start -->
+            - **杠铃卧推**：60kg 3×8
+            <!-- fitlog:workout:end -->
+
+            - 初始备注
+        """.trimIndent() + "\n"
+        diaryFile.writeText(initialMarkdown, Charsets.UTF_8)
+
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog, TrainingTemplateStore())
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.draft.exercises.size == 1 }
+
+        val originalDraft = vm.uiState.value.draft
+        val originalLocalId = originalDraft.exercises.single().localId
+
+        vm.refreshFromDiskIfChanged()
+        delay(100.milliseconds)
+        ShadowLooper.idleMainLooper()
+        assertEquals(originalDraft, vm.uiState.value.draft)
+        assertEquals(originalLocalId, vm.uiState.value.draft.exercises.single().localId)
+
+        val updatedMarkdown = """
+            ---
+            tags:
+              - 背部与二头
+            ---
+
+            <!-- fitlog:workout:start -->
+            - **高位下拉**：55kg 4×10
+            - **器械划船**：45kg 3×12
+            <!-- fitlog:workout:end -->
+
+            - 外部同步更新
+        """.trimIndent() + "\n"
+        diaryFile.writeText(updatedMarkdown, Charsets.UTF_8)
+
+        vm.refreshFromDiskIfChanged()
+        waitUntil {
+            vm.uiState.value.draft.focus == TrainingFocus.BACK_BICEPS &&
+                vm.uiState.value.draft.exercises.size == 2 &&
+                vm.uiState.value.draft.note == "外部同步更新"
+        }
+        assertEquals(TrainingFocus.BACK_BICEPS, vm.uiState.value.draft.focus)
+        assertEquals(2, vm.uiState.value.draft.exercises.size)
+        assertEquals("外部同步更新", vm.uiState.value.draft.note)
+
+        vm.selectExercise(vm.uiState.value.draft.exercises.first().localId)
+        assertTrue(vm.uiState.value.isKeyboardVisible)
+
+        assertTrue(diaryFile.delete())
+        vm.refreshFromDiskIfChanged()
+        waitUntil {
+            vm.uiState.value.draft.exercises.isEmpty() &&
+                vm.uiState.value.draft.focus == null &&
+                vm.uiState.value.draft.note.isEmpty()
+        }
+        assertNull(vm.uiState.value.draft.focus)
+        assertTrue(vm.uiState.value.draft.exercises.isEmpty())
+        assertEquals("", vm.uiState.value.draft.note)
+        assertEquals(QuickEditorState.Hidden, vm.uiState.value.quickEditor)
+    }
+
+    @Test
+    fun addExercise_onEmptyTemplate_emitsOpenTemplateEditNavEvent() = runBlocking {
+        val vault = vaults.requireCurrentVault()
+        val templateStore = TrainingTemplateStore()
+        val catalog = exerciseCatalog.ensureInitialized(vault)
+        val (emptyTemplate, _) = templateStore.createTemplate(vault, "空模板", catalog)
+
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog, templateStore)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.templates.any { it.id == emptyTemplate.id } }
+
+        vm.selectCustomFocus("空模板")
+        assertEquals(emptyTemplate.id, vm.uiState.value.activeTemplate?.id)
+        assertTrue(vm.uiState.value.suggestedExercises.isEmpty())
+
+        vm.onAction(TodayAction.AddExercise)
+        val event = withTimeout(2_000L) { vm.navEvents.first() }
+        assertEquals(TodayNavEvent.OpenTemplateEdit(emptyTemplate.id), event)
+        assertTrue(vm.uiState.value.draft.exercises.isEmpty())
+        assertEquals(QuickEditorState.Hidden, vm.uiState.value.quickEditor)
+    }
+
+    @Test
+    fun openCurrentTemplateEdit_closesEditorAndOverlay_andEmitsExpectedNavEvent() = runBlocking {
+        val templateStore = TrainingTemplateStore()
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog, templateStore)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.templates.isNotEmpty() }
+
+        vm.selectFocusPreset(TrainingFocusPreset.CHEST_TRICEPS)
+        vm.addExercise()
+        assertTrue(vm.uiState.value.isKeyboardVisible)
+        val expectedTemplateId = vm.uiState.value.activeTemplate!!.id
+
+        vm.onAction(TodayAction.OpenCurrentTemplateEdit)
+        assertEquals(QuickEditorState.Hidden, vm.uiState.value.quickEditor)
+        assertEquals(TodayOverlay.None, vm.uiState.value.overlay)
+        val editEvent = withTimeout(2_000L) { vm.navEvents.first() }
+        assertEquals(TodayNavEvent.OpenTemplateEdit(expectedTemplateId), editEvent)
+
+        vm.selectCustomFocus("未建模板部位")
+        assertNull(vm.uiState.value.activeTemplate)
+        vm.openFocusPicker()
+        assertEquals(TodayOverlay.FocusPicker, vm.uiState.value.overlay)
+
+        vm.onAction(TodayAction.OpenCurrentTemplateEdit)
+        assertEquals(QuickEditorState.Hidden, vm.uiState.value.quickEditor)
+        assertEquals(TodayOverlay.None, vm.uiState.value.overlay)
+        val managementEvent = withTimeout(2_000L) { vm.navEvents.first() }
+        assertEquals(TodayNavEvent.OpenTemplateManagement, managementEvent)
     }
 
     private suspend fun waitUntil(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {

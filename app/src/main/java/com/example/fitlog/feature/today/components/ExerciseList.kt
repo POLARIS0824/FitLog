@@ -64,7 +64,12 @@ import com.example.fitlog.core.model.SetGroup
 import com.example.fitlog.core.model.WeightBasis
 import com.example.fitlog.core.model.WeightUnit
 import com.example.fitlog.core.ui.components.FitLogCard
+import com.example.fitlog.core.ui.components.FitLogCardActionRow
 import com.example.fitlog.core.ui.components.FitLogDivider
+import com.example.fitlog.core.ui.format.aggregateDisplayCapsules
+import com.example.fitlog.core.ui.format.formatLoadLabel
+import com.example.fitlog.core.ui.format.formatSameLoadCapsule
+import com.example.fitlog.core.ui.format.formatSetsRepsLabel
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.ui.theme.tabular
@@ -115,43 +120,12 @@ fun ExerciseDatabaseCard(
                 }
             }
 
-            AddExerciseRow(
+            FitLogCardActionRow(
+                label = stringResource(R.string.today_add_exercise),
                 onClick = onAddExercise,
                 modifier = addButtonModifier,
             )
         }
-    }
-}
-
-@Composable
-private fun AddExerciseRow(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val accentColor = MaterialTheme.colorScheme.onPrimaryContainer
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.add_24px),
-            contentDescription = null,
-            tint = accentColor,
-            modifier = Modifier.size(18.dp),
-        )
-        Text(
-            text = stringResource(R.string.today_add_exercise),
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = accentColor,
-        )
     }
 }
 
@@ -198,7 +172,7 @@ private fun ExerciseRowContent(
                     val barHeight = baseHeight * scaleY
                     val top = (size.height - barHeight) / 2f
                     val corner = CornerRadius(2.dp.toPx())
-                    indicatorPath.reset()
+                    indicatorPath.rewind()
                     indicatorPath.addRoundRect(
                         RoundRect(
                             left = 0f,
@@ -254,7 +228,7 @@ private fun ExerciseRowContent(
             enter = fadeIn(motion.defaultEffectsSpec()) +
                 expandVertically(motion.defaultSpatialSpec()),
             exit = fadeOut(motion.fastEffectsSpec()) +
-                shrinkVertically(motion.defaultSpatialSpec()),
+                shrinkVertically(motion.fastSpatialSpec()),
         ) {
             FlowRow(
                 modifier = Modifier.padding(top = 10.dp),

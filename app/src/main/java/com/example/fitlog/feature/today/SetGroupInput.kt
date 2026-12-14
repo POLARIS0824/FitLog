@@ -7,6 +7,7 @@ import com.example.fitlog.core.model.Load
 import com.example.fitlog.core.model.RepsSpec
 import com.example.fitlog.core.model.SetGroup
 import com.example.fitlog.core.model.WeightBasis
+import com.example.fitlog.core.model.WeightMode
 import com.example.fitlog.core.model.WeightUnit
 import java.util.UUID
 
@@ -25,21 +26,21 @@ internal fun ExerciseDefinition.toDefaultEntry(): ExerciseEntry {
     )
 }
 
-internal fun SetGroup.withLoadMode(mode: LoadMode): SetGroup {
+internal fun SetGroup.withLoadMode(mode: WeightMode): SetGroup {
     val unit = (load as? Load.Weighted)?.unit ?: WeightUnit.KG
     val amount = load.weightAmount()
     val nextLoad = when (mode) {
-        LoadMode.TOTAL -> Load.Weighted(
+        WeightMode.TOTAL -> Load.Weighted(
             amount = if (amount > 0.0) amount else 40.0,
             unit = unit,
             basis = WeightBasis.TOTAL,
         )
-        LoadMode.PER_SIDE -> Load.Weighted(
+        WeightMode.PER_SIDE -> Load.Weighted(
             amount = if (amount > 0.0) amount else 15.0,
             unit = unit,
             basis = WeightBasis.PER_SIDE,
         )
-        LoadMode.BODYWEIGHT -> Load.Bodyweight
+        WeightMode.BODYWEIGHT -> Load.Bodyweight
     }
     return copy(load = nextLoad)
 }

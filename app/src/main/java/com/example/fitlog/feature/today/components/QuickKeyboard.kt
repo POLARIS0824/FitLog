@@ -2,7 +2,7 @@ package com.example.fitlog.feature.today.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
@@ -32,6 +32,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -54,8 +55,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -84,7 +87,9 @@ import com.example.fitlog.core.model.Load
 import com.example.fitlog.core.model.RepsSpec
 import com.example.fitlog.core.model.SetGroup
 import com.example.fitlog.core.model.WeightBasis
+import com.example.fitlog.core.model.WeightMode
 import com.example.fitlog.core.model.WeightUnit
+import com.example.fitlog.core.ui.components.FitLogSegmentedControl
 import com.example.fitlog.core.ui.theme.FitLogShadow
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
@@ -92,8 +97,9 @@ import com.example.fitlog.core.ui.theme.fitLogShadow
 import com.example.fitlog.core.ui.theme.fitLogSurfaceBorder
 import com.example.fitlog.core.ui.theme.tabular
 import com.example.fitlog.feature.today.EntryField
-import com.example.fitlog.feature.today.LoadMode
+import com.example.fitlog.feature.today.compactLabelRes
 import com.example.fitlog.feature.today.formatField
+import com.example.fitlog.feature.today.labelRes
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
@@ -109,15 +115,15 @@ private const val RepeatIntervalMs = 75L
 fun QuickKeyboard(
     activeExercise: ExerciseEntry,
     activeGroup: SetGroup,
-    activeLoadMode: LoadMode,
+    activeLoadMode: WeightMode,
     activeField: EntryField,
     fieldInputBuffer: String,
     isExercisePickerOpen: Boolean,
     suggestedExercises: List<ExerciseDefinition>,
     onSetExercisePickerOpen: (Boolean) -> Unit,
     onSelectExercise: (ExerciseDefinition) -> Unit,
-    onOpenCustomExerciseDialog: () -> Unit,
-    onSelectLoadMode: (LoadMode) -> Unit,
+    onSelectOtherExercises: () -> Unit,
+    onSelectLoadMode: (WeightMode) -> Unit,
     onFocusField: (EntryField) -> Unit,
     onAddSetGroup: () -> Unit,
     onInputDigit: (Char) -> Unit,
@@ -163,7 +169,7 @@ fun QuickKeyboard(
                 suggestedExercises = suggestedExercises,
                 onSetExercisePickerOpen = onSetExercisePickerOpen,
                 onSelectExercise = onSelectExercise,
-                onOpenCustomExerciseDialog = onOpenCustomExerciseDialog,
+                onSelectOtherExercises = onSelectOtherExercises,
                 onSelectLoadMode = onSelectLoadMode,
                 onDismiss = onDismiss,
             )
@@ -193,13 +199,13 @@ fun QuickKeyboard(
 @Composable
 private fun KeyboardHeaderBar(
     activeExercise: ExerciseEntry,
-    activeLoadMode: LoadMode,
+    activeLoadMode: WeightMode,
     isExercisePickerOpen: Boolean,
     suggestedExercises: List<ExerciseDefinition>,
     onSetExercisePickerOpen: (Boolean) -> Unit,
     onSelectExercise: (ExerciseDefinition) -> Unit,
-    onOpenCustomExerciseDialog: () -> Unit,
-    onSelectLoadMode: (LoadMode) -> Unit,
+    onSelectOtherExercises: () -> Unit,
+    onSelectLoadMode: (WeightMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = FitLogTokens.colors
@@ -216,7 +222,7 @@ private fun KeyboardHeaderBar(
             suggestedExercises = suggestedExercises,
             onSetPickerOpen = onSetExercisePickerOpen,
             onSelectExercise = onSelectExercise,
-            onOpenCustomExerciseDialog = onOpenCustomExerciseDialog,
+            onSelectOtherExercises = onSelectOtherExercises,
             modifier = Modifier
                 .weight(1f)
                 .wrapContentWidth(Alignment.Start),
@@ -251,169 +257,27 @@ private fun KeyboardHeaderBar(
 
 @Composable
 private fun LoadModeSegmentedControl(
-    selectedMode: LoadMode,
-    onSelectMode: (LoadMode) -> Unit,
+    selectedMode: WeightMode,
+    onSelectMode: (WeightMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = FitLogTokens.colors
-    val motion = MaterialTheme.motionScheme
-    val haptic = LocalHapticFeedback.current
-    val modes = LoadMode.entries
-    val selectedIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
-    val groupDesc = stringResource(R.string.today_cd_load_mode)
-    val indicatorIndex = remember { Animatable(selectedIndex.toFloat()) }
-    var isDraggingIndicator by remember { mutableStateOf(false) }
-    val activeVisualIndex by remember {
-        derivedStateOf { indicatorIndex.value.roundToInt().coerceIn(0, modes.lastIndex) }
-    }
-    val currentSelectedIndex by rememberUpdatedState(selectedIndex)
-    val currentSelectedMode by rememberUpdatedState(selectedMode)
-    val currentOnSelectMode by rememberUpdatedState(onSelectMode)
-
-    LaunchedEffect(selectedIndex) {
-        if (!isDraggingIndicator) {
-            indicatorIndex.animateTo(
-                targetValue = selectedIndex.toFloat(),
-                animationSpec = motion.fastEffectsSpec(),
-            )
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .width(150.dp)
-            .height(KeyboardHeaderControlHeight)
-            .background(colors.keyMuted, CircleShape)
-            .padding(3.dp)
-            .semantics { contentDescription = groupDesc },
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .layout { measurable, constraints ->
-                    val slotWidth = (constraints.maxWidth.toFloat() / modes.size).roundToInt()
-                    val placeable = measurable.measure(
-                        Constraints.fixed(slotWidth, constraints.maxHeight),
-                    )
-                    val offsetX = (constraints.maxWidth.toFloat() / modes.size * indicatorIndex.value).roundToInt()
-                    layout(constraints.maxWidth, constraints.maxHeight) {
-                        placeable.placeRelative(offsetX, 0)
-                    }
-                }
-                .fitLogShadow(level = FitLogShadow.TactileKey, shape = CircleShape)
-                .background(colors.surface, CircleShape),
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .selectableGroup()
-                .pointerInput(modes) {
-                    val slotWidth = size.width.toFloat() / modes.size
-                    if (slotWidth <= 0f) return@pointerInput
-                    coroutineScope {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            launch { indicatorIndex.stop() }
-                            var isDragging = false
-                            var lastHoveredIndex = (down.position.x / slotWidth).toInt().coerceIn(0, modes.lastIndex)
-                            var settledTargetIndex = currentSelectedIndex
-                            try {
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == down.id }
-                                        ?: event.changes.firstOrNull()
-                                        ?: break
-
-                                    if (!change.pressed) {
-                                        val targetIndex = (change.position.x / slotWidth).toInt().coerceIn(0, modes.lastIndex)
-                                        settledTargetIndex = targetIndex
-                                        val targetMode = modes[targetIndex]
-                                        if (targetMode != currentSelectedMode) {
-                                            if (!isDragging) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                            }
-                                            currentOnSelectMode(targetMode)
-                                        }
-                                        change.consume()
-                                        break
-                                    }
-
-                                    if (!isDragging && abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) {
-                                        isDragging = true
-                                        isDraggingIndicator = true
-                                    }
-
-                                    if (isDragging) {
-                                        change.consume()
-                                        val nextProgress = ((change.position.x / slotWidth) - 0.5f)
-                                            .coerceIn(0f, modes.lastIndex.toFloat())
-                                        launch { indicatorIndex.snapTo(nextProgress) }
-                                        val hoveredIndex = (change.position.x / slotWidth).toInt().coerceIn(0, modes.lastIndex)
-                                        settledTargetIndex = hoveredIndex
-                                        if (hoveredIndex != lastHoveredIndex) {
-                                            lastHoveredIndex = hoveredIndex
-                                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        }
-                                    }
-                                }
-                            } finally {
-                                isDraggingIndicator = false
-                                launch {
-                                    indicatorIndex.animateTo(
-                                        targetValue = settledTargetIndex.toFloat(),
-                                        animationSpec = motion.fastEffectsSpec(),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            modes.forEachIndexed { index, mode ->
-                val isSelected = index == activeVisualIndex
-                val fullLabel = stringResource(mode.labelRes)
-                val textColor by animateColorAsState(
-                    targetValue = if (isSelected) colors.ink else colors.inkSub,
-                    animationSpec = motion.fastEffectsSpec(),
-                    label = "load_mode_text_color",
-                )
-
-                Text(
-                    text = stringResource(mode.compactLabelRes),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
-                    color = textColor,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .semantics {
-                            role = Role.Tab
-                            selected = mode == selectedMode
-                            contentDescription = fullLabel
-                            onClick(label = fullLabel) {
-                                onSelectMode(mode)
-                                true
-                            }
-                        }
-                        .wrapContentHeight(Alignment.CenterVertically),
-                )
-            }
-        }
-    }
+    FitLogSegmentedControl(
+        items = WeightMode.entries,
+        selectedItem = selectedMode,
+        onSelectItem = onSelectMode,
+        label = { stringResource(it.compactLabelRes) },
+        itemContentDescription = { stringResource(it.labelRes) },
+        groupContentDescription = stringResource(R.string.today_cd_load_mode),
+        height = KeyboardHeaderControlHeight,
+        containerColor = FitLogTokens.colors.keyMuted,
+        modifier = modifier.width(150.dp),
+    )
 }
 
 @Composable
 private fun ParameterSelectorRow(
     activeGroup: SetGroup,
-    activeLoadMode: LoadMode,
+    activeLoadMode: WeightMode,
     activeField: EntryField,
     fieldInputBuffer: String,
     onFocusField: (EntryField) -> Unit,
@@ -423,7 +287,7 @@ private fun ParameterSelectorRow(
     val haptic = LocalHapticFeedback.current
 
     val weightLabel = stringResource(
-        if (activeLoadMode == LoadMode.BODYWEIGHT) {
+        if (activeLoadMode == WeightMode.BODYWEIGHT) {
             R.string.exercise_added_weight_label
         } else {
             R.string.exercise_weight_label
@@ -440,7 +304,7 @@ private fun ParameterSelectorRow(
     } else {
         activeGroup.formatField(EntryField.WEIGHT)
     }
-    val weightValueText = if (activeLoadMode == LoadMode.BODYWEIGHT) {
+    val weightValueText = if (activeLoadMode == WeightMode.BODYWEIGHT) {
         val numeric = rawWeightNumber.toDoubleOrNull() ?: 0.0
         if (numeric > 0.0) {
             stringResource(R.string.exercise_field_added_weight_value, rawWeightNumber, unitSuffix)
@@ -543,17 +407,17 @@ private fun ParameterTile(
     val haptic = LocalHapticFeedback.current
     val shape = MaterialTheme.shapes.medium
 
-    val containerColor by animateColorAsState(
+    val containerColor = animateColorAsState(
         targetValue = if (selected) colors.primary else colors.surface,
         animationSpec = motion.fastEffectsSpec(),
         label = "parameter_tile_bg",
     )
-    val labelColor by animateColorAsState(
+    val labelColor = animateColorAsState(
         targetValue = if (selected) scheme.onPrimary else colors.inkSub,
         animationSpec = motion.fastEffectsSpec(),
         label = "parameter_tile_label",
     )
-    val valueColor by animateColorAsState(
+    val valueColor = animateColorAsState(
         targetValue = if (selected) scheme.onPrimary else colors.ink,
         animationSpec = motion.fastEffectsSpec(),
         label = "parameter_tile_value",
@@ -564,7 +428,7 @@ private fun ParameterTile(
         modifier = modifier
             .fitLogShadow(level = shadowLevel, shape = shape)
             .clip(shape)
-            .background(containerColor)
+            .drawBehind { drawRect(containerColor.value) }
             .selectable(
                 selected = selected,
                 role = Role.Tab,
@@ -579,22 +443,23 @@ private fun ParameterTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
+        BasicText(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = labelColor,
-            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall.copy(
+                textAlign = TextAlign.Center,
+            ),
+            color = { labelColor.value },
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
+        BasicText(
             text = value,
             style = MaterialTheme.typography.titleMedium.tabular.copy(
                 fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
             ),
-            color = valueColor,
-            textAlign = TextAlign.Center,
+            color = { valueColor.value },
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
@@ -772,12 +637,12 @@ private fun KeypadKey(
     val motion = MaterialTheme.motionScheme
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) pressedCornerRadius else baseCornerRadius,
+    val pressScale = animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.95f else 1f,
         animationSpec = motion.fastSpatialSpec(),
-        label = "keypad_key_corner",
+        label = "keypad_key_scale",
     )
-    val shape: Shape = RoundedCornerShape(cornerRadius)
+    val shape: Shape = remember(baseCornerRadius) { RoundedCornerShape(baseCornerRadius) }
     val currentOnClick by rememberUpdatedState(onClick)
     val scope = rememberCoroutineScope()
 
@@ -832,6 +697,11 @@ private fun KeypadKey(
 
     Box(
         modifier = modifier
+            .graphicsLayer {
+                val scale = pressScale.value
+                scaleX = scale
+                scaleY = scale
+            }
             .then(if (shadow != null) Modifier.fitLogShadow(shadow, shape) else Modifier)
             .clip(shape)
             .background(containerColor)
@@ -916,7 +786,7 @@ private fun QuickKeyboardPreviewContent(darkTheme: Boolean) {
                         groups = listOf(activeGroup),
                     ),
                     activeGroup = activeGroup,
-                    activeLoadMode = LoadMode.TOTAL,
+                    activeLoadMode = WeightMode.TOTAL,
                     activeField = EntryField.WEIGHT,
                     fieldInputBuffer = "25",
                     isExercisePickerOpen = false,
@@ -929,7 +799,7 @@ private fun QuickKeyboardPreviewContent(darkTheme: Boolean) {
                     ),
                     onSetExercisePickerOpen = {},
                     onSelectExercise = {},
-                    onOpenCustomExerciseDialog = {},
+                    onSelectOtherExercises = {},
                     onSelectLoadMode = {},
                     onFocusField = {},
                     onAddSetGroup = {},

@@ -157,7 +157,7 @@ private fun SwipeTrashIcon(
             join = StrokeJoin.Round,
         )
 
-        bodyPath.reset()
+        bodyPath.rewind()
         bodyPath.moveTo(6.5f * unit, 9f * unit)
         bodyPath.lineTo(6.5f * unit, 18.2f * unit)
         bodyPath.quadraticTo(6.5f * unit, 20.2f * unit, 8.5f * unit, 20.2f * unit)
@@ -191,7 +191,7 @@ private fun SwipeTrashIcon(
                     strokeWidth = stroke.width,
                     cap = StrokeCap.Round,
                 )
-                handlePath.reset()
+                handlePath.rewind()
                 handlePath.moveTo(9.5f * unit, 7.2f * unit)
                 handlePath.lineTo(9.5f * unit, 5.3f * unit)
                 handlePath.quadraticTo(9.5f * unit, 4.5f * unit, 10.3f * unit, 4.5f * unit)

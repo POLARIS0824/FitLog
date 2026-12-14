@@ -11,7 +11,10 @@ import com.example.fitlog.core.model.ExerciseDefinition
 import com.example.fitlog.core.model.ExerciseEntry
 import com.example.fitlog.core.model.Load
 import com.example.fitlog.core.model.SetGroup
-import com.example.fitlog.core.model.WeightBasis
+import com.example.fitlog.core.model.TrainingFocus
+import com.example.fitlog.core.model.TrainingTemplate
+import com.example.fitlog.core.model.TrainingTemplateId
+import com.example.fitlog.core.model.WeightMode
 import java.time.LocalDate
 
 enum class EntryField {
@@ -20,41 +23,33 @@ enum class EntryField {
     SETS,
 }
 
-enum class LoadMode(
-    @param:StringRes val labelRes: Int,
-    @param:StringRes val compactLabelRes: Int,
-) {
-    TOTAL(R.string.exercise_load_total, R.string.exercise_load_total_short),
-    PER_SIDE(R.string.exercise_load_per_side, R.string.exercise_load_per_side_short),
-    BODYWEIGHT(R.string.exercise_load_bodyweight, R.string.exercise_load_bodyweight_short),
-    ;
-
-    fun toWeightBasis(): WeightBasis = when (this) {
-        TOTAL -> WeightBasis.TOTAL
-        PER_SIDE -> WeightBasis.PER_SIDE
-        BODYWEIGHT -> WeightBasis.BODYWEIGHT
+@get:StringRes
+val WeightMode.labelRes: Int
+    get() = when (this) {
+        WeightMode.TOTAL -> R.string.exercise_load_total
+        WeightMode.PER_SIDE -> R.string.exercise_load_per_side
+        WeightMode.BODYWEIGHT -> R.string.exercise_load_bodyweight
     }
 
-    companion object {
-        fun fromLoad(load: Load): LoadMode = when (load) {
-            Load.Bodyweight -> BODYWEIGHT
-            is Load.Weighted -> when (load.basis) {
-                WeightBasis.TOTAL -> TOTAL
-                WeightBasis.PER_SIDE -> PER_SIDE
-                WeightBasis.BODYWEIGHT, WeightBasis.ADDED, WeightBasis.ASSISTED -> BODYWEIGHT
-            }
-        }
-
-        fun fromBasis(basis: WeightBasis): LoadMode = when (basis) {
-            WeightBasis.TOTAL -> TOTAL
-            WeightBasis.PER_SIDE -> PER_SIDE
-            WeightBasis.BODYWEIGHT, WeightBasis.ADDED, WeightBasis.ASSISTED -> BODYWEIGHT
-        }
+@get:StringRes
+val WeightMode.compactLabelRes: Int
+    get() = when (this) {
+        WeightMode.TOTAL -> R.string.exercise_load_total_short
+        WeightMode.PER_SIDE -> R.string.exercise_load_per_side_short
+        WeightMode.BODYWEIGHT -> R.string.exercise_load_bodyweight_short
     }
+
+@Immutable
+sealed interface TodayNavEvent {
+    data object OpenTemplateManagement : TodayNavEvent
+
+    @Immutable
+    data class OpenTemplateEdit(val templateId: TrainingTemplateId) : TodayNavEvent
 }
 
 enum class DayBodyMode {
     RestDay,
+    PickFocus,
     EmptyWorkout,
     Exercises,
 }
@@ -147,8 +142,24 @@ sealed interface QuickEditorState {
 sealed interface TodayOverlay {
     data object None : TodayOverlay
     data object FocusPicker : TodayOverlay
-    data object CustomExercise : TodayOverlay
-    data object CustomMood : TodayOverlay
+
+    @Immutable
+    data class MarkdownSource(
+        val fileName: String,
+        val content: String,
+    ) : TodayOverlay
+
+    @Immutable
+    data class ConfirmReplaceExercises(
+        val targetFocus: TrainingFocus,
+        val currentCount: Int,
+        val importCount: Int,
+    ) : TodayOverlay
+
+    @Immutable
+    data class ConfirmSwitchToRestDay(
+        val currentCount: Int,
+    ) : TodayOverlay
 }
 
 @Immutable
@@ -178,8 +189,7 @@ data class TodayUiState(
     val vaultName: String = "",
     val draft: DiaryDraft = DiaryDraft(date = DiaryDate(LocalDate.now().toString())),
     val catalog: List<ExerciseDefinition> = emptyList(),
-    val isMoodBarEnabled: Boolean = true,
-    val persistentMoodLabels: List<String> = emptyList(),
+    val templates: List<TrainingTemplate> = emptyList(),
     val quickEditor: QuickEditorState = QuickEditorState.Hidden,
     val overlay: TodayOverlay = TodayOverlay.None,
     val pendingDeletion: PendingExerciseDeletion? = null,
@@ -200,34 +210,34 @@ data class TodayUiState(
 
     val isKeyboardVisible: Boolean
         get() = !draft.isRestDay &&
-            overlay !is TodayOverlay.CustomExercise &&
+            overlay is TodayOverlay.None &&
             activeExercise != null &&
             activeGroup != null
 
     val dayBodyMode: DayBodyMode
         get() = when {
             draft.isRestDay -> DayBodyMode.RestDay
-            draft.exercises.isEmpty() -> DayBodyMode.EmptyWorkout
-            else -> DayBodyMode.Exercises
+            draft.exercises.isNotEmpty() -> DayBodyMode.Exercises
+            draft.focus == null -> DayBodyMode.PickFocus
+            else -> DayBodyMode.EmptyWorkout
         }
 
-    val activeLoadMode: LoadMode
-        get() = activeGroup?.let { LoadMode.fromLoad(it.load) } ?: LoadMode.TOTAL
+    val activeLoadMode: WeightMode
+        get() = activeGroup?.let { WeightMode.fromLoad(it.load) } ?: WeightMode.TOTAL
+
+    val activeTemplate: TrainingTemplate?
+        get() {
+            val tag = draft.focus?.tag?.takeIf { it.isNotBlank() && !draft.isRestDay } ?: return null
+            return templates.firstOrNull { it.name == tag }
+        }
+
+    fun exercisesForFocus(focus: TrainingFocus?): List<ExerciseDefinition> {
+        val tag = focus?.tag?.takeIf { it.isNotBlank() && !focus.isRestDay } ?: return emptyList()
+        val template = templates.firstOrNull { it.name == tag } ?: return emptyList()
+        val byId = catalog.associateBy { it.id }
+        return template.exerciseIds.mapNotNull { byId[it] }
+    }
 
     val suggestedExercises: List<ExerciseDefinition>
-        get() {
-            if (catalog.isEmpty()) return emptyList()
-            val focusTag = draft.focus?.tag?.takeIf { it.isNotBlank() && !draft.isRestDay }
-            val matched = if (focusTag != null) {
-                catalog.filter { focusTag in it.focusTags }
-            } else {
-                emptyList()
-            }
-            return if (matched.size >= 5) {
-                matched.take(5)
-            } else {
-                val ids = matched.mapTo(HashSet()) { it.id }
-                (matched + catalog.filterNot { it.id in ids }).take(5)
-            }
-        }
+        get() = exercisesForFocus(draft.focus)
 }
