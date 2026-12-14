@@ -18,7 +18,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.example.fitlog.R
-import com.example.fitlog.core.ui.components.ErrorBanner
+import com.example.fitlog.core.ui.components.FitLogErrorBanner
 import com.example.fitlog.core.ui.components.FeatureAction
 import com.example.fitlog.core.ui.components.FeatureActionStyle
 import com.example.fitlog.core.ui.components.FeaturePage
@@ -123,7 +123,7 @@ fun VaultSetupScreen(
             enter = fadeIn(motion.defaultEffectsSpec()),
             exit = fadeOut(motion.fastEffectsSpec()),
         ) {
-            ErrorBanner(
+            FitLogErrorBanner(
                 message = vaultErrorText(error),
                 modifier = Modifier.padding(top = 16.dp),
             )

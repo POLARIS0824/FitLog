@@ -25,9 +25,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.fitlog.R
 import com.example.fitlog.core.ui.theme.FitLogTheme
+import com.example.fitlog.core.ui.theme.FitLogTokens
 
 @Composable
-fun ErrorBanner(
+fun FitLogErrorBanner(
     message: String,
     modifier: Modifier = Modifier,
     actions: (@Composable FlowRowScope.() -> Unit)? = null,
@@ -72,7 +73,7 @@ fun ErrorBanner(
 }
 
 @Composable
-fun ErrorBannerAction(
+fun FitLogErrorBannerAction(
     label: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
@@ -87,12 +88,12 @@ fun ErrorBannerAction(
     }
 }
 
-@Preview(name = "ErrorBanner - 纯文本", showBackground = true)
+@Preview(name = "FitLogErrorBanner - 纯文本", showBackground = true)
 @Composable
-private fun ErrorBannerPreviewMessageOnly() {
-    FitLogTheme(dynamicColor = false) {
-        Surface(color = MaterialTheme.colorScheme.surface) {
-            ErrorBanner(
+private fun FitLogErrorBannerPreviewMessageOnly() {
+    FitLogTheme {
+        Surface(color = FitLogTokens.colors.paperBg) {
+            FitLogErrorBanner(
                 message = "无法读取本地训练目录，请检查文件夹权限是否仍然有效。",
                 modifier = Modifier.padding(16.dp),
             )
@@ -100,33 +101,17 @@ private fun ErrorBannerPreviewMessageOnly() {
     }
 }
 
-@Preview(name = "ErrorBanner - 含操作", showBackground = true)
+@Preview(name = "FitLogErrorBanner - 含操作", showBackground = true)
 @Composable
-private fun ErrorBannerPreviewWithActions() {
-    FitLogTheme(dynamicColor = false) {
-        Surface(color = MaterialTheme.colorScheme.surface) {
-            ErrorBanner(
+private fun FitLogErrorBannerPreviewWithActions() {
+    FitLogTheme {
+        Surface(color = FitLogTokens.colors.paperBg) {
+            FitLogErrorBanner(
                 message = "同步失败：远程存储凭证已过期，部分训练记录尚未上传。",
                 modifier = Modifier.padding(16.dp),
                 actions = {
-                    ErrorBannerAction(label = "忽略", onClick = {})
-                    ErrorBannerAction(label = "重试", onClick = {})
-                },
-            )
-        }
-    }
-}
-
-@Preview(name = "ErrorBanner - 深色", showBackground = true)
-@Composable
-private fun ErrorBannerPreviewDark() {
-    FitLogTheme(darkTheme = true, dynamicColor = false) {
-        Surface(color = MaterialTheme.colorScheme.surface) {
-            ErrorBanner(
-                message = "网络连接中断，已暂停后台索引更新。",
-                modifier = Modifier.padding(16.dp),
-                actions = {
-                    ErrorBannerAction(label = "重新连接", onClick = {})
+                    FitLogErrorBannerAction(label = "忽略", onClick = {})
+                    FitLogErrorBannerAction(label = "重试", onClick = {})
                 },
             )
         }

@@ -76,8 +76,8 @@ import com.example.fitlog.core.model.SetGroup
 import com.example.fitlog.core.model.TrainingFocus
 import com.example.fitlog.core.model.TrainingFocusPreset
 import com.example.fitlog.core.model.WeightBasis
-import com.example.fitlog.core.ui.components.ErrorBanner
-import com.example.fitlog.core.ui.components.ErrorBannerAction
+import com.example.fitlog.core.ui.components.FitLogErrorBanner
+import com.example.fitlog.core.ui.components.FitLogErrorBannerAction
 import com.example.fitlog.core.ui.components.PageMaxWidth
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
@@ -471,10 +471,10 @@ private fun TodayScreen(
                         TodayError.Generic -> stringResource(R.string.today_error_generic)
                         is TodayError.Message -> error.text
                     }
-                    ErrorBanner(
+                    FitLogErrorBanner(
                         message = message,
                         actions = {
-                            ErrorBannerAction(
+                            FitLogErrorBannerAction(
                                 label = stringResource(R.string.common_dismiss),
                                 onClick = onClearError,
                             )

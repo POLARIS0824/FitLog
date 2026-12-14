@@ -52,7 +52,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.fitlog.R
 import com.example.fitlog.core.ui.theme.FitLogTheme
-import com.example.fitlog.core.ui.theme.FitLogTokens
 
 enum class FeatureActionStyle { Filled, Tonal }
 
@@ -180,7 +179,7 @@ private fun FeatureHeader(@DrawableRes iconRes: Int, title: String, subtitle: St
         Spacer(Modifier.height(24.dp))
         Text(
             text = title,
-            style = FitLogTokens.type.heroTitle,
+            style = MaterialTheme.typography.headlineLargeEmphasized,
             modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(12.dp))
@@ -195,23 +194,23 @@ private fun FeatureHeader(@DrawableRes iconRes: Int, title: String, subtitle: St
 @Preview(name = "FeaturePage - 仅正文", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
 private fun FeaturePagePreviewContentOnly() {
-    FitLogTheme(dynamicColor = false) {
+    FitLogTheme {
         FeaturePage(
             iconRes = R.drawable.ic_note,
-            title = "Semantic search",
-            subtitle = "Index this vault on-device and answer questions with citations.",
+            title = "语义检索",
+            subtitle = "在本地为训练笔记建立索引，并按来源回答问题。",
             actions = null,
         ) {
             FeatureStatusCard(
                 status = FeatureStatus(
-                    label = "INDEX",
-                    title = "1,284 passages indexed",
-                    detail = "Updated 2 minutes ago",
+                    label = "索引",
+                    title = "已索引 1,284 段记录",
+                    detail = "2 分钟前更新",
                 ),
             )
             Spacer(Modifier.height(24.dp))
             Text(
-                text = "Embeddings never leave the device.",
+                text = "向量数据仅保存在本机，不会上传到远端。",
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
@@ -221,61 +220,61 @@ private fun FeaturePagePreviewContentOnly() {
 @Preview(name = "FeaturePage - 顶栏与操作", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
 private fun FeaturePagePreviewWithActions() {
-    FitLogTheme(dynamicColor = false) {
+    FitLogTheme {
         FeaturePage(
             iconRes = R.drawable.ic_cloud_sync,
-            title = "Sync",
-            subtitle = "Keep this vault in step with your S3 bucket in both directions.",
+            title = "云端同步",
+            subtitle = "将本地训练目录与远端对象存储双向保持一致。",
             topBar = { behavior ->
                 TopAppBar(
-                    title = { Text("Settings") },
+                    title = { Text("设置") },
                     scrollBehavior = behavior,
                 )
             },
             actions = {
                 FeatureAction(
-                    text = "Preview",
+                    text = "预览变更",
                     onClick = {},
                     style = FeatureActionStyle.Tonal,
                 )
                 FeatureAction(
-                    text = "Sync now",
+                    text = "立即同步",
                     onClick = {},
                 )
             },
         ) {
             FeatureStatusCard(
                 status = FeatureStatus(
-                    label = "SYNC",
-                    title = "Up to date",
-                    detail = "42 files pushed, 12 pulled",
-                    note = "Last run finished in 8 s",
+                    label = "同步",
+                    title = "已是最新",
+                    detail = "已推送 42 项，已拉取 12 项",
+                    note = "上次同步耗时 8 秒",
                 ),
             )
         }
     }
 }
 
-@Preview(name = "FeaturePage - 深色宽屏", showBackground = true, widthDp = 840, heightDp = 900)
+@Preview(name = "FeaturePage - 宽屏错误态", showBackground = true, widthDp = 840, heightDp = 900)
 @Composable
-private fun FeaturePagePreviewDarkWide() {
-    FitLogTheme(darkTheme = true, dynamicColor = false) {
+private fun FeaturePagePreviewWideError() {
+    FitLogTheme {
         FeaturePage(
             iconRes = R.drawable.ic_cloud_off,
-            title = "Sync",
-            subtitle = "Uploads are paused until the bucket credentials work again.",
+            title = "云端同步",
+            subtitle = "存储凭证失效，上传已暂停。",
             actions = {
                 FeatureAction(
-                    text = "Retry",
+                    text = "重试",
                     onClick = {},
                 )
             },
         ) {
             FeatureStatusCard(
                 status = FeatureStatus(
-                    label = "SYNC",
-                    title = "Upload failed",
-                    detail = "Signature rejected by the remote endpoint",
+                    label = "同步",
+                    title = "上传失败",
+                    detail = "远端签名验证未通过",
                     tone = FeatureStatusTone.Error,
                     progress = FeatureProgress.Determinate(0.42f),
                 ),

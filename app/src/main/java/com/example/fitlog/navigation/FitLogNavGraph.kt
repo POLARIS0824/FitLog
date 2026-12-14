@@ -32,7 +32,7 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.compose.NavigationBackHandler
 import com.example.fitlog.FitLogApp
 import com.example.fitlog.LaunchGate
-import com.example.fitlog.core.ui.components.LoadingPage
+import com.example.fitlog.core.ui.components.FitLogLoadingPage
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.vault.VaultStatus
 import com.example.fitlog.feature.today.TodayRoute
@@ -56,7 +56,7 @@ fun FitLogNavGraph(
         }
     }
     if (root == null) {
-        LoadingPage(
+        FitLogLoadingPage(
             modifier = modifier.background(FitLogTokens.colors.page),
             loading = launchGate.isReleased,
         )

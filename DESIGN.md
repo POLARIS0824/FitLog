@@ -6,7 +6,7 @@ description: "Jetpack Compose 设计速查：明确颜色、阴影、圆角、�
 ## 原则
 
 - **视觉冻结**：全站采用 **Notion 纸感无描边轻阴影风**，只使用规范内定义的语义 Token，不临时生造色值、阴影或圆角。
-- **层级靠轻阴影，不靠外描边**：浅色模式下，结构化白卡、顶栏浮起控件、数字键盘键帽统一采用 **无外描边 + 语义轻阴影** 表达层级；暗色模式下阴影对比度低，由基础组件内部通过 `fitLogSurfaceBorder()` 自动补 `1.dp` `border` 细描边兜底，业务层禁止自行判断暗色描边。
+- **层级靠轻阴影，不靠外描边**：浅色模式下，结构化白卡、顶栏浮起控件、数字键盘键帽统一采用 **无外描边 + 语义轻阴影** 表达层级
 - **同一层级控件必须视觉一致**：例如顶栏左右圆形按钮同层，禁止一侧有框/有阴影、一侧裸奔。
 - **分格卡内不框套框**：白卡内部行间仅使用 `FitLogDivider()`（`1.dp` `colors.border`）；行内动作组胶囊（`stone` / `primarySoft`）不加边框也不加阴影。
 - **能用实色就不用透明**：拖手统一用实色 `keyMuted`（通过 `FitLogSheetDragHandle`）；全站唯一半透明背景遮罩 Token 为 `scrim`（`colors.ink.copy(alpha = 0.16f)`），仅用于菜单与浮层出现时的 Z 轴景深隔离。
@@ -134,13 +134,15 @@ description: "Jetpack Compose 设计速查：明确颜色、阴影、圆角、�
 
 | 组件 | 路径 | 用途 |
 |---|---|---|
-| `FitLogCard` | `core/ui/components/FitLogSurface.kt` | 所有结构化白卡（动作表、抽屉分组框、休息日卡；空白页不使用白卡）。 |
+| `FitLogCard` / `FitLogCardActionRow` | `core/ui/components/FitLogSurface.kt` | 所有结构化白卡（动作表、抽屉分组框、休息日卡；空白页不使用白卡）及其底部操作行。 |
 | `FitLogFloatingPill` | `core/ui/components/FitLogSurface.kt` | 悬浮筛选条等承载复合内容的悬浮白胶囊（纯图标按钮与顶栏日期文本禁用）。 |
 | `FitLogFloatingIconButton` | `core/ui/components/FitLogSurface.kt` | 顶栏返回/更多/模板排序与确认等带轻阴影的圆形图标按钮（保留 M3 48dp 热区与 40dp 视觉；底部抽屉不使用关闭圆钮）。 |
 | `FitLogDivider` | `core/ui/components/FitLogSurface.kt` | 白卡内部 `1.dp` 行间分割线。 |
 | `FitLogModalBottomSheet` | `core/ui/components/FitLogBottomSheet.kt` | 所有底部抽屉（统一 `paperBg` 暖纸底、拖手、`scrim` 遮罩，无关闭按钮）。 |
 | `FitLogSheetHeader` | `core/ui/components/FitLogBottomSheet.kt` | 抽屉顶栏（标题 + 可选纯图标动作槽，不放关闭按钮）。 |
-| `SettingsGroup` / `SettingsRow` | `core/ui/components/SettingsList.kt` | 设置页分段列表（M3 `SegmentedListItem` 风格，不与 `FitLogCard` 混用）。 |
+| `FitLogPopoverHost` / `FitLogPopoverAnchor` | `core/ui/components/FitLogPopoverHost.kt`、`FitLogPopoverMenu.kt` | 全屏遮罩弹出菜单与按住滑动选择交互。 |
+| `FitLogErrorBanner` | `core/ui/components/FitLogErrorBanner.kt` | 错误提示横幅与操作按钮。 |
+| `FitLogLoadingIndicator` / `FitLogLoadingPage` | `core/ui/components/FitLogLoading.kt` | 延迟显现的加载指示器与整页加载态。 |
 
 ### 防代码冗杂的 4 条硬规则
 

@@ -91,7 +91,7 @@ fun FeatureStatusCard(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                DelayedLoadingIndicator(loading = true)
+                FitLogLoadingIndicator(loading = true)
             }
             StatusSlot.Hidden -> Unit
             is StatusSlot.Shown -> StatusCard(target.status)
@@ -159,7 +159,7 @@ private fun StatusCard(status: FeatureStatus) {
 @Preview(name = "FeatureStatusCard - 默认状态", showBackground = true)
 @Composable
 private fun FeatureStatusCardPreviewDefault() {
-    FitLogTheme(dynamicColor = false) {
+    FitLogTheme {
         Surface(color = MaterialTheme.colorScheme.surface) {
             FeatureStatusCard(
                 status = FeatureStatus(
@@ -177,7 +177,7 @@ private fun FeatureStatusCardPreviewDefault() {
 @Preview(name = "FeatureStatusCard - 确定进度", showBackground = true)
 @Composable
 private fun FeatureStatusCardPreviewDeterminate() {
-    FitLogTheme(dynamicColor = false) {
+    FitLogTheme {
         Surface(color = MaterialTheme.colorScheme.surface) {
             FeatureStatusCard(
                 status = FeatureStatus(
@@ -195,7 +195,7 @@ private fun FeatureStatusCardPreviewDeterminate() {
 @Preview(name = "FeatureStatusCard - 不确定进度", showBackground = true)
 @Composable
 private fun FeatureStatusCardPreviewIndeterminate() {
-    FitLogTheme(dynamicColor = false) {
+    FitLogTheme {
         Surface(color = MaterialTheme.colorScheme.surface) {
             FeatureStatusCard(
                 status = FeatureStatus(
@@ -213,7 +213,7 @@ private fun FeatureStatusCardPreviewIndeterminate() {
 @Preview(name = "FeatureStatusCard - 错误状态", showBackground = true)
 @Composable
 private fun FeatureStatusCardPreviewError() {
-    FitLogTheme(dynamicColor = false) {
+    FitLogTheme {
         Surface(color = MaterialTheme.colorScheme.surface) {
             FeatureStatusCard(
                 status = FeatureStatus(
@@ -232,7 +232,7 @@ private fun FeatureStatusCardPreviewError() {
 @Preview(name = "FeatureStatusCard - 加载中", showBackground = true)
 @Composable
 private fun FeatureStatusCardPreviewLoading() {
-    FitLogTheme(dynamicColor = false) {
+    FitLogTheme {
         Surface(color = MaterialTheme.colorScheme.surface) {
             FeatureStatusCard(
                 status = null,
@@ -246,7 +246,7 @@ private fun FeatureStatusCardPreviewLoading() {
 @Preview(name = "FeatureStatusCard - 深色", showBackground = true)
 @Composable
 private fun FeatureStatusCardPreviewDark() {
-    FitLogTheme(darkTheme = true, dynamicColor = false) {
+    FitLogTheme(darkTheme = true) {
         Surface(color = MaterialTheme.colorScheme.surface) {
             FeatureStatusCard(
                 status = FeatureStatus(
