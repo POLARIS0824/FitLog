@@ -358,7 +358,9 @@ object DiaryMarkdownFormatter {
             if (result.isNotEmpty() && result.last().isNotBlank()) {
                 result += ""
             }
+            result += WORKOUT_START_MARKER
             result += addedLines
+            result += WORKOUT_END_MARKER
         }
 
         return result

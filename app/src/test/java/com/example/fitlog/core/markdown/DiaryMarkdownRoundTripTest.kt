@@ -616,6 +616,43 @@ class DiaryMarkdownRoundTripTest {
         assertEquals(markdown, DiaryMarkdownFormatter.formatDraft(parsed))
     }
 
+    @Test
+    fun existingFileWithoutExercises_addingFirstExerciseWrapsInSentinelMarkers() {
+        val date = DiaryDate("2026-12-11")
+        val raw = """
+            ---
+            tags:
+              - 胸肌与三头
+            ---
+
+            - 今天状态不错
+        """.trimIndent() + "\n"
+
+        val parsed = DiaryMarkdownParser.parse(date, raw, catalog)
+        assertTrue(parsed.exercises.isEmpty())
+
+        val added = ExerciseEntry(
+            localId = "ex-1",
+            exerciseId = ExerciseId("bench_press"),
+            canonicalName = "杠铃卧推",
+            groups = listOf(
+                SetGroup(
+                    load = Load.Weighted(60.0, WeightUnit.KG, WeightBasis.TOTAL),
+                    sets = 4,
+                    reps = RepsSpec.Uniform(8),
+                ),
+            ),
+        )
+        val formatted = DiaryMarkdownFormatter.formatDraft(parsed.copy(exercises = listOf(added)))
+        val startIdx = formatted.indexOf(DiaryMarkdownFormatter.WORKOUT_START_MARKER)
+        val exerciseIdx = formatted.indexOf("- **杠铃卧推**：60kg 4×8")
+        val endIdx = formatted.indexOf(DiaryMarkdownFormatter.WORKOUT_END_MARKER)
+
+        assertTrue(startIdx >= 0)
+        assertTrue(exerciseIdx > startIdx)
+        assertTrue(endIdx > exerciseIdx)
+    }
+
     private fun extractFrontmatterLines(markdown: String): List<String> {
         val lines = markdown.lines()
         assertEquals("---", lines.firstOrNull())

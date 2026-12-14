@@ -1,0 +1,16 @@
+package com.example.fitlog.core.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+@JvmInline
+value class TrainingTemplateId(val value: String)
+
+@Serializable
+data class TrainingTemplate(
+    val id: TrainingTemplateId,
+    val name: String,
+    val muscleGroups: List<MuscleGroup> = emptyList(),
+    val keywords: List<String> = emptyList(),
+    val exerciseIds: List<ExerciseId> = emptyList(),
+)

@@ -1,0 +1,131 @@
+[
+  {
+    "id": "preset_chest_triceps",
+    "name": "胸肌与三头",
+    "muscleGroups": ["CHEST", "TRICEPS"],
+    "keywords": ["胸", "胸肌", "三头", "胸三头", "chest", "triceps"],
+    "exerciseIds": [
+      "barbell_bench_press",
+      "dumbbell_flat_bench_press",
+      "dumbbell_incline_bench_press",
+      "pec_deck_fly",
+      "parallel_bar_dips",
+      "cable_triceps_pushdown"
+    ]
+  },
+  {
+    "id": "preset_back_biceps",
+    "name": "背部与二头",
+    "muscleGroups": ["BACK", "BICEPS"],
+    "keywords": ["背", "背部", "二头", "背二头", "back", "biceps"],
+    "exerciseIds": [
+      "bodyweight_pull_up",
+      "lat_pulldown",
+      "machine_row",
+      "dumbbell_alternating_curl",
+      "dumbbell_hammer_curl"
+    ]
+  },
+  {
+    "id": "preset_legs_core",
+    "name": "腿部与核心",
+    "muscleGroups": ["LEGS", "GLUTES", "CORE"],
+    "keywords": ["腿", "臀腿", "下肢", "核心", "腹肌", "legs", "core"],
+    "exerciseIds": [
+      "barbell_squat",
+      "romanian_deadlift",
+      "bulgarian_split_squat",
+      "leg_extension",
+      "hanging_leg_raise"
+    ]
+  },
+  {
+    "id": "preset_shoulders",
+    "name": "肩部专练",
+    "muscleGroups": ["SHOULDERS"],
+    "keywords": ["肩", "肩部", "三角肌", "shoulders", "delts"],
+    "exerciseIds": [
+      "seated_dumbbell_shoulder_press",
+      "lateral_raise",
+      "face_pull",
+      "reverse_pec_deck"
+    ]
+  },
+  {
+    "id": "preset_full_body",
+    "name": "全身复合",
+    "muscleGroups": ["CHEST", "BACK", "LEGS", "SHOULDERS"],
+    "keywords": ["全身", "复合", "综合", "full body"],
+    "exerciseIds": [
+      "barbell_squat",
+      "barbell_bench_press",
+      "bodyweight_pull_up",
+      "seated_dumbbell_shoulder_press",
+      "barbell_deadlift"
+    ]
+  },
+  {
+    "id": "preset_push",
+    "name": "推日",
+    "muscleGroups": ["CHEST", "SHOULDERS", "TRICEPS"],
+    "keywords": ["推", "推拉腿", "胸", "肩", "三头", "push", "ppl"],
+    "exerciseIds": [
+      "barbell_bench_press",
+      "dumbbell_incline_bench_press",
+      "seated_dumbbell_shoulder_press",
+      "lateral_raise",
+      "cable_triceps_pushdown"
+    ]
+  },
+  {
+    "id": "preset_pull",
+    "name": "拉日",
+    "muscleGroups": ["BACK", "BICEPS", "SHOULDERS"],
+    "keywords": ["拉", "推拉腿", "背", "二头", "后束", "pull", "ppl"],
+    "exerciseIds": [
+      "bodyweight_pull_up",
+      "barbell_row",
+      "seated_cable_row",
+      "face_pull",
+      "dumbbell_alternating_curl"
+    ]
+  },
+  {
+    "id": "preset_upper",
+    "name": "上肢",
+    "muscleGroups": ["CHEST", "BACK", "SHOULDERS", "BICEPS", "TRICEPS"],
+    "keywords": ["上肢", "上半身", "上下肢", "upper"],
+    "exerciseIds": [
+      "barbell_bench_press",
+      "barbell_row",
+      "seated_dumbbell_shoulder_press",
+      "lat_pulldown",
+      "lateral_raise"
+    ]
+  },
+  {
+    "id": "preset_lower",
+    "name": "下肢",
+    "muscleGroups": ["LEGS", "GLUTES", "CORE"],
+    "keywords": ["下肢", "下半身", "上下肢", "腿", "臀腿", "lower"],
+    "exerciseIds": [
+      "barbell_squat",
+      "romanian_deadlift",
+      "leg_press",
+      "lying_leg_curl",
+      "standing_calf_raise"
+    ]
+  },
+  {
+    "id": "preset_arms",
+    "name": "手臂",
+    "muscleGroups": ["BICEPS", "TRICEPS"],
+    "keywords": ["手臂", "二头", "三头", "大臂", "arms"],
+    "exerciseIds": [
+      "barbell_curl",
+      "dumbbell_hammer_curl",
+      "cable_triceps_pushdown",
+      "overhead_cable_triceps_extension"
+    ]
+  }
+]

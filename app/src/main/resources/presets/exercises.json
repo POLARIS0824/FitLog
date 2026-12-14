@@ -1,0 +1,378 @@
+[
+  {
+    "id": "barbell_bench_press",
+    "canonicalName": "杠铃卧推",
+    "aliases": ["平板杠铃卧推", "卧推", "平推", "bench press"],
+    "primaryMuscle": "CHEST",
+    "secondaryMuscles": ["TRICEPS", "SHOULDERS"],
+    "equipment": "BARBELL",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "dumbbell_flat_bench_press",
+    "canonicalName": "哑铃平板卧推",
+    "aliases": ["平板哑铃卧推", "哑铃卧推", "平板卧推"],
+    "primaryMuscle": "CHEST",
+    "secondaryMuscles": ["TRICEPS", "SHOULDERS"],
+    "equipment": "DUMBBELL",
+    "defaultBasis": "PER_SIDE"
+  },
+  {
+    "id": "dumbbell_incline_bench_press",
+    "canonicalName": "哑铃上斜卧推",
+    "aliases": ["上斜哑铃卧推", "哑铃上斜", "上胸哑铃推"],
+    "primaryMuscle": "CHEST",
+    "secondaryMuscles": ["SHOULDERS", "TRICEPS"],
+    "equipment": "DUMBBELL",
+    "defaultBasis": "PER_SIDE"
+  },
+  {
+    "id": "barbell_incline_bench_press",
+    "canonicalName": "杠铃上斜卧推",
+    "aliases": ["上斜杠铃卧推", "史密斯上斜卧推", "上斜卧推"],
+    "primaryMuscle": "CHEST",
+    "secondaryMuscles": ["SHOULDERS", "TRICEPS"],
+    "equipment": "BARBELL",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "machine_chest_press",
+    "canonicalName": "坐姿器械推胸",
+    "aliases": ["器械推胸", "推胸机", "胸推"],
+    "primaryMuscle": "CHEST",
+    "secondaryMuscles": ["TRICEPS", "SHOULDERS"],
+    "equipment": "MACHINE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "pec_deck_fly",
+    "canonicalName": "蝴蝶机夹胸",
+    "aliases": ["器械夹胸", "坐姿夹胸", "飞鸟夹胸", "pec deck"],
+    "primaryMuscle": "CHEST",
+    "equipment": "MACHINE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "cable_chest_fly",
+    "canonicalName": "龙门架绳索夹胸",
+    "aliases": ["绳索夹胸", "高位夹胸", "低位夹胸", "cable fly"],
+    "primaryMuscle": "CHEST",
+    "equipment": "CABLE",
+    "defaultBasis": "PER_SIDE"
+  },
+  {
+    "id": "parallel_bar_dips",
+    "canonicalName": "双杠臂屈伸",
+    "aliases": ["臂屈伸", "双杠撑", "dips"],
+    "primaryMuscle": "CHEST",
+    "secondaryMuscles": ["TRICEPS", "SHOULDERS"],
+    "equipment": "BODYWEIGHT",
+    "defaultBasis": "BODYWEIGHT"
+  },
+  {
+    "id": "push_up",
+    "canonicalName": "俯卧撑",
+    "aliases": ["自重俯卧撑", "标准俯卧撑", "push up"],
+    "primaryMuscle": "CHEST",
+    "secondaryMuscles": ["TRICEPS", "CORE"],
+    "equipment": "BODYWEIGHT",
+    "defaultBasis": "BODYWEIGHT"
+  },
+  {
+    "id": "bodyweight_pull_up",
+    "canonicalName": "自重引体向上",
+    "aliases": ["引体向上", "正手引体向上", "宽距引体向上", "pull up"],
+    "primaryMuscle": "BACK",
+    "secondaryMuscles": ["BICEPS"],
+    "equipment": "BODYWEIGHT",
+    "defaultBasis": "BODYWEIGHT"
+  },
+  {
+    "id": "lat_pulldown",
+    "canonicalName": "高位下拉",
+    "aliases": ["宽距高位下拉", "对握高位下拉", "窄距高位下拉", "lat pulldown"],
+    "primaryMuscle": "BACK",
+    "secondaryMuscles": ["BICEPS"],
+    "equipment": "CABLE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "barbell_row",
+    "canonicalName": "俯身杠铃划船",
+    "aliases": ["杠铃划船", "俯身划船", "barbell row"],
+    "primaryMuscle": "BACK",
+    "secondaryMuscles": ["BICEPS", "CORE"],
+    "equipment": "BARBELL",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "machine_row",
+    "canonicalName": "器械划船",
+    "aliases": ["坐姿划船", "固定器械划船", "坐姿器械划船"],
+    "primaryMuscle": "BACK",
+    "secondaryMuscles": ["BICEPS"],
+    "equipment": "MACHINE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "seated_cable_row",
+    "canonicalName": "坐姿绳索划船",
+    "aliases": ["绳索划船", "水平划船", "低位划船", "cable row"],
+    "primaryMuscle": "BACK",
+    "secondaryMuscles": ["BICEPS"],
+    "equipment": "CABLE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "single_arm_dumbbell_row",
+    "canonicalName": "单臂哑铃划船",
+    "aliases": ["哑铃划船", "单手哑铃划船", "俯身单臂划船"],
+    "primaryMuscle": "BACK",
+    "secondaryMuscles": ["BICEPS"],
+    "equipment": "DUMBBELL",
+    "defaultBasis": "PER_SIDE"
+  },
+  {
+    "id": "straight_arm_pulldown",
+    "canonicalName": "直臂下压",
+    "aliases": ["绳索直臂下压", "直臂下拉"],
+    "primaryMuscle": "BACK",
+    "equipment": "CABLE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "barbell_squat",
+    "canonicalName": "杠铃深蹲",
+    "aliases": ["深蹲", "后蹲", "颈后深蹲", "squat"],
+    "primaryMuscle": "LEGS",
+    "secondaryMuscles": ["GLUTES", "CORE"],
+    "equipment": "BARBELL",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "barbell_deadlift",
+    "canonicalName": "传统硬拉",
+    "aliases": ["硬拉", "杠铃硬拉", "传统杠铃硬拉", "deadlift"],
+    "primaryMuscle": "LEGS",
+    "secondaryMuscles": ["BACK", "GLUTES"],
+    "equipment": "BARBELL",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "romanian_deadlift",
+    "canonicalName": "罗马尼亚硬拉",
+    "aliases": ["RDL", "直腿硬拉", "哑铃罗马尼亚硬拉"],
+    "primaryMuscle": "LEGS",
+    "secondaryMuscles": ["GLUTES", "BACK"],
+    "equipment": "BARBELL",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "bulgarian_split_squat",
+    "canonicalName": "剪刀腿深蹲",
+    "aliases": ["保加利亚分腿蹲", "分腿蹲", "哑铃分腿蹲", "保加利亚蹲"],
+    "primaryMuscle": "LEGS",
+    "secondaryMuscles": ["GLUTES"],
+    "equipment": "DUMBBELL",
+    "defaultBasis": "PER_SIDE"
+  },
+  {
+    "id": "leg_press",
+    "canonicalName": "倒蹬腿举",
+    "aliases": ["腿举", "倒蹬", "蹬腿机", "leg press"],
+    "primaryMuscle": "LEGS",
+    "secondaryMuscles": ["GLUTES"],
+    "equipment": "MACHINE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "leg_extension",
+    "canonicalName": "坐姿腿屈伸",
+    "aliases": ["腿屈伸", "股四头肌伸展", "leg extension"],
+    "primaryMuscle": "LEGS",
+    "equipment": "MACHINE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "lying_leg_curl",
+    "canonicalName": "俯卧腿弯举",
+    "aliases": ["腿弯举", "坐姿腿弯举", "勾腿", "leg curl"],
+    "primaryMuscle": "LEGS",
+    "equipment": "MACHINE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "barbell_hip_thrust",
+    "canonicalName": "杠铃臀推",
+    "aliases": ["臀推", "臀桥", "hip thrust"],
+    "primaryMuscle": "GLUTES",
+    "secondaryMuscles": ["LEGS"],
+    "equipment": "BARBELL",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "standing_calf_raise",
+    "canonicalName": "站姿提踵",
+    "aliases": ["提踵", "小腿提踵", "坐姿提踵", "calf raise"],
+    "primaryMuscle": "LEGS",
+    "equipment": "MACHINE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "seated_dumbbell_shoulder_press",
+    "canonicalName": "坐姿哑铃推肩",
+    "aliases": ["哑铃推肩", "坐姿推肩", "哑铃肩推", "shoulder press"],
+    "primaryMuscle": "SHOULDERS",
+    "secondaryMuscles": ["TRICEPS"],
+    "equipment": "DUMBBELL",
+    "defaultBasis": "PER_SIDE"
+  },
+  {
+    "id": "barbell_overhead_press",
+    "canonicalName": "杠铃过头推举",
+    "aliases": ["杠铃推举", "站姿推举", "军推", "OHP"],
+    "primaryMuscle": "SHOULDERS",
+    "secondaryMuscles": ["TRICEPS", "CORE"],
+    "equipment": "BARBELL",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "lateral_raise",
+    "canonicalName": "侧平举",
+    "aliases": ["哑铃侧平举", "绳索侧平举", "站姿侧平举", "lateral raise"],
+    "primaryMuscle": "SHOULDERS",
+    "equipment": "DUMBBELL",
+    "defaultBasis": "PER_SIDE"
+  },
+  {
+    "id": "face_pull",
+    "canonicalName": "面拉",
+    "aliases": ["绳索面拉", "高位面拉", "后束面拉", "face pull"],
+    "primaryMuscle": "SHOULDERS",
+    "secondaryMuscles": ["BACK"],
+    "equipment": "CABLE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "reverse_pec_deck",
+    "canonicalName": "蝴蝶机反向飞鸟",
+    "aliases": ["反向飞鸟", "后束飞鸟", "俯身飞鸟"],
+    "primaryMuscle": "SHOULDERS",
+    "secondaryMuscles": ["BACK"],
+    "equipment": "MACHINE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "dumbbell_front_raise",
+    "canonicalName": "哑铃前平举",
+    "aliases": ["前平举", "杠铃片前平举"],
+    "primaryMuscle": "SHOULDERS",
+    "equipment": "DUMBBELL",
+    "defaultBasis": "PER_SIDE"
+  },
+  {
+    "id": "dumbbell_alternating_curl",
+    "canonicalName": "哑铃交替弯举",
+    "aliases": ["交替哑铃弯举", "哑铃弯举", "二头弯举", "bicep curl"],
+    "primaryMuscle": "BICEPS",
+    "equipment": "DUMBBELL",
+    "defaultBasis": "PER_SIDE"
+  },
+  {
+    "id": "dumbbell_hammer_curl",
+    "canonicalName": "哑铃锤举",
+    "aliases": ["锤式弯举", "哑铃锤式弯举", "交替锤举", "hammer curl"],
+    "primaryMuscle": "BICEPS",
+    "equipment": "DUMBBELL",
+    "defaultBasis": "PER_SIDE"
+  },
+  {
+    "id": "barbell_curl",
+    "canonicalName": "杠铃弯举",
+    "aliases": ["曲杆弯举", "EZ杆弯举", "站姿杠铃弯举"],
+    "primaryMuscle": "BICEPS",
+    "equipment": "BARBELL",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "preacher_curl",
+    "canonicalName": "牧师凳弯举",
+    "aliases": ["斜托弯举", "器械二头弯举"],
+    "primaryMuscle": "BICEPS",
+    "equipment": "MACHINE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "cable_triceps_pushdown",
+    "canonicalName": "绳索下拉",
+    "aliases": ["三头绳索下压", "绳索下压", "龙门架下压", "tricep pushdown"],
+    "primaryMuscle": "TRICEPS",
+    "equipment": "CABLE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "overhead_cable_triceps_extension",
+    "canonicalName": "绳索过头臂屈伸",
+    "aliases": ["颈后臂屈伸", "哑铃颈后臂屈伸", "过头三头伸展"],
+    "primaryMuscle": "TRICEPS",
+    "equipment": "CABLE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "skull_crusher",
+    "canonicalName": "仰卧杠铃臂屈伸",
+    "aliases": ["碎颅者", "曲杆臂屈伸", "仰卧三头屈伸", "skull crusher"],
+    "primaryMuscle": "TRICEPS",
+    "equipment": "BARBELL",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "hanging_leg_raise",
+    "canonicalName": "悬垂举腿",
+    "aliases": ["单杠举腿", "悬垂卷腹", "举腿"],
+    "primaryMuscle": "CORE",
+    "equipment": "BODYWEIGHT",
+    "defaultBasis": "BODYWEIGHT"
+  },
+  {
+    "id": "cable_crunch",
+    "canonicalName": "跪姿绳索卷腹",
+    "aliases": ["绳索卷腹", "卷腹", "负重卷腹"],
+    "primaryMuscle": "CORE",
+    "equipment": "CABLE",
+    "defaultBasis": "TOTAL"
+  },
+  {
+    "id": "plank",
+    "canonicalName": "平板支撑",
+    "aliases": ["核心支撑", "plank"],
+    "primaryMuscle": "CORE",
+    "equipment": "BODYWEIGHT",
+    "defaultBasis": "BODYWEIGHT"
+  },
+  {
+    "id": "treadmill_run",
+    "canonicalName": "跑步机",
+    "aliases": ["慢跑", "爬坡", "坡度走", "treadmill"],
+    "primaryMuscle": "CARDIO",
+    "equipment": "CARDIO_MACHINE",
+    "defaultBasis": "BODYWEIGHT"
+  },
+  {
+    "id": "elliptical",
+    "canonicalName": "椭圆机",
+    "aliases": ["太空漫步机", "有氧椭圆机", "elliptical"],
+    "primaryMuscle": "CARDIO",
+    "equipment": "CARDIO_MACHINE",
+    "defaultBasis": "BODYWEIGHT"
+  },
+  {
+    "id": "rowing_machine",
+    "canonicalName": "划船机",
+    "aliases": ["风阻划船机", "有氧划船", "erg"],
+    "primaryMuscle": "CARDIO",
+    "secondaryMuscles": ["BACK", "LEGS"],
+    "equipment": "CARDIO_MACHINE",
+    "defaultBasis": "BODYWEIGHT"
+  }
+]
