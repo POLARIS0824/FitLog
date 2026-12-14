@@ -23,6 +23,13 @@
     <string name="vault_permission_all_files">Grant all files access to use a vault</string>
     <string name="vault_permission_storage">Grant storage access to use a vault</string>
 
+    <string name="onboarding_title">Choose your training plans</string>
+    <string name="onboarding_subtitle">Pick the workout templates you want to start with. You can customize them anytime.</string>
+    <string name="onboarding_confirm">Get started · %1$d selected</string>
+    <string name="onboarding_confirm_empty">Select at least one plan</string>
+    <string name="onboarding_saving">Saving…</string>
+    <string name="onboarding_error_generic">Could not save your plans. Please try again</string>
+
     <string name="common_close">Close</string>
     <string name="common_back">Back</string>
     <string name="common_cancel">Cancel</string>
@@ -61,10 +68,26 @@
     <string name="today_prefix_rest">Today</string>
     <string name="today_pick_focus">Pick focus</string>
     <string name="today_error_generic">Something went wrong. Please try again</string>
+    <string name="today_menu_more">More options</string>
+    <string name="today_menu_change_focus">Change focus</string>
+    <string name="today_menu_toggle_mood">Show/hide mood bar</string>
+    <string name="today_menu_view_markdown">View Markdown source</string>
+    <string name="today_menu_delete_record">Delete today\'s record</string>
+    <string name="today_markdown_copy">Copy Markdown</string>
+    <string name="today_markdown_copied">Copied</string>
+    <string name="today_markdown_empty">No content yet</string>
 
     <string name="focus_question">What are we training today?</string>
+    <string name="focus_picker_title">Choose today\'s focus</string>
+    <string name="focus_custom_button">Custom</string>
     <string name="focus_custom_hint">Custom training focus…</string>
     <string name="focus_cd_confirm_custom">Confirm custom focus</string>
+    <string name="focus_exercise_count">%1$d exercises</string>
+    <string name="focus_rest_no_workout">No workout logged</string>
+    <string name="focus_cta_switch_and_import">Switch &amp; import · %1$d exercises</string>
+    <string name="focus_cta_switch_rest">Switch to rest day</string>
+    <string name="focus_cta_switch_custom">Use custom focus</string>
+    <string name="focus_cta_switch_only">Switch focus only, don\'t import</string>
     <string name="focus_chest_triceps">Chest &amp; Triceps</string>
     <string name="focus_chest_triceps_sub">Bench, flies, dips</string>
     <string name="focus_back_biceps">Back &amp; Biceps</string>
@@ -78,10 +101,46 @@
     <string name="focus_rest">Rest &amp; Recovery</string>
     <string name="focus_rest_sub">Stretch &amp; notes only</string>
 
+    <string name="template_manage_title">Templates</string>
+    <string name="template_edit_title">Edit template</string>
+    <string name="template_section_focuses">Training focuses</string>
+    <string name="template_create_action">New training focus</string>
+    <string name="template_add_exercise_action">Add exercise to template</string>
+    <string name="template_cd_sort">Reorder</string>
+    <string name="template_cd_sort_done">Finish reordering</string>
+    <string name="template_cd_drag_handle">Drag to reorder</string>
+    <string name="template_cd_rename">Rename focus</string>
+    <string name="template_cd_remove_exercise">Remove %1$s</string>
+    <string name="template_basis_total">Total</string>
+    <string name="template_basis_per_side">Per side</string>
+    <string name="template_basis_bodyweight">Bodyweight</string>
+    <string name="template_create_sheet_title">New training focus</string>
+    <string name="template_rename_sheet_title">Rename focus</string>
+    <string name="template_name_hint">Focus name, e.g. Arms &amp; Shoulders</string>
+    <string name="template_delete_action">Delete this focus</string>
+    <string name="template_add_exercise_sheet_title">Add exercise</string>
+    <string name="template_exercise_search_hint">Search or type a new exercise…</string>
+    <string name="template_create_and_add_exercise">Create &amp; add to template</string>
+    <string name="template_exercise_no_match">No matching exercise. Tap below to create and add.</string>
+    <string name="template_exercise_all_added">All catalog exercises are already in this template.</string>
+    <string name="template_empty_exercises">No exercises in this template yet.</string>
+    <string name="template_empty_focuses">No training focuses yet.</string>
+    <string name="template_error_generic">Could not save changes. Try again</string>
+    <string name="template_error_duplicate_name">A training focus named \"%1$s\" already exists</string>
+
     <string name="today_empty_title">No exercises logged today</string>
     <string name="today_empty_subtitle">Pick a focus to load common exercises, or log your first set directly.</string>
+    <string name="today_empty_pick_focus">Pick focus</string>
+    <string name="today_empty_pick_focus_subtitle">Pick today\'s focus to load its template and switch exercises quickly.</string>
+    <string name="today_empty_has_focus_subtitle">Focus selected. Add an exercise to start logging.</string>
     <string name="today_empty_add_first">Add first exercise</string>
     <string name="today_empty_set_rest">Set as rest day</string>
+    <string name="today_confirm_replace_title">Replace current exercises?</string>
+    <string name="today_confirm_replace_message">You already logged %1$d exercises today. Switching and importing will replace them with %2$d template exercises.</string>
+    <string name="today_confirm_replace_action">Replace</string>
+    <string name="today_confirm_rest_title">Switch to rest day?</string>
+    <string name="today_confirm_rest_message">This will clear the %1$d exercises logged today and mark today as a rest day.</string>
+    <string name="today_confirm_rest_action">Clear &amp; switch</string>
     <string name="today_rest_title">Active recovery day</string>
     <string name="today_rest_subtitle">Stretching and rest, no weighted training today</string>
     <string name="today_rest_switch_to_train">Train</string>
@@ -104,6 +163,7 @@
     <string name="exercise_capsule_added_bw">BW+%1$s</string>
     <string name="exercise_capsule_assisted">Assisted %1$s</string>
     <string name="exercise_capsule_reps_sets">%2$d×%1$s</string>
+    <string name="exercise_capsule_more_groups">+%1$d</string>
     <string name="exercise_capsule_format">%1$s / %2$s</string>
 
     <string name="exercise_weight_label">Weight</string>
@@ -116,12 +176,15 @@
     <string name="exercise_field_sets_value">%1$s sets</string>
     <string name="exercise_default_basis">Default load basis</string>
     <string name="exercise_picker_cd">Pick an exercise</string>
+    <string name="exercise_picker_other_exercises">Choose other exercises</string>
     <string name="exercise_custom_title">Custom exercise</string>
     <string name="exercise_custom_name_label">Exercise name</string>
     <string name="exercise_custom_name_hint">Enter name, e.g. Pec Deck Fly</string>
 
     <string name="today_cd_backspace">Backspace</string>
     <string name="today_cd_add_set_group">Save current group and add next</string>
+    <string name="today_cd_collapse_keyboard">Collapse keyboard</string>
+    <string name="today_cd_load_mode">Load mode</string>
     <string name="keypad_clear">AC</string>
 
     <string name="today_note_placeholder">Jot down how you feel, nutrition, or a quick note…</string>

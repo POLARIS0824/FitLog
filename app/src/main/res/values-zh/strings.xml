@@ -23,6 +23,13 @@
     <string name="vault_permission_all_files">请先授予全部文件访问权限</string>
     <string name="vault_permission_storage">请先授予存储空间读写权限</string>
 
+    <string name="onboarding_title">选择你的训练计划</string>
+    <string name="onboarding_subtitle">勾选常用的训练部位模板作为起点，之后随时可以在模板管理中修改。</string>
+    <string name="onboarding_confirm">开始使用 · 已选 %1$d 项</string>
+    <string name="onboarding_confirm_empty">请至少选择 1 项训练计划</string>
+    <string name="onboarding_saving">正在保存…</string>
+    <string name="onboarding_error_generic">保存训练计划失败，请重试</string>
+
     <string name="common_close">关闭</string>
     <string name="common_back">返回</string>
     <string name="common_cancel">取消</string>
@@ -61,10 +68,26 @@
     <string name="today_prefix_rest">今天</string>
     <string name="today_pick_focus">选择部位</string>
     <string name="today_error_generic">操作失败，请重试</string>
+    <string name="today_menu_more">更多选项</string>
+    <string name="today_menu_change_focus">更改训练部位</string>
+    <string name="today_menu_toggle_mood">显示/隐藏心情栏</string>
+    <string name="today_menu_view_markdown">查看 Markdown 源码</string>
+    <string name="today_menu_delete_record">删除今日记录</string>
+    <string name="today_markdown_copy">复制 Markdown</string>
+    <string name="today_markdown_copied">已复制</string>
+    <string name="today_markdown_empty">暂无内容</string>
 
     <string name="focus_question">今天练什么</string>
+    <string name="focus_picker_title">选择今日训练部位</string>
+    <string name="focus_custom_button">自定义</string>
     <string name="focus_custom_hint">自定义今日训练主题…</string>
     <string name="focus_cd_confirm_custom">确认自定义主题</string>
+    <string name="focus_exercise_count">%1$d 个动作</string>
+    <string name="focus_rest_no_workout">不记录训练</string>
+    <string name="focus_cta_switch_and_import">切换并一键导入 · %1$d 个动作</string>
+    <string name="focus_cta_switch_rest">切换为休息日</string>
+    <string name="focus_cta_switch_custom">确认使用自定义部位</string>
+    <string name="focus_cta_switch_only">仅切换部位，不导入动作</string>
     <string name="focus_chest_triceps">胸肌与三头</string>
     <string name="focus_chest_triceps_sub">卧推 夹胸 臂屈伸</string>
     <string name="focus_back_biceps">背部与二头</string>
@@ -78,10 +101,46 @@
     <string name="focus_rest">休息与恢复</string>
     <string name="focus_rest_sub">拉伸 仅记录随记</string>
 
+    <string name="template_manage_title">模板管理</string>
+    <string name="template_edit_title">编辑模板</string>
+    <string name="template_section_focuses">训练部位</string>
+    <string name="template_create_action">新建训练部位</string>
+    <string name="template_add_exercise_action">添加动作到模板</string>
+    <string name="template_cd_sort">调整顺序</string>
+    <string name="template_cd_sort_done">完成排序</string>
+    <string name="template_cd_drag_handle">拖动排序</string>
+    <string name="template_cd_rename">编辑部位名称</string>
+    <string name="template_cd_remove_exercise">从模板移除 %1$s</string>
+    <string name="template_basis_total">总重量</string>
+    <string name="template_basis_per_side">单边重量</string>
+    <string name="template_basis_bodyweight">自重</string>
+    <string name="template_create_sheet_title">新建训练部位</string>
+    <string name="template_rename_sheet_title">编辑部位名称</string>
+    <string name="template_name_hint">输入训练部位名称，如：手臂与肩</string>
+    <string name="template_delete_action">删除该训练部位</string>
+    <string name="template_add_exercise_sheet_title">添加动作到模板</string>
+    <string name="template_exercise_search_hint">搜索已有动作或输入新动作名…</string>
+    <string name="template_create_and_add_exercise">新建并添加到模板</string>
+    <string name="template_exercise_no_match">动作库中暂无该动作，点击下方新建并添加</string>
+    <string name="template_exercise_all_added">动作库中的动作均已添加，可输入名称新建</string>
+    <string name="template_empty_exercises">当前模板还没有动作，点下方添加常用动作。</string>
+    <string name="template_empty_focuses">还没有训练部位，点下方新建一个。</string>
+    <string name="template_error_generic">保存失败，请重试</string>
+    <string name="template_error_duplicate_name">已存在名为「%1$s」的训练部位</string>
+
     <string name="today_empty_title">还没有记录今天的动作</string>
     <string name="today_empty_subtitle">先选一个训练部位快速带入常用动作，或者直接记下第一组。</string>
+    <string name="today_empty_pick_focus">选择训练部位</string>
+    <string name="today_empty_pick_focus_subtitle">先选择今天的训练部位，即可带入模板动作并快速切换。</string>
+    <string name="today_empty_has_focus_subtitle">已选定训练部位，可以添加动作开始记录。</string>
     <string name="today_empty_add_first">添加第一项动作</string>
     <string name="today_empty_set_rest">设为休息日</string>
+    <string name="today_confirm_replace_title">替换当前训练动作？</string>
+    <string name="today_confirm_replace_message">今天已记录 %1$d 个动作，切换并导入将替换为新部位的 %2$d 个模板动作。</string>
+    <string name="today_confirm_replace_action">替换</string>
+    <string name="today_confirm_rest_title">切换为休息日？</string>
+    <string name="today_confirm_rest_message">将清空今天已记录的 %1$d 个动作并标记为休息日。</string>
+    <string name="today_confirm_rest_action">清空并切换</string>
     <string name="today_rest_title">主动恢复日</string>
     <string name="today_rest_subtitle">拉伸放松与充分睡眠，不安排负重训练</string>
     <string name="today_rest_switch_to_train">改练</string>
@@ -104,6 +163,7 @@
     <string name="exercise_capsule_added_bw">自重+%1$s</string>
     <string name="exercise_capsule_assisted">辅助 %1$s</string>
     <string name="exercise_capsule_reps_sets">%2$d×%1$s</string>
+    <string name="exercise_capsule_more_groups">+%1$d组</string>
     <string name="exercise_capsule_format">%1$s / %2$s</string>
 
     <string name="exercise_weight_label">重量</string>
@@ -116,12 +176,15 @@
     <string name="exercise_field_sets_value">%1$s 组</string>
     <string name="exercise_default_basis">默认负重方式</string>
     <string name="exercise_picker_cd">选择动作</string>
+    <string name="exercise_picker_other_exercises">选择其他动作</string>
     <string name="exercise_custom_title">自定义动作</string>
     <string name="exercise_custom_name_label">动作名称</string>
     <string name="exercise_custom_name_hint">输入动作名称，如：蝴蝶机夹胸</string>
 
     <string name="today_cd_backspace">退格</string>
     <string name="today_cd_add_set_group">保存当前组并新增下一组</string>
+    <string name="today_cd_collapse_keyboard">收起键盘</string>
+    <string name="today_cd_load_mode">负重方式</string>
     <string name="keypad_clear">AC</string>
 
     <string name="today_note_placeholder">写下今天的状态、饮食或一件小事…</string>

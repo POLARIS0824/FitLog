@@ -172,13 +172,13 @@ private fun folderTitle(name: String): String = name.ifBlank { stringResource(R.
 @Preview(name = "未连接", showBackground = true)
 @Composable
 private fun EmptyPreview() {
-    FitLogTheme(dynamicColor = false) { VaultSetupScreen(onChooseFolderClick = {}) }
+    FitLogTheme { VaultSetupScreen(onChooseFolderClick = {}) }
 }
 
 @Preview(name = "待连接", showBackground = true)
 @Composable
 private fun PendingPreview() {
-    FitLogTheme(dynamicColor = false) {
+    FitLogTheme {
         VaultSetupScreen(
             onChooseFolderClick = {},
             selectedFolderName = "My FitLog Vault",
@@ -189,7 +189,7 @@ private fun PendingPreview() {
 @Preview(name = "已连接", showBackground = true)
 @Composable
 private fun CurrentPreview() {
-    FitLogTheme(dynamicColor = false) {
+    FitLogTheme {
         VaultSetupScreen(
             onChooseFolderClick = {},
             currentFolderName = "My FitLog Vault",

@@ -170,7 +170,7 @@ private fun FitLogPopoverOverlayLayer(hostState: FitLogPopoverHostState) {
                 transformOrigin = transformOrigin,
             ),
             exit = fadeOut(motion.fastEffectsSpec()) + scaleOut(
-                animationSpec = motion.fastEffectsSpec(),
+                animationSpec = motion.fastSpatialSpec(),
                 targetScale = if (placement is FitLogPopoverPlacement.MorphOverEnd) 0.9f else 0.95f,
                 transformOrigin = transformOrigin,
             ),

@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -50,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -227,10 +229,15 @@ fun FitLogSheetOptionRow(
         animationSpec = motion.fastEffectsSpec(),
         label = "sheet_option_label_color",
     )
-    val leadingColor by animateColorAsState(
-        targetValue = if (selected) selectedColor else colors.inkSub,
+    val checkAlpha = animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
         animationSpec = motion.fastEffectsSpec(),
-        label = "sheet_option_leading_color",
+        label = "sheet_option_check_alpha",
+    )
+    val checkScale = animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = motion.fastSpatialSpec(),
+        label = "sheet_option_check_scale",
     )
 
     Row(
@@ -245,6 +252,11 @@ fun FitLogSheetOptionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
+            val leadingColor by animateColorAsState(
+                targetValue = if (selected) selectedColor else colors.inkSub,
+                animationSpec = motion.fastEffectsSpec(),
+                label = "sheet_option_leading_color",
+            )
             CompositionLocalProvider(LocalContentColor provides leadingColor) {
                 leading()
             }
@@ -264,21 +276,20 @@ fun FitLogSheetOptionRow(
             Spacer(modifier = Modifier.width(12.dp))
             trailing()
         }
-        AnimatedVisibility(
-            visible = selected,
-            enter = fadeIn(motion.fastEffectsSpec()) + expandHorizontally(motion.fastEffectsSpec()),
-            exit = fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.fastEffectsSpec()),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(modifier = Modifier.width(10.dp))
-                Icon(
-                    painter = painterResource(R.drawable.check_24px),
-                    contentDescription = null,
-                    tint = selectedColor,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Icon(
+            painter = painterResource(R.drawable.check_24px),
+            contentDescription = null,
+            tint = selectedColor,
+            modifier = Modifier
+                .size(20.dp)
+                .graphicsLayer {
+                    val scale = 0.75f + 0.25f * checkScale.value
+                    alpha = checkAlpha.value
+                    scaleX = scale
+                    scaleY = scale
+                },
+        )
     }
 }
 
@@ -319,8 +330,8 @@ fun FitLogSheetPrimaryButton(
     ) {
         AnimatedVisibility(
             visible = leadingIcon != null,
-            enter = fadeIn(motion.fastEffectsSpec()) + expandHorizontally(motion.fastEffectsSpec()),
-            exit = fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.fastEffectsSpec()),
+            enter = fadeIn(motion.fastEffectsSpec()) + expandHorizontally(motion.fastSpatialSpec()),
+            exit = fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.fastSpatialSpec()),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 lastLeadingIcon.content?.invoke()

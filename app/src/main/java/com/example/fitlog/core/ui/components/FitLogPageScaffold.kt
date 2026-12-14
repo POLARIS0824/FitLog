@@ -1,11 +1,13 @@
 package com.example.fitlog.core.ui.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +42,7 @@ fun FitLogPageScaffold(
     topBar: @Composable () -> Unit,
     isScrolled: Boolean,
     modifier: Modifier = Modifier,
+    bottomOverlay: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val topBarBlurRadius = rememberTopBarBlurRadius(isScrolled = isScrolled)
@@ -65,6 +68,15 @@ fun FitLogPageScaffold(
                     ),
             ) {
                 content(innerPadding)
+            }
+            if (bottomOverlay != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .widthIn(max = PageMaxWidth)
+                        .fillMaxWidth(),
+                    content = bottomOverlay,
+                )
             }
         }
     }
