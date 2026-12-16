@@ -387,6 +387,7 @@ private fun TodayScreen(
                                 DocumentTitle(
                                     focus = loadState.draft.focus,
                                     templateName = state.activeTemplate?.name,
+                                    date = loadState.draft.date,
                                     onOpenFocusPicker = {
                                         clearTextInputFocus()
                                         onAction(TodayAction.OpenFocusPicker)

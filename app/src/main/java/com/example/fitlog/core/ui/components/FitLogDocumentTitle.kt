@@ -31,6 +31,7 @@ import com.example.fitlog.core.ui.theme.FitLogTokens
 fun FitLogDocumentTitle(
     text: String,
     modifier: Modifier = Modifier,
+    titleModifier: Modifier = Modifier,
     color: Color = FitLogTokens.colors.ink,
     subtitle: String? = null,
     onClick: (() -> Unit)? = null,
@@ -72,7 +73,7 @@ fun FitLogDocumentTitle(
                         color = color,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
+                        modifier = titleModifier
                             .weight(1f, fill = false)
                             .semantics { heading() },
                     )

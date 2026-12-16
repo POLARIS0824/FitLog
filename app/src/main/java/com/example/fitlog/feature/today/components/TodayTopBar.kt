@@ -31,7 +31,9 @@ import com.example.fitlog.core.ui.components.FitLogPopoverHost
 import com.example.fitlog.core.ui.components.FitLogPopoverItemTone
 import com.example.fitlog.core.ui.components.FitLogPopoverMenuItem
 import com.example.fitlog.core.ui.components.FitLogPopoverPlacement
+import com.example.fitlog.core.ui.components.FitLogSharedKeys
 import com.example.fitlog.core.ui.components.FitLogTopBar
+import com.example.fitlog.core.ui.components.fitLogSharedTextBounds
 import com.example.fitlog.core.ui.format.formatDisplayDate
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
@@ -73,6 +75,9 @@ fun TodayTopBar(
     FitLogTopBar(
         title = formatDisplayDate(date),
         modifier = modifier,
+        titleModifier = Modifier.fitLogSharedTextBounds(
+            FitLogSharedKeys.DiaryDate(date.iso),
+        ),
         navigationIcon = { FitLogBackButton(onClick = onBack) },
         actions = {
             FitLogPopoverAnchor(

@@ -109,6 +109,7 @@ fun Modifier.fitLogTopBarProgressiveBlur(
 fun FitLogTopBar(
     title: String,
     modifier: Modifier = Modifier,
+    titleModifier: Modifier = Modifier,
     titleStyle: TextStyle = MaterialTheme.typography.titleSmall.tabular,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
@@ -142,16 +143,21 @@ fun FitLogTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             navigationIcon?.invoke()
-            Text(
-                text = title,
-                style = titleStyle,
-                color = colors.inkSub,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() },
-            )
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (title.isNotEmpty()) {
+                    Text(
+                        text = title,
+                        style = titleStyle,
+                        color = colors.inkSub,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = titleModifier.semantics { heading() },
+                    )
+                }
+            }
             actions?.invoke(this)
         }
     }
