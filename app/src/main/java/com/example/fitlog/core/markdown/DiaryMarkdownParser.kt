@@ -12,6 +12,7 @@ import com.example.fitlog.core.model.SetGroup
 import com.example.fitlog.core.model.TrainingFocus
 import com.example.fitlog.core.model.WeightBasis
 import com.example.fitlog.core.model.WeightUnit
+import com.example.fitlog.core.model.normalizeLookupKey
 import java.util.UUID
 
 object DiaryMarkdownParser {
@@ -221,9 +222,10 @@ object DiaryMarkdownParser {
         val groups = parseGroups(summary)
         if (groups.isEmpty()) return null
 
+        val lookupKey = normalizeLookupKey(name)
         val matched = catalog.firstOrNull { def ->
-            def.canonicalName.equals(name, ignoreCase = true) ||
-                def.aliases.any { it.equals(name, ignoreCase = true) }
+            normalizeLookupKey(def.canonicalName) == lookupKey ||
+                def.aliases.any { normalizeLookupKey(it) == lookupKey }
         }
         val canonicalName = matched?.canonicalName ?: name
         return ExerciseEntry(

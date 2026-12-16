@@ -77,6 +77,9 @@ object DiaryMarkdownFormatter {
         return sb.toString()
     }
 
+    fun patchIntoExisting(existingContent: String, draft: DiaryDraft): String =
+        patchSourceMarkdown(draft, existingContent)
+
     fun mergeIntoExisting(existingContent: String, draft: DiaryDraft): String {
         val newBodyLines = buildManagedBodyLines(draft)
         if (newBodyLines.isEmpty()) return existingContent

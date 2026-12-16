@@ -2,6 +2,7 @@ package com.example.fitlog.core.markdown
 
 import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.DiaryDraft
+import com.example.fitlog.core.model.ExerciseDefinition
 import com.example.fitlog.core.model.ExerciseEntry
 import com.example.fitlog.core.model.ExerciseId
 import com.example.fitlog.core.model.Load
@@ -120,5 +121,42 @@ class DiaryMarkdownParserTest {
             raw = "---\ntags: [核心冲刺]\n---\n",
         )
         assertEquals(TrainingFocus.Custom("核心冲刺"), custom.focus)
+    }
+
+    @Test
+    fun parse_matchesExerciseByNormalizedWhitespaceAndParenthesesAndPreservesSourceName() {
+        val catalog = listOf(
+            ExerciseDefinition(
+                id = ExerciseId("cable_fly_seated"),
+                canonicalName = "绳索夹胸 (坐姿)",
+                aliases = listOf("Cable Fly (Seated)"),
+                defaultBasis = WeightBasis.PER_SIDE,
+                defaultUnit = WeightUnit.KG,
+            ),
+        )
+        val raw = """
+            ---
+            tags:
+              - 胸肌与三头
+            ---
+
+            - **绳索夹胸   （坐姿）**：15kg 3×12
+            - **cable   fly （seated）**：12.5kg 2×15
+        """.trimIndent()
+
+        val parsed = DiaryMarkdownParser.parse(
+            date = DiaryDate("2026-04-15"),
+            raw = raw,
+            catalog = catalog,
+        )
+
+        assertEquals(2, parsed.exercises.size)
+        assertEquals(ExerciseId("cable_fly_seated"), parsed.exercises[0].exerciseId)
+        assertEquals("绳索夹胸 (坐姿)", parsed.exercises[0].canonicalName)
+        assertEquals("绳索夹胸   （坐姿）", parsed.exercises[0].sourceName)
+
+        assertEquals(ExerciseId("cable_fly_seated"), parsed.exercises[1].exerciseId)
+        assertEquals("绳索夹胸 (坐姿)", parsed.exercises[1].canonicalName)
+        assertEquals("cable   fly （seated）", parsed.exercises[1].sourceName)
     }
 }
