@@ -54,7 +54,9 @@ fun FitLogPageScaffold(
         topBar = topBar,
     ) { innerPadding ->
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .clearFocusOnOutsideTap(),
             contentAlignment = Alignment.TopCenter,
         ) {
             Box(

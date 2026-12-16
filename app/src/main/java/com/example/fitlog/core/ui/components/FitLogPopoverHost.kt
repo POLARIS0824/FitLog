@@ -43,6 +43,7 @@ import kotlin.math.roundToInt
 
 sealed interface FitLogPopoverPlacement {
     data object AboveStart : FitLogPopoverPlacement
+    data object BelowStart : FitLogPopoverPlacement
     data object BelowEnd : FitLogPopoverPlacement
     data class MorphOverEnd(
         val selectedIndex: Int,
@@ -154,6 +155,7 @@ private fun FitLogPopoverOverlayLayer(hostState: FitLogPopoverHostState) {
         val placement = renderEntry?.placement ?: FitLogPopoverPlacement.BelowEnd
         val transformOrigin = when (placement) {
             FitLogPopoverPlacement.AboveStart -> TransformOrigin(0.15f, 1f)
+            FitLogPopoverPlacement.BelowStart -> TransformOrigin(0.15f, 0f)
             FitLogPopoverPlacement.BelowEnd -> TransformOrigin(0.92f, 0f)
             is FitLogPopoverPlacement.MorphOverEnd -> {
                 val fraction = ((placement.selectedIndex + 0.5f) / placement.itemCount.coerceAtLeast(1))
@@ -184,7 +186,9 @@ private fun FitLogPopoverOverlayLayer(hostState: FitLogPopoverHostState) {
                         val maxX = (constraints.maxWidth - placeable.width - horizontalMarginPx)
                             .coerceAtLeast(horizontalMarginPx)
                         val rawX = when (placement) {
-                            FitLogPopoverPlacement.AboveStart -> triggerBounds.left.roundToInt()
+                            FitLogPopoverPlacement.AboveStart,
+                            FitLogPopoverPlacement.BelowStart,
+                            -> triggerBounds.left.roundToInt()
                             FitLogPopoverPlacement.BelowEnd,
                             is FitLogPopoverPlacement.MorphOverEnd,
                             -> (triggerBounds.right - placeable.width).roundToInt()
@@ -193,7 +197,9 @@ private fun FitLogPopoverOverlayLayer(hostState: FitLogPopoverHostState) {
                         val maxY = (constraints.maxHeight - placeable.height).coerceAtLeast(0)
                         val rawY = when (placement) {
                             FitLogPopoverPlacement.AboveStart -> triggerBounds.top.roundToInt() - placeable.height - gapPx
-                            FitLogPopoverPlacement.BelowEnd -> triggerBounds.bottom.roundToInt() + gapPx
+                            FitLogPopoverPlacement.BelowStart,
+                            FitLogPopoverPlacement.BelowEnd,
+                            -> triggerBounds.bottom.roundToInt() + gapPx
                             is FitLogPopoverPlacement.MorphOverEnd -> {
                                 val fraction = ((placement.selectedIndex + 0.5f) / placement.itemCount.coerceAtLeast(1))
                                     .coerceIn(0.15f, 0.85f)

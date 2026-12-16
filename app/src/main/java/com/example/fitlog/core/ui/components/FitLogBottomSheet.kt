@@ -3,12 +3,17 @@ package com.example.fitlog.core.ui.components
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +49,7 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -58,6 +64,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -83,6 +90,7 @@ fun FitLogModalBottomSheet(
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberExpandedSheetState(),
     titleStyle: TextStyle = MaterialTheme.typography.titleMediumEmphasized,
+    headerLeading: (@Composable () -> Unit)? = null,
     headerAction: (@Composable RowScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -97,15 +105,88 @@ fun FitLogModalBottomSheet(
         containerColor = colors.paperBg,
         contentColor = colors.ink,
         scrimColor = FitLogTokens.scrim,
-        dragHandle = { FitLogSheetDragHandle() },
+        dragHandle = null,
     ) {
         FitLogSheetLayout(
             title = title,
             titleStyle = titleStyle,
+            showDragHandle = true,
+            headerLeading = headerLeading,
             headerAction = headerAction,
             footer = footer,
             content = content,
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <S> FitLogMultiPageModalBottomSheet(
+    currentPage: S,
+    isForwardTransition: (from: S, to: S) -> Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    sheetState: SheetState = rememberExpandedSheetState(),
+    pageContent: @Composable (S) -> Unit,
+) {
+    val colors = FitLogTokens.colors
+
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        sheetState = sheetState,
+        shape = BottomSheetDefaults.ExpandedShape,
+        containerColor = colors.paperBg,
+        contentColor = colors.ink,
+        scrimColor = FitLogTokens.scrim,
+        dragHandle = null,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clearFocusOnOutsideTap()
+                .navigationBarsPadding()
+                .imePadding(),
+        ) {
+            FitLogSheetDragHandle()
+            FitLogSheetPageTransition(
+                currentPage = currentPage,
+                isForwardTransition = isForwardTransition,
+                pageContent = pageContent,
+            )
+        }
+    }
+}
+
+@Composable
+fun <S> FitLogSheetPageTransition(
+    currentPage: S,
+    isForwardTransition: (from: S, to: S) -> Boolean,
+    modifier: Modifier = Modifier,
+    pageContent: @Composable (S) -> Unit,
+) {
+    val motion = MaterialTheme.motionScheme
+
+    AnimatedContent(
+        targetState = currentPage,
+        modifier = modifier.fillMaxWidth(),
+        transitionSpec = {
+            val forward = isForwardTransition(initialState, targetState)
+            val enter = slideInHorizontally(
+                animationSpec = motion.defaultEffectsSpec(),
+                initialOffsetX = { fullWidth -> if (forward) fullWidth / 3 else -fullWidth / 3 },
+            ) + fadeIn(animationSpec = motion.fastEffectsSpec())
+            val exit = slideOutHorizontally(
+                animationSpec = motion.defaultEffectsSpec(),
+                targetOffsetX = { fullWidth -> if (forward) -fullWidth / 4 else fullWidth / 4 },
+            ) + fadeOut(animationSpec = motion.fastEffectsSpec())
+            (enter togetherWith exit).using(
+                SizeTransform(clip = true) { _, _ -> motion.defaultEffectsSpec() },
+            )
+        },
+        label = "fitlog_sheet_page",
+    ) { page ->
+        pageContent(page)
     }
 }
 
@@ -115,6 +196,8 @@ fun FitLogSheetLayout(
     modifier: Modifier = Modifier,
     titleStyle: TextStyle = MaterialTheme.typography.titleMediumEmphasized,
     showDragHandle: Boolean = false,
+    includeInsets: Boolean = true,
+    headerLeading: (@Composable () -> Unit)? = null,
     headerAction: (@Composable RowScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -122,8 +205,16 @@ fun FitLogSheetLayout(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
-            .imePadding(),
+            .then(
+                if (includeInsets) {
+                    Modifier
+                        .clearFocusOnOutsideTap()
+                        .navigationBarsPadding()
+                        .imePadding()
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         if (showDragHandle) {
             FitLogSheetDragHandle()
@@ -137,6 +228,7 @@ fun FitLogSheetLayout(
             FitLogSheetHeader(
                 title = title,
                 titleStyle = titleStyle,
+                leading = headerLeading,
                 actions = headerAction,
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -181,6 +273,7 @@ fun FitLogSheetHeader(
     title: String,
     modifier: Modifier = Modifier,
     titleStyle: TextStyle = MaterialTheme.typography.titleMediumEmphasized,
+    leading: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val colors = FitLogTokens.colors
@@ -191,6 +284,10 @@ fun FitLogSheetHeader(
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (leading != null) {
+            leading()
+            Spacer(modifier = Modifier.width(4.dp))
+        }
         Text(
             text = title,
             style = titleStyle,
@@ -219,6 +316,7 @@ fun FitLogSheetOptionRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
+    badge: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = FitLogTokens.colors
@@ -262,16 +360,23 @@ fun FitLogSheetOptionRow(
             }
             Spacer(modifier = Modifier.width(10.dp))
         }
-        BasicText(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            ),
-            color = { labelColor.value },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Row(
             modifier = Modifier.weight(1f),
-        )
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = { labelColor.value },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            badge?.invoke()
+        }
         if (trailing != null) {
             Spacer(modifier = Modifier.width(12.dp))
             trailing()
@@ -330,29 +435,90 @@ fun FitLogSheetPrimaryButton(
     ) {
         AnimatedVisibility(
             visible = leadingIcon != null,
-            enter = fadeIn(motion.fastEffectsSpec()) + expandHorizontally(motion.fastSpatialSpec()),
-            exit = fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.fastSpatialSpec()),
+            enter = fadeIn(motion.fastEffectsSpec()) + expandHorizontally(motion.fastEffectsSpec()),
+            exit = fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.fastEffectsSpec()),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 lastLeadingIcon.content?.invoke()
                 Spacer(modifier = Modifier.width(8.dp))
             }
         }
-        AnimatedContent(
-            targetState = text,
-            transitionSpec = {
-                fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
-            },
-            label = "sheet_primary_button_text",
-        ) { animatedText ->
-            Text(
-                text = animatedText,
-                style = MaterialTheme.typography.titleSmall.tabular.copy(
-                    fontWeight = FontWeight.SemiBold,
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall.tabular.copy(
+                fontWeight = FontWeight.SemiBold,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+fun ColumnScope.FitLogSheetSecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+    enabled: Boolean = true,
+    isDestructive: Boolean = false,
+    disabledHint: String? = null,
+) {
+    val colors = FitLogTokens.colors
+    val motion = MaterialTheme.motionScheme
+    val contentColor = if (isDestructive) {
+        MaterialTheme.colorScheme.error
+    } else {
+        colors.inkSub
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(
+            animationSpec = motion.defaultEffectsSpec(),
+            expandFrom = Alignment.Top,
+        ) + fadeIn(motion.fastEffectsSpec()),
+        exit = shrinkVertically(
+            animationSpec = motion.fastEffectsSpec(),
+            shrinkTowards = Alignment.Top,
+        ) + fadeOut(motion.fastEffectsSpec()),
+    ) {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            TextButton(
+                onClick = {
+                    if (visible) {
+                        onClick()
+                    }
+                },
+                enabled = enabled,
+                shape = ButtonDefaults.textShape,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = contentColor,
                 ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+                contentPadding = ButtonDefaults.contentPaddingFor(
+                    ButtonDefaults.ExtraSmallContainerHeight,
+                ),
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .heightIn(min = ButtonDefaults.ExtraSmallContainerHeight),
+            ) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            if (!enabled && disabledHint != null) {
+                Text(
+                    text = disabledHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
         }
     }
 }
@@ -383,7 +549,7 @@ private fun FitLogBottomSheetLightPreview() {
                 },
                 footer = {
                     FitLogSheetPrimaryButton(
-                        text = "切换并一键导入 · 4 个动作",
+                        text = "切换并导入",
                         onClick = {},
                     )
                 },
@@ -434,7 +600,7 @@ private fun FitLogBottomSheetDarkPreview() {
                 },
                 footer = {
                     FitLogSheetPrimaryButton(
-                        text = "切换并一键导入 · 4 个动作",
+                        text = "切换并导入",
                         onClick = {},
                     )
                 },
