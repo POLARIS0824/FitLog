@@ -18,11 +18,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -32,20 +36,31 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fitlog.R
 import com.example.fitlog.core.model.ExerciseId
+import com.example.fitlog.core.model.ExerciseNameConstraints
+import com.example.fitlog.core.model.TemplateNameConstraints
 import com.example.fitlog.core.model.TrainingTemplate
 import com.example.fitlog.core.model.TrainingTemplateId
+import com.example.fitlog.core.ui.components.FitLogConfirmDialog
 import com.example.fitlog.core.ui.components.FitLogDocumentTitle
 import com.example.fitlog.core.ui.components.FitLogErrorBanner
 import com.example.fitlog.core.ui.components.FitLogErrorBannerAction
+import com.example.fitlog.core.ui.components.FitLogFloatingIconButton
 import com.example.fitlog.core.ui.components.FitLogLoadingPage
 import com.example.fitlog.core.ui.components.FitLogPageScaffold
 import com.example.fitlog.core.ui.components.FitLogPill
+import com.example.fitlog.core.ui.components.FitLogPopoverHost
+import com.example.fitlog.core.ui.components.FitLogSegmentedControl
 import com.example.fitlog.core.ui.components.pageMargin
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
+import com.example.fitlog.feature.template.components.AddTemplateSheet
+import com.example.fitlog.feature.template.components.ExerciseDetailSheet
+import com.example.fitlog.feature.template.components.ExerciseLibrarySection
+import com.example.fitlog.feature.template.components.ExerciseNameSheet
 import com.example.fitlog.feature.template.components.ReorderableTemplateCard
-import com.example.fitlog.feature.template.components.TemplateNameSheet
 import com.example.fitlog.feature.template.components.TemplateTopBar
+import com.example.fitlog.feature.template.components.UnmatchedInboxTopBarButton
+import com.example.fitlog.feature.template.components.UnmatchedVaultInboxSheet
 
 @Composable
 fun TemplateListRoute(
@@ -55,6 +70,16 @@ fun TemplateListRoute(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentOnOpenTemplate by rememberUpdatedState(onOpenTemplate)
+
+    LaunchedEffect(viewModel) {
+        viewModel.navEvents.collect { event ->
+            when (event) {
+                is TemplateListNavEvent.OpenTemplate -> currentOnOpenTemplate(event.templateId)
+            }
+        }
+    }
+
     val onAction: (TemplateListAction) -> Unit = remember(viewModel, onBack, onOpenTemplate) {
         { action ->
             when (action) {
@@ -79,6 +104,12 @@ private fun TemplateListScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = FitLogTokens.colors
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val clearSearchFocus: () -> Unit = {
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+    }
     val scrollState = rememberScrollState()
     val isScrolled by remember(scrollState) {
         derivedStateOf { scrollState.value > 0 }
@@ -88,95 +119,275 @@ private fun TemplateListScreen(
         onAction(TemplateListAction.ToggleReordering)
     }
 
-    FitLogPageScaffold(
-        modifier = modifier,
-        isScrolled = isScrolled,
-        topBar = {
-            TemplateTopBar(
-                title = stringResource(R.string.template_manage_title),
-                isReordering = state.isReordering,
-                showSortAction = !state.isLoading && state.templates.size > 1,
-                onBack = { onAction(TemplateListAction.Back) },
-                onToggleReordering = { onAction(TemplateListAction.ToggleReordering) },
-            )
-        },
-    ) { innerPadding ->
-        if (state.isLoading) {
-            FitLogLoadingPage(
-                modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
-            )
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .padding(top = innerPadding.calculateTopPadding())
-                    .navigationBarsPadding()
-                    .padding(bottom = 32.dp),
-            ) {
-                state.error?.let { error ->
-                    val message = when (error) {
-                        TemplateError.Generic -> stringResource(R.string.template_error_generic)
-                        is TemplateError.DuplicateName -> stringResource(R.string.template_error_duplicate_name, error.name)
-                        is TemplateError.Message -> error.text
-                    }
-                    FitLogErrorBanner(
-                        message = message,
-                        modifier = Modifier.padding(horizontal = pageMargin(), vertical = 4.dp),
-                        actions = {
-                            FitLogErrorBannerAction(
-                                label = stringResource(R.string.common_dismiss),
-                                onClick = { onAction(TemplateListAction.ClearError) },
-                            )
-                        },
-                    )
-                }
-
-                FitLogDocumentTitle(
-                    text = stringResource(R.string.template_section_focuses),
-                )
-
-                ReorderableTemplateCard(
-                    items = state.templates,
-                    itemKey = { it.id.value },
+    FitLogPopoverHost {
+        FitLogPageScaffold(
+            modifier = modifier,
+            isScrolled = isScrolled,
+            topBar = {
+                TemplateTopBar(
+                    title = stringResource(R.string.template_manage_title),
                     isReordering = state.isReordering,
-                    onMove = { from, to -> onAction(TemplateListAction.MoveTemplate(from, to)) },
-                    onCommitReorder = { onAction(TemplateListAction.CommitReorder) },
-                    actionLabel = stringResource(R.string.template_create_action),
-                    onActionClick = { onAction(TemplateListAction.OpenCreateSheet) },
-                    emptyText = {
-                        Text(
-                            text = stringResource(R.string.template_empty_focuses),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.inkSub,
-                        )
+                    showSortAction = !state.isLoading &&
+                        state.activeTab == TemplateManagementTab.TEMPLATES &&
+                        state.templates.size > 1,
+                    onBack = { onAction(TemplateListAction.Back) },
+                    onToggleReordering = { onAction(TemplateListAction.ToggleReordering) },
+                    trailingAction = if (!state.isLoading && state.activeTab == TemplateManagementTab.EXERCISES) {
+                        {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                UnmatchedInboxTopBarButton(
+                                    unmatchedReport = state.unmatchedReport,
+                                    isScanning = state.isScanningUnmatched,
+                                    onClick = {
+                                        clearSearchFocus()
+                                        onAction(TemplateListAction.OpenUnmatchedInbox)
+                                    },
+                                )
+                                FitLogFloatingIconButton(
+                                    onClick = {
+                                        clearSearchFocus()
+                                        onAction(TemplateListAction.OpenCreateExerciseSheet)
+                                    },
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.add_24px),
+                                        contentDescription = stringResource(R.string.exercise_library_create_action),
+                                        tint = colors.ink,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        null
                     },
-                    modifier = Modifier.padding(horizontal = pageMargin()),
-                ) { template, reordering, dragHandle ->
-                    TemplateListRow(
-                        template = template,
-                        isReordering = reordering,
-                        dragHandle = dragHandle,
-                        onClick = { onAction(TemplateListAction.OpenTemplate(template.id)) },
+                )
+            },
+        ) { innerPadding ->
+        when (val loadState = state.loadState) {
+            TemplateListLoadState.Loading -> {
+                FitLogLoadingPage(
+                    modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
+                )
+            }
+
+            is TemplateListLoadState.Ready -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scrollState)
+                        .padding(top = innerPadding.calculateTopPadding())
+                        .navigationBarsPadding()
+                        .padding(bottom = 32.dp),
+                ) {
+                    state.error?.let { error ->
+                        FitLogErrorBanner(
+                            message = error.toLocalizedMessage(),
+                            modifier = Modifier.padding(horizontal = pageMargin(), vertical = 4.dp),
+                            actions = {
+                                FitLogErrorBannerAction(
+                                    label = stringResource(R.string.common_dismiss),
+                                    onClick = { onAction(TemplateListAction.ClearError) },
+                                )
+                            },
+                        )
+                    }
+
+                    FitLogSegmentedControl(
+                        items = TemplateManagementTab.entries,
+                        selectedItem = state.activeTab,
+                        onSelectItem = {
+                            clearSearchFocus()
+                            onAction(TemplateListAction.SelectTab(it))
+                        },
+                        label = { stringResource(it.labelRes) },
+                        groupContentDescription = stringResource(R.string.template_tab_group_cd),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = pageMargin(), vertical = 8.dp),
                     )
+
+                    when (state.activeTab) {
+                        TemplateManagementTab.TEMPLATES -> {
+                            FitLogDocumentTitle(
+                                text = stringResource(R.string.template_section_focuses),
+                            )
+
+                            ReorderableTemplateCard(
+                                items = loadState.templates,
+                                itemKey = { it.id.value },
+                                isReordering = state.isReordering,
+                                onMove = { from, to -> onAction(TemplateListAction.MoveTemplate(from, to)) },
+                                onCommitReorder = { onAction(TemplateListAction.CommitReorder) },
+                                actionLabel = stringResource(R.string.template_create_action),
+                                onActionClick = { onAction(TemplateListAction.OpenCreateSheet) },
+                                emptyText = {
+                                    Text(
+                                        text = stringResource(R.string.template_empty_focuses),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.inkSub,
+                                    )
+                                },
+                                modifier = Modifier.padding(horizontal = pageMargin()),
+                            ) { template, reordering, dragHandle ->
+                                TemplateListRow(
+                                    template = template,
+                                    isReordering = reordering,
+                                    dragHandle = dragHandle,
+                                    onClick = { onAction(TemplateListAction.OpenTemplate(template.id)) },
+                                )
+                            }
+                        }
+
+                        TemplateManagementTab.EXERCISES -> {
+                            ExerciseLibrarySection(
+                                allExercises = state.exercises,
+                                exercises = state.filteredLibraryExercises,
+                                templates = state.templates,
+                                searchQuery = state.exerciseSearchQuery,
+                                activeFilter = state.exerciseFilter,
+                                presetExerciseIds = state.presetExerciseIds,
+                                onSearchQueryChange = {
+                                    onAction(TemplateListAction.UpdateExerciseSearchQuery(it))
+                                },
+                                onSelectFilter = {
+                                    clearSearchFocus()
+                                    onAction(TemplateListAction.SelectExerciseFilter(it))
+                                },
+                                onSelectExercise = {
+                                    clearSearchFocus()
+                                    onAction(TemplateListAction.OpenExerciseDetail(it))
+                                },
+                                modifier = Modifier.padding(horizontal = pageMargin()),
+                            )
+                        }
+                    }
                 }
             }
         }
+        }
     }
 
-    when (state.overlay) {
+    when (val overlay = state.overlay) {
         TemplateListOverlay.None -> Unit
-        TemplateListOverlay.CreateTemplate -> TemplateNameSheet(
-            title = stringResource(R.string.template_create_sheet_title),
-            initialName = "",
-            confirmLabel = stringResource(R.string.template_create_action),
+        is TemplateListOverlay.CreateTemplate -> AddTemplateSheet(
             suggestions = state.filteredTemplates,
+            maxLength = TemplateNameConstraints.MAX_LENGTH,
+            errorMessage = overlay.error?.toLocalizedMessage(),
+            isSubmitting = overlay.isSubmitting,
             onQueryChange = { onAction(TemplateListAction.UpdateSearchQuery(it)) },
-            onSelectExisting = { templateId ->
-                onAction(TemplateListAction.DismissOverlay)
-                onAction(TemplateListAction.OpenTemplate(templateId))
+            onSelectPreset = { onAction(TemplateListAction.ImportPresetTemplate(it)) },
+            onCreateCustom = { onAction(TemplateListAction.CreateTemplate(it)) },
+            onDismiss = { onAction(TemplateListAction.DismissOverlay) },
+        )
+        is TemplateListOverlay.CreateExercise -> ExerciseNameSheet(
+            title = stringResource(R.string.exercise_library_create_sheet_title),
+            initialName = "",
+            confirmLabel = stringResource(R.string.exercise_library_create_action),
+            maxLength = ExerciseNameConstraints.MAX_LENGTH,
+            errorMessage = overlay.error?.toLocalizedMessage(),
+            isSubmitting = overlay.isSubmitting,
+            onQueryChange = { onAction(TemplateListAction.ClearOverlayError) },
+            onConfirm = { onAction(TemplateListAction.CreateExercise(it)) },
+            onDismiss = { onAction(TemplateListAction.DismissOverlay) },
+        )
+        is TemplateListOverlay.ExerciseDetail -> {
+            val exercise = state.exercises.firstOrNull { it.id == overlay.exerciseId }
+            if (exercise != null) {
+                val otherExercises = remember(state.exercises, exercise.id) {
+                    state.exercises.filterNot { it.id == exercise.id }
+                }
+                ExerciseDetailSheet(
+                    exercise = exercise,
+                    otherExercises = otherExercises,
+                    isPreset = exercise.id in state.presetExerciseIds,
+                    protectedPresetName = state.protectedPresetNames[exercise.id],
+                    isReferenced = exercise.id in state.referencedExerciseIds,
+                    isSubmitting = overlay.isSubmitting,
+                    errorMessage = overlay.error?.toLocalizedMessage(),
+                    onPromoteAlias = { onAction(TemplateListAction.RenameExercise(exercise.id, it)) },
+                    onChangeBasis = {
+                        onAction(TemplateListAction.ChangeExerciseBasis(exercise.id, it))
+                    },
+                    onAddAlias = { onAction(TemplateListAction.AddExerciseAlias(exercise.id, it)) },
+                    onRemoveAlias = {
+                        onAction(TemplateListAction.RemoveExerciseAlias(exercise.id, it))
+                    },
+                    onMergeInto = { targetId ->
+                        onAction(TemplateListAction.RequestMergeExercise(exercise.id, targetId))
+                    },
+                    onRequestDelete = {
+                        onAction(TemplateListAction.RequestDeleteExercise(exercise.id))
+                    },
+                    onClearError = { onAction(TemplateListAction.ClearOverlayError) },
+                    onDismiss = { onAction(TemplateListAction.DismissOverlay) },
+                )
+            }
+        }
+        is TemplateListOverlay.ConfirmDeleteExercise -> {
+            FitLogConfirmDialog(
+                title = stringResource(R.string.exercise_confirm_delete_title),
+                message = stringResource(
+                    R.string.exercise_confirm_delete_message,
+                    overlay.exerciseName,
+                ),
+                confirmLabel = stringResource(R.string.common_delete),
+                dismissLabel = stringResource(R.string.common_cancel),
+                onConfirm = { onAction(TemplateListAction.ConfirmDeleteExercise) },
+                onDismiss = {
+                    if (!overlay.isSubmitting) {
+                        onAction(TemplateListAction.DismissOverlay)
+                    }
+                },
+                isDestructive = true,
+                confirmEnabled = !overlay.isSubmitting,
+                dismissEnabled = !overlay.isSubmitting,
+            )
+        }
+        is TemplateListOverlay.ConfirmMergeExercise -> {
+            FitLogConfirmDialog(
+                title = stringResource(
+                    R.string.exercise_confirm_merge_title,
+                    overlay.sourceName,
+                ),
+                message = stringResource(
+                    R.string.exercise_confirm_merge_message,
+                    overlay.sourceName,
+                    overlay.targetName,
+                ),
+                confirmLabel = stringResource(R.string.exercise_confirm_merge_action),
+                dismissLabel = stringResource(R.string.common_cancel),
+                onConfirm = { onAction(TemplateListAction.ConfirmMergeExercise) },
+                onDismiss = {
+                    if (!overlay.isSubmitting) {
+                        onAction(TemplateListAction.DismissOverlay)
+                    }
+                },
+                isDestructive = true,
+                confirmEnabled = !overlay.isSubmitting,
+                dismissEnabled = !overlay.isSubmitting,
+            )
+        }
+        is TemplateListOverlay.UnmatchedInbox -> UnmatchedVaultInboxSheet(
+            report = state.unmatchedReport,
+            exercises = state.exercises,
+            templates = state.templates,
+            isScanning = state.isScanningUnmatched,
+            isSubmitting = overlay.isSubmitting,
+            errorMessage = overlay.error?.toLocalizedMessage(),
+            onRescan = { onAction(TemplateListAction.ScanUnmatchedVaultItems) },
+            onBindExerciseAlias = { rawName, targetId ->
+                onAction(TemplateListAction.BindUnmatchedExerciseAsAlias(rawName, targetId))
             },
-            onConfirm = { onAction(TemplateListAction.CreateTemplate(it)) },
+            onCreateExercise = { rawName ->
+                onAction(TemplateListAction.CreateExerciseFromUnmatched(rawName))
+            },
+            onBindTagAlias = { rawTag, targetTemplateId ->
+                onAction(TemplateListAction.BindUnmatchedTagAsTemplateAlias(rawTag, targetTemplateId))
+            },
+            onCreateTemplate = { rawTag ->
+                onAction(TemplateListAction.CreateTemplateFromUnmatched(rawTag))
+            },
             onDismiss = { onAction(TemplateListAction.DismissOverlay) },
         )
     }

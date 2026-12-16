@@ -3,8 +3,13 @@ package com.example.fitlog.feature.template
 import android.Manifest
 import android.app.Application
 import android.os.Environment
+import com.example.fitlog.core.model.ExerciseDefinition
 import com.example.fitlog.core.model.ExerciseId
+import com.example.fitlog.core.model.ExerciseNameConstraints
 import com.example.fitlog.core.model.MuscleGroup
+import com.example.fitlog.core.model.TemplateNameConstraints
+import com.example.fitlog.core.model.TrainingFocusPreset
+import com.example.fitlog.core.model.TrainingTemplate
 import com.example.fitlog.core.model.TrainingTemplateId
 import com.example.fitlog.core.model.WeightBasis
 import com.example.fitlog.core.model.WeightMode
@@ -95,7 +100,7 @@ class TemplateEditViewModelTest {
     }
 
     @Test
-    fun renameTemplate_toDuplicateName_setsDuplicateNameError() = runBlocking {
+    fun renameTemplate_toDuplicateName_keepsOverlayOpenWithInlineError() = runBlocking {
         val vault = vaults.requireCurrentVault()
         val catalog = catalogStore.ensureInitialized(vault)
         val (first, _) = templateStore.createTemplate(vault, "Push Day", catalog)
@@ -104,10 +109,18 @@ class TemplateEditViewModelTest {
         val vm = TemplateEditViewModel(second.id, vaults, templateStore, catalogStore)
         waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.template?.id == second.id }
 
+        vm.onAction(TemplateEditAction.OpenRenameSheet)
         vm.onAction(TemplateEditAction.RenameTemplate("  push day  "))
-        waitUntil { vm.uiState.value.error is TemplateError.DuplicateName }
+        waitUntil { (vm.uiState.value.overlay as? TemplateEditOverlay.RenameTemplate)?.error is TemplateError.DuplicateName }
 
-        assertEquals(TemplateError.DuplicateName("push day"), vm.uiState.value.error)
+        assertEquals(
+            TemplateEditOverlay.RenameTemplate(
+                isSubmitting = false,
+                error = TemplateError.DuplicateName("push day"),
+            ),
+            vm.uiState.value.overlay,
+        )
+        assertNull(vm.uiState.value.error)
         assertEquals("Pull Day", vm.uiState.value.template?.name)
         assertEquals("Push Day", templateStore.load(vault).first { it.id == first.id }.name)
     }
@@ -137,18 +150,36 @@ class TemplateEditViewModelTest {
     }
 
     @Test
-    fun deleteTemplate_setsIsDeletedTrueAndRemovesFromStore() = runBlocking {
+    fun deleteTemplate_requiresConfirmationAndDeletesOnConfirm() = runBlocking {
         val vault = vaults.requireCurrentVault()
         val catalog = catalogStore.ensureInitialized(vault)
         val (created, _) = templateStore.createTemplate(vault, "Temp Template", catalog)
+        templateStore.addExercise(vault, created.id, catalog.first().id, catalog)
 
         val vm = TemplateEditViewModel(created.id, vaults, templateStore, catalogStore)
-        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.template?.id == created.id }
+        waitUntil {
+            !vm.uiState.value.isLoading &&
+                vm.uiState.value.template?.id == created.id &&
+                vm.uiState.value.exercises.size == 1
+        }
 
-        vm.onAction(TemplateEditAction.DeleteTemplate)
+        vm.onAction(TemplateEditAction.RequestDeleteTemplate)
+        waitUntil { vm.uiState.value.overlay is TemplateEditOverlay.ConfirmDeleteTemplate }
+
+        assertEquals(
+            TemplateEditOverlay.ConfirmDeleteTemplate(
+                exerciseCount = 1,
+            ),
+            vm.uiState.value.overlay,
+        )
+        assertFalse(vm.uiState.value.isDeleted)
+        assertTrue(templateStore.load(vault).any { it.id == created.id })
+
+        vm.onAction(TemplateEditAction.ConfirmDeleteTemplate)
         waitUntil { vm.uiState.value.isDeleted }
 
         assertTrue(vm.uiState.value.isDeleted)
+        assertEquals(TemplateEditOverlay.None, vm.uiState.value.overlay)
         assertFalse(templateStore.load(vault).any { it.id == created.id })
     }
 
@@ -211,7 +242,7 @@ class TemplateEditViewModelTest {
         assertEquals(1, vm.uiState.value.filteredExercises.size)
 
         vm.onAction(TemplateEditAction.OpenAddExerciseSheet)
-        assertEquals(TemplateEditOverlay.AddExercise, vm.uiState.value.overlay)
+        assertEquals(TemplateEditOverlay.AddExercise(), vm.uiState.value.overlay)
         assertEquals("", vm.uiState.value.searchQuery)
         assertEquals(vm.uiState.value.availableExercises.size, vm.uiState.value.filteredExercises.size)
 
@@ -227,9 +258,178 @@ class TemplateEditViewModelTest {
         assertEquals(1, vm.uiState.value.filteredExercises.size)
 
         vm.onAction(TemplateEditAction.OpenRenameSheet)
-        assertEquals(TemplateEditOverlay.RenameTemplate, vm.uiState.value.overlay)
+        assertEquals(TemplateEditOverlay.RenameTemplate(), vm.uiState.value.overlay)
         assertEquals("", vm.uiState.value.searchQuery)
         assertEquals(vm.uiState.value.availableExercises.size, vm.uiState.value.filteredExercises.size)
+    }
+
+    @Test
+    fun renameTemplate_validationFailureKeepsOverlayOpenWithInlineError() = runBlocking {
+        val vault = vaults.requireCurrentVault()
+        val catalog = catalogStore.ensureInitialized(vault)
+        val templates = templateStore.ensureInitialized(vault, catalog)
+        val target = templates.first()
+
+        val vm = TemplateEditViewModel(target.id, vaults, templateStore, catalogStore)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.template?.id == target.id }
+
+        vm.onAction(TemplateEditAction.OpenRenameSheet)
+
+        vm.onAction(TemplateEditAction.RenameTemplate("   "))
+        assertEquals(
+            TemplateEditOverlay.RenameTemplate(isSubmitting = false, error = TemplateError.BlankName),
+            vm.uiState.value.overlay,
+        )
+
+        vm.onAction(TemplateEditAction.RenameTemplate("一二三四五六七八九十一二三四五六七"))
+        assertEquals(
+            TemplateEditOverlay.RenameTemplate(
+                isSubmitting = false,
+                error = TemplateError.NameTooLong(TemplateNameConstraints.MAX_LENGTH),
+            ),
+            vm.uiState.value.overlay,
+        )
+
+        vm.onAction(TemplateEditAction.RenameTemplate("推举:胸"))
+        assertEquals(
+            TemplateEditOverlay.RenameTemplate(isSubmitting = false, error = TemplateError.InvalidCharacters),
+            vm.uiState.value.overlay,
+        )
+
+        vm.onAction(TemplateEditAction.RenameTemplate(TrainingFocusPreset.REST.tag))
+        assertEquals(
+            TemplateEditOverlay.RenameTemplate(isSubmitting = false, error = TemplateError.ReservedName),
+            vm.uiState.value.overlay,
+        )
+    }
+
+    @Test
+    fun requestDeleteTemplate_opensConfirmationAndBlocksLastTemplate() = runBlocking {
+        val vault = vaults.requireCurrentVault()
+        val catalog = catalogStore.ensureInitialized(vault)
+        val (first, _) = templateStore.createTemplate(vault, "手臂专练", catalog)
+
+        val vm = TemplateEditViewModel(first.id, vaults, templateStore, catalogStore)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.template?.id == first.id }
+
+        vm.onAction(TemplateEditAction.RequestDeleteTemplate)
+        waitUntil { vm.uiState.value.overlay is TemplateEditOverlay.ConfirmDeleteTemplate }
+        assertEquals(
+            TemplateEditOverlay.ConfirmDeleteTemplate(
+                exerciseCount = 0,
+            ),
+            vm.uiState.value.overlay,
+        )
+
+        val onlyOne = TrainingTemplate(
+            id = TrainingTemplateId("only_template"),
+            name = "唯一模板",
+        )
+        templateStore.save(vault, listOf(onlyOne))
+
+        val lastVm = TemplateEditViewModel(onlyOne.id, vaults, templateStore, catalogStore)
+        waitUntil { !lastVm.uiState.value.isLoading && lastVm.uiState.value.template?.id == onlyOne.id }
+
+        assertFalse(lastVm.uiState.value.canDeleteTemplate)
+        lastVm.onAction(TemplateEditAction.RequestDeleteTemplate)
+        assertEquals(
+            TemplateEditOverlay.RenameTemplate(
+                isSubmitting = false,
+                error = TemplateError.CannotDeleteLastTemplate,
+            ),
+            lastVm.uiState.value.overlay,
+        )
+        assertFalse(lastVm.uiState.value.isDeleted)
+    }
+
+    @Test
+    fun addExercise_blocksAt30ExercisesAndShowsInlineErrorForInvalidCustomName() = runBlocking {
+        val vault = vaults.requireCurrentVault()
+        val thirtyExercises = (1..TemplateNameConstraints.MAX_EXERCISES_PER_TEMPLATE).map { index ->
+            ExerciseDefinition(
+                id = ExerciseId("ex_$index"),
+                canonicalName = "动作$index",
+            )
+        }
+        val extraExercise = ExerciseDefinition(
+            id = ExerciseId("ex_31"),
+            canonicalName = "动作31",
+        )
+        catalogStore.save(vault, thirtyExercises + extraExercise)
+
+        val fullTemplate = TrainingTemplate(
+            id = TrainingTemplateId("full_tpl"),
+            name = "满动作",
+            exerciseIds = thirtyExercises.map { it.id },
+        )
+        val openTemplate = TrainingTemplate(
+            id = TrainingTemplateId("open_tpl"),
+            name = "普通模板",
+            exerciseIds = emptyList(),
+        )
+        templateStore.save(vault, listOf(fullTemplate, openTemplate))
+
+        val fullVm = TemplateEditViewModel(fullTemplate.id, vaults, templateStore, catalogStore)
+        waitUntil {
+            !fullVm.uiState.value.isLoading &&
+                fullVm.uiState.value.exercises.size == TemplateNameConstraints.MAX_EXERCISES_PER_TEMPLATE
+        }
+
+        assertFalse(fullVm.uiState.value.canAddExercise)
+        fullVm.onAction(TemplateEditAction.OpenAddExerciseSheet)
+        assertEquals(TemplateEditOverlay.None, fullVm.uiState.value.overlay)
+        assertEquals(
+            TemplateError.ExerciseLimitReached(TemplateNameConstraints.MAX_EXERCISES_PER_TEMPLATE),
+            fullVm.uiState.value.error,
+        )
+
+        val openVm = TemplateEditViewModel(openTemplate.id, vaults, templateStore, catalogStore)
+        waitUntil { !openVm.uiState.value.isLoading && openVm.uiState.value.template?.id == openTemplate.id }
+
+        openVm.onAction(TemplateEditAction.OpenAddExerciseSheet)
+        openVm.onAction(TemplateEditAction.CreateAndAddExercise("杠铃*卧推"))
+        assertEquals(
+            TemplateEditOverlay.AddExercise(isSubmitting = false, error = TemplateError.InvalidCharacters),
+            openVm.uiState.value.overlay,
+        )
+
+        openVm.onAction(TemplateEditAction.CreateAndAddExercise("1234567890123456789012345"))
+        assertEquals(
+            TemplateEditOverlay.AddExercise(
+                isSubmitting = false,
+                error = TemplateError.NameTooLong(ExerciseNameConstraints.MAX_LENGTH),
+            ),
+            openVm.uiState.value.overlay,
+        )
+    }
+
+    @Test
+    fun removeExercise_setsPendingDeletionAndRestoresAtOriginalIndexOnUndo() = runBlocking {
+        val vault = vaults.requireCurrentVault()
+        val ex1 = ExerciseDefinition(id = ExerciseId("ex_1"), canonicalName = "动作一")
+        val ex2 = ExerciseDefinition(id = ExerciseId("ex_2"), canonicalName = "动作二")
+        val ex3 = ExerciseDefinition(id = ExerciseId("ex_3"), canonicalName = "动作三")
+        catalogStore.save(vault, listOf(ex1, ex2, ex3))
+        val tpl = TrainingTemplate(
+            id = TrainingTemplateId("tpl_undo"),
+            name = "撤销测试",
+            exerciseIds = listOf(ex1.id, ex2.id, ex3.id),
+        )
+        templateStore.save(vault, listOf(tpl))
+
+        val vm = TemplateEditViewModel(tpl.id, vaults, templateStore, catalogStore)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.exercises.size == 3 }
+
+        vm.onAction(TemplateEditAction.RemoveExercise(ex2.id))
+        waitUntil { vm.uiState.value.exercises.map { it.id } == listOf(ex1.id, ex3.id) }
+        assertEquals(
+            PendingTemplateExerciseDeletion(exercise = ex2, originalIndex = 1),
+            vm.uiState.value.pendingDeletion,
+        )
+
+        vm.onAction(TemplateEditAction.UndoRemoveExercise)
+        waitUntil { vm.uiState.value.exercises.map { it.id } == listOf(ex1.id, ex2.id, ex3.id) }
+        assertEquals(null, vm.uiState.value.pendingDeletion)
     }
 
     private suspend fun waitUntil(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {

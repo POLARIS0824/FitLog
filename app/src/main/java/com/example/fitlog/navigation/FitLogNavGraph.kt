@@ -221,6 +221,8 @@ fun FitLogNavGraph(
                             app.vaults,
                             app.trainingTemplates,
                             app.exerciseCatalog,
+                            app.diaryFiles,
+                            app.unmatchedCache,
                         ),
                     ),
                     onBack = onBack,

@@ -7,6 +7,7 @@ import com.example.fitlog.core.vault.TodayPreferencesStore
 import com.example.fitlog.core.vault.TrainingTemplateStore
 import com.example.fitlog.core.vault.VaultRepository
 import com.example.fitlog.core.vault.VaultStorageAccess
+import com.example.fitlog.core.vault.VaultUnmatchedCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,4 +20,7 @@ class FitLogApp : Application() {
     val exerciseCatalog by lazy { ExerciseCatalogStore() }
     val trainingTemplates by lazy { TrainingTemplateStore() }
     val todayPreferences by lazy { TodayPreferencesStore(this) }
+    val unmatchedCache by lazy {
+        VaultUnmatchedCache(diaryFiles, appScope, exerciseCatalog, trainingTemplates)
+    }
 }

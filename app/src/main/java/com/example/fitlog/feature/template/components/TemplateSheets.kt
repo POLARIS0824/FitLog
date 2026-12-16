@@ -2,7 +2,6 @@ package com.example.fitlog.feature.template.components
 
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -19,18 +18,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -41,10 +35,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -52,25 +44,58 @@ import androidx.compose.ui.unit.dp
 import com.example.fitlog.R
 import com.example.fitlog.core.model.ExerciseDefinition
 import com.example.fitlog.core.model.ExerciseId
+import com.example.fitlog.core.model.ExerciseNameConstraints
+import com.example.fitlog.core.model.TemplateNameConstraints
 import com.example.fitlog.core.model.TrainingTemplate
 import com.example.fitlog.core.model.TrainingTemplateId
 import com.example.fitlog.core.model.WeightBasis
 import com.example.fitlog.core.model.WeightMode
+import com.example.fitlog.core.model.normalizeDisplayName
 import com.example.fitlog.core.ui.components.FitLogCard
 import com.example.fitlog.core.ui.components.FitLogDivider
-import com.example.fitlog.core.ui.components.FitLogPill
+import com.example.fitlog.core.ui.components.FitLogInputHelperRow
 import com.example.fitlog.core.ui.components.FitLogModalBottomSheet
+import com.example.fitlog.core.ui.components.FitLogPill
 import com.example.fitlog.core.ui.components.FitLogSheetLayout
 import com.example.fitlog.core.ui.components.FitLogSheetPrimaryButton
+import com.example.fitlog.core.ui.components.FitLogSheetSecondaryButton
+import com.example.fitlog.core.ui.components.FitLogTextField
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.feature.template.templateLabelRes
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-private enum class SuggestionSlotMode {
-    None,
-    CompactDynamic,
-    FixedBrowsable,
+@Composable
+fun AddTemplateSheet(
+    suggestions: List<TrainingTemplate>,
+    onQueryChange: (String) -> Unit,
+    onSelectPreset: (TrainingTemplateId) -> Unit,
+    onCreateCustom: (String) -> Unit,
+    onDismiss: () -> Unit,
+    maxLength: Int = TemplateNameConstraints.MAX_LENGTH,
+    errorMessage: String? = null,
+    isSubmitting: Boolean = false,
+) {
+    TemplateInputSheet(
+        title = stringResource(R.string.template_create_sheet_title),
+        initialText = "",
+        placeholder = stringResource(R.string.template_search_hint),
+        confirmLabel = stringResource(R.string.template_create_action),
+        maxLength = maxLength,
+        errorMessage = errorMessage,
+        isSubmitting = isSubmitting,
+        browsableSuggestions = true,
+        emptySuggestionsText = stringResource(R.string.template_preset_all_added),
+        noMatchSuggestionsText = stringResource(R.string.template_preset_no_match),
+        suggestions = suggestions,
+        suggestionKey = { it.id.value },
+        suggestionLabel = { it.name },
+        suggestionBadge = { stringResource(R.string.focus_exercise_count, it.exerciseIds.size) },
+        onQueryChange = onQueryChange,
+        onSelectSuggestion = { onSelectPreset(it.id) },
+        onConfirm = onCreateCustom,
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable
@@ -80,28 +105,73 @@ fun TemplateNameSheet(
     confirmLabel: String,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
-    suggestions: List<TrainingTemplate> = emptyList(),
-    onQueryChange: (String) -> Unit = {},
-    onSelectExisting: ((TrainingTemplateId) -> Unit)? = null,
+    maxLength: Int = TemplateNameConstraints.MAX_LENGTH,
+    errorMessage: String? = null,
+    isSubmitting: Boolean = false,
     onDelete: (() -> Unit)? = null,
+    canDelete: Boolean = true,
+    deleteDisabledHint: String? = null,
 ) {
     TemplateInputSheet(
         title = title,
         initialText = initialName,
         placeholder = stringResource(R.string.template_name_hint),
         confirmLabel = confirmLabel,
-        slotMode = if (onSelectExisting != null) SuggestionSlotMode.CompactDynamic else SuggestionSlotMode.None,
-        suggestions = if (onSelectExisting != null) suggestions else emptyList(),
+        maxLength = maxLength,
+        errorMessage = errorMessage,
+        isSubmitting = isSubmitting,
+        browsableSuggestions = false,
+        suggestions = emptyList<TrainingTemplate>(),
         suggestionKey = { it.id.value },
         suggestionLabel = { it.name },
-        suggestionBadge = { stringResource(R.string.focus_exercise_count, it.exerciseIds.size) },
-        onQueryChange = onQueryChange,
-        onSelectSuggestion = { onSelectExisting?.invoke(it.id) },
+        suggestionBadge = { null },
+        onQueryChange = {},
+        onSelectSuggestion = {},
         onConfirm = onConfirm,
         onDismiss = onDismiss,
         secondaryAction = onDelete?.let { deleteAction ->
-            { DeleteTemplateTextButton(onClick = deleteAction) }
+            {
+                FitLogSheetSecondaryButton(
+                    text = stringResource(R.string.template_delete_action),
+                    onClick = { if (!isSubmitting) deleteAction() },
+                    enabled = canDelete,
+                    isDestructive = true,
+                    disabledHint = if (!canDelete) deleteDisabledHint else null,
+                )
+            }
         },
+    )
+}
+
+@Composable
+fun ExerciseNameSheet(
+    title: String,
+    initialName: String,
+    confirmLabel: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    maxLength: Int = ExerciseNameConstraints.MAX_LENGTH,
+    errorMessage: String? = null,
+    isSubmitting: Boolean = false,
+    onQueryChange: (String) -> Unit = {},
+) {
+    TemplateInputSheet(
+        title = title,
+        initialText = initialName,
+        placeholder = stringResource(R.string.exercise_library_name_hint),
+        confirmLabel = confirmLabel,
+        maxLength = maxLength,
+        errorMessage = errorMessage,
+        isSubmitting = isSubmitting,
+        browsableSuggestions = false,
+        suggestions = emptyList<ExerciseDefinition>(),
+        suggestionKey = { it.id.value },
+        suggestionLabel = { it.canonicalName },
+        suggestionBadge = { null },
+        onQueryChange = onQueryChange,
+        onSelectSuggestion = {},
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
     )
 }
 
@@ -112,13 +182,21 @@ fun AddTemplateExerciseSheet(
     onSelectExisting: (ExerciseId) -> Unit,
     onCreateAndAdd: (String) -> Unit,
     onDismiss: () -> Unit,
+    maxLength: Int = ExerciseNameConstraints.MAX_LENGTH,
+    errorMessage: String? = null,
+    isSubmitting: Boolean = false,
 ) {
     TemplateInputSheet(
         title = stringResource(R.string.template_add_exercise_sheet_title),
         initialText = "",
         placeholder = stringResource(R.string.template_exercise_search_hint),
         confirmLabel = stringResource(R.string.template_create_and_add_exercise),
-        slotMode = SuggestionSlotMode.FixedBrowsable,
+        maxLength = maxLength,
+        errorMessage = errorMessage,
+        isSubmitting = isSubmitting,
+        browsableSuggestions = true,
+        emptySuggestionsText = stringResource(R.string.template_exercise_all_added),
+        noMatchSuggestionsText = stringResource(R.string.template_exercise_no_match),
         suggestions = suggestions,
         suggestionKey = { it.id.value },
         suggestionLabel = { it.canonicalName },
@@ -139,7 +217,10 @@ private fun <T> TemplateInputSheet(
     initialText: String,
     placeholder: String,
     confirmLabel: String,
-    slotMode: SuggestionSlotMode,
+    maxLength: Int,
+    errorMessage: String?,
+    isSubmitting: Boolean,
+    browsableSuggestions: Boolean,
     suggestions: List<T>,
     suggestionKey: (T) -> Any,
     suggestionLabel: (T) -> String,
@@ -148,13 +229,20 @@ private fun <T> TemplateInputSheet(
     onSelectSuggestion: (T) -> Unit,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
+    emptySuggestionsText: String = "",
+    noMatchSuggestionsText: String = "",
     secondaryAction: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     TemplateInputSheetContent(
         initialText = initialText,
         placeholder = placeholder,
         confirmLabel = confirmLabel,
-        slotMode = slotMode,
+        maxLength = maxLength,
+        errorMessage = errorMessage,
+        isSubmitting = isSubmitting,
+        browsableSuggestions = browsableSuggestions,
+        emptySuggestionsText = emptySuggestionsText,
+        noMatchSuggestionsText = noMatchSuggestionsText,
         suggestions = suggestions,
         suggestionKey = suggestionKey,
         suggestionLabel = suggestionLabel,
@@ -178,7 +266,10 @@ private fun <T> TemplateInputSheetContent(
     initialText: String,
     placeholder: String,
     confirmLabel: String,
-    slotMode: SuggestionSlotMode,
+    maxLength: Int,
+    errorMessage: String?,
+    isSubmitting: Boolean,
+    browsableSuggestions: Boolean,
     suggestions: List<T>,
     suggestionKey: (T) -> Any,
     suggestionLabel: (T) -> String,
@@ -186,6 +277,8 @@ private fun <T> TemplateInputSheetContent(
     onQueryChange: (String) -> Unit,
     onSelectSuggestion: (T) -> Unit,
     onConfirm: (String) -> Unit,
+    emptySuggestionsText: String = "",
+    noMatchSuggestionsText: String = "",
     secondaryAction: (@Composable ColumnScope.() -> Unit)? = null,
     sheetWrapper: @Composable (
         footer: @Composable ColumnScope.() -> Unit,
@@ -195,8 +288,14 @@ private fun <T> TemplateInputSheetContent(
     val inputState = key(initialText) {
         rememberTextFieldState(initialText = initialText)
     }
-    val canConfirm by remember(inputState) {
-        derivedStateOf { inputState.text.toString().trim().isNotEmpty() }
+    val normalizedLength by remember(inputState) {
+        derivedStateOf { normalizeDisplayName(inputState.text.toString()).length }
+    }
+    val hasQuery by remember(inputState) {
+        derivedStateOf { normalizedLength > 0 }
+    }
+    val canConfirm by remember(inputState, maxLength) {
+        derivedStateOf { normalizedLength in 1..maxLength }
     }
     val currentOnQueryChange by rememberUpdatedState(onQueryChange)
     LaunchedEffect(inputState) {
@@ -205,11 +304,12 @@ private fun <T> TemplateInputSheetContent(
             .collect { currentOnQueryChange(it) }
     }
     val currentOnConfirm by rememberUpdatedState(onConfirm)
+    val currentCanConfirm by rememberUpdatedState(canConfirm)
+    val currentIsSubmitting by rememberUpdatedState(isSubmitting)
     val submit = remember(inputState) {
         {
-            val trimmed = inputState.text.toString().trim()
-            if (trimmed.isNotEmpty()) {
-                currentOnConfirm(trimmed)
+            if (currentCanConfirm && !currentIsSubmitting) {
+                currentOnConfirm(inputState.text.toString())
             }
         }
     }
@@ -227,8 +327,14 @@ private fun <T> TemplateInputSheetContent(
             TemplateInputSheetBody(
                 state = inputState,
                 placeholder = placeholder,
-                slotMode = slotMode,
-                hasQuery = canConfirm,
+                maxLength = maxLength,
+                normalizedLength = normalizedLength,
+                errorMessage = errorMessage,
+                canConfirm = canConfirm,
+                browsableSuggestions = browsableSuggestions,
+                emptySuggestionsText = emptySuggestionsText,
+                noMatchSuggestionsText = noMatchSuggestionsText,
+                hasQuery = hasQuery,
                 suggestions = suggestions,
                 suggestionKey = suggestionKey,
                 suggestionLabel = suggestionLabel,
@@ -256,32 +362,16 @@ private fun ColumnScope.TemplateInputSheetFooter(
 }
 
 @Composable
-private fun DeleteTemplateTextButton(onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        shape = ButtonDefaults.textShape,
-        colors = ButtonDefaults.textButtonColors(
-            contentColor = MaterialTheme.colorScheme.error,
-        ),
-        contentPadding = ButtonDefaults.contentPaddingFor(
-            ButtonDefaults.ExtraSmallContainerHeight,
-        ),
-        modifier = Modifier
-            .padding(top = 8.dp)
-            .heightIn(min = ButtonDefaults.ExtraSmallContainerHeight),
-    ) {
-        Text(
-            text = stringResource(R.string.template_delete_action),
-            style = MaterialTheme.typography.labelLarge,
-        )
-    }
-}
-
-@Composable
 private fun <T> TemplateInputSheetBody(
     state: TextFieldState,
     placeholder: String,
-    slotMode: SuggestionSlotMode,
+    maxLength: Int,
+    normalizedLength: Int,
+    errorMessage: String?,
+    canConfirm: Boolean,
+    browsableSuggestions: Boolean,
+    emptySuggestionsText: String,
+    noMatchSuggestionsText: String,
     hasQuery: Boolean,
     suggestions: List<T>,
     suggestionKey: (T) -> Any,
@@ -292,82 +382,59 @@ private fun <T> TemplateInputSheetBody(
 ) {
     val motion = MaterialTheme.motionScheme
 
-    SheetInputCard(
+    FitLogTextField(
         state = state,
         placeholder = placeholder,
-        onDone = onDone,
+        onDone = if (canConfirm) onDone else null,
     )
 
-    when (slotMode) {
-        SuggestionSlotMode.None -> Unit
-        SuggestionSlotMode.CompactDynamic -> {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(animationSpec = motion.defaultEffectsSpec()),
-            ) {
-                if (suggestions.isNotEmpty()) {
+    FitLogInputHelperRow(
+        normalizedLength = normalizedLength,
+        maxLength = maxLength,
+        errorMessage = errorMessage,
+    )
+
+    if (browsableSuggestions) {
+        val lastSuggestions = remember { SuggestionListHolder<T>() }
+        if (suggestions.isNotEmpty()) {
+            lastSuggestions.items = suggestions
+        }
+        val displayedSuggestions = if (suggestions.isNotEmpty()) suggestions else lastSuggestions.items
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(240.dp)
+                .padding(top = 12.dp),
+        ) {
+            AnimatedContent(
+                targetState = suggestions.isNotEmpty(),
+                transitionSpec = {
+                    fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
+                },
+                label = "browsable_suggestions_state",
+            ) { hasSuggestions ->
+                if (hasSuggestions) {
                     SuggestionListCard(
-                        suggestions = suggestions,
+                        suggestions = displayedSuggestions,
                         suggestionKey = suggestionKey,
                         suggestionLabel = suggestionLabel,
                         suggestionBadge = suggestionBadge,
                         onSelectSuggestion = onSelectSuggestion,
-                        modifier = Modifier
-                            .padding(top = 12.dp)
-                            .heightIn(max = 192.dp),
                     )
-                }
-            }
-        }
-        SuggestionSlotMode.FixedBrowsable -> {
-            val lastSuggestions = remember { SuggestionListHolder<T>() }
-            if (suggestions.isNotEmpty()) {
-                lastSuggestions.items = suggestions
-            }
-            val displayedSuggestions = if (suggestions.isNotEmpty()) suggestions else lastSuggestions.items
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(240.dp)
-                    .padding(top = 12.dp),
-            ) {
-                AnimatedContent(
-                    targetState = suggestions.isNotEmpty(),
-                    transitionSpec = {
-                        fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
-                    },
-                    label = "browsable_suggestions_state",
-                ) { hasSuggestions ->
-                    if (hasSuggestions) {
-                        SuggestionListCard(
-                            suggestions = displayedSuggestions,
-                            suggestionKey = suggestionKey,
-                            suggestionLabel = suggestionLabel,
-                            suggestionBadge = suggestionBadge,
-                            onSelectSuggestion = onSelectSuggestion,
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (hasQuery) noMatchSuggestionsText else emptySuggestionsText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = FitLogTokens.colors.inkMuted,
+                            textAlign = TextAlign.Center,
                         )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (hasQuery) {
-                                        R.string.template_exercise_no_match
-                                    } else {
-                                        R.string.template_exercise_all_added
-                                    },
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = FitLogTokens.colors.inkMuted,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
                     }
                 }
             }
@@ -426,53 +493,6 @@ private class SuggestionListHolder<T>(
     var items: List<T> = emptyList(),
 )
 
-@Composable
-private fun SheetInputCard(
-    state: TextFieldState,
-    placeholder: String,
-    onDone: () -> Unit,
-) {
-    val colors = FitLogTokens.colors
-
-    FitLogCard(shape = MaterialTheme.shapes.medium) {
-        BasicTextField(
-            state = state,
-            lineLimits = TextFieldLineLimits.SingleLine,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink),
-            cursorBrush = SolidColor(colors.primary),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            onKeyboardAction = { performDefaultAction ->
-                if (state.text.isNotBlank()) {
-                    onDone()
-                } else {
-                    performDefaultAction()
-                }
-            },
-            decorator = { innerTextField ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (state.text.isEmpty()) {
-                        Text(
-                            text = placeholder,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = colors.inkMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    innerTextField()
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> TemplateInputSheetPreview(
@@ -480,12 +500,13 @@ private fun <T> TemplateInputSheetPreview(
     initialText: String,
     placeholder: String,
     confirmLabel: String,
+    maxLength: Int = TemplateNameConstraints.MAX_LENGTH,
+    errorMessage: String? = null,
+    isSubmitting: Boolean = false,
     suggestions: List<T> = emptyList(),
-    slotMode: SuggestionSlotMode = if (suggestions.isNotEmpty()) {
-        SuggestionSlotMode.CompactDynamic
-    } else {
-        SuggestionSlotMode.None
-    },
+    browsableSuggestions: Boolean = suggestions.isNotEmpty(),
+    emptySuggestionsText: String = "",
+    noMatchSuggestionsText: String = "",
     suggestionKey: (T) -> Any = { it.hashCode() },
     suggestionLabel: (T) -> String = { "" },
     suggestionBadge: @Composable (T) -> String? = { null },
@@ -495,7 +516,12 @@ private fun <T> TemplateInputSheetPreview(
         initialText = initialText,
         placeholder = placeholder,
         confirmLabel = confirmLabel,
-        slotMode = slotMode,
+        maxLength = maxLength,
+        errorMessage = errorMessage,
+        isSubmitting = isSubmitting,
+        browsableSuggestions = browsableSuggestions,
+        emptySuggestionsText = emptySuggestionsText,
+        noMatchSuggestionsText = noMatchSuggestionsText,
         suggestions = suggestions,
         suggestionKey = suggestionKey,
         suggestionLabel = suggestionLabel,
@@ -564,7 +590,10 @@ private fun TemplateNameSheetCreateLightPreview() {
             initialText = "",
             placeholder = stringResource(R.string.template_name_hint),
             confirmLabel = stringResource(R.string.template_create_action),
-            slotMode = SuggestionSlotMode.FixedBrowsable,
+            maxLength = TemplateNameConstraints.MAX_LENGTH,
+            browsableSuggestions = true,
+            emptySuggestionsText = stringResource(R.string.template_preset_all_added),
+            noMatchSuggestionsText = stringResource(R.string.template_preset_no_match),
         )
     }
 }
@@ -578,6 +607,7 @@ private fun TemplateNameSheetSuggestLightPreview() {
             initialText = "胸",
             placeholder = stringResource(R.string.template_name_hint),
             confirmLabel = stringResource(R.string.template_create_action),
+            maxLength = TemplateNameConstraints.MAX_LENGTH,
             suggestions = sampleTemplates().take(1),
             suggestionKey = { it.id.value },
             suggestionLabel = { it.name },
@@ -595,7 +625,14 @@ private fun TemplateNameSheetEditLightPreview() {
             initialText = "胸肌与三头",
             placeholder = stringResource(R.string.template_name_hint),
             confirmLabel = stringResource(R.string.common_save),
-            secondaryAction = { DeleteTemplateTextButton(onClick = {}) },
+            maxLength = TemplateNameConstraints.MAX_LENGTH,
+            secondaryAction = {
+                FitLogSheetSecondaryButton(
+                    text = stringResource(R.string.template_delete_action),
+                    onClick = {},
+                    isDestructive = true,
+                )
+            },
         )
     }
 }
@@ -615,7 +652,14 @@ private fun TemplateNameSheetEditDarkPreview() {
             initialText = "胸肌与三头",
             placeholder = stringResource(R.string.template_name_hint),
             confirmLabel = stringResource(R.string.common_save),
-            secondaryAction = { DeleteTemplateTextButton(onClick = {}) },
+            maxLength = TemplateNameConstraints.MAX_LENGTH,
+            secondaryAction = {
+                FitLogSheetSecondaryButton(
+                    text = stringResource(R.string.template_delete_action),
+                    onClick = {},
+                    isDestructive = true,
+                )
+            },
         )
     }
 }
@@ -634,7 +678,10 @@ private fun AddTemplateExerciseSheetDefaultLightPreview() {
             initialText = "",
             placeholder = stringResource(R.string.template_exercise_search_hint),
             confirmLabel = stringResource(R.string.template_create_and_add_exercise),
-            slotMode = SuggestionSlotMode.FixedBrowsable,
+            maxLength = ExerciseNameConstraints.MAX_LENGTH,
+            browsableSuggestions = true,
+            emptySuggestionsText = stringResource(R.string.template_exercise_all_added),
+            noMatchSuggestionsText = stringResource(R.string.template_exercise_no_match),
         )
     }
 }
@@ -653,6 +700,7 @@ private fun AddTemplateExerciseSheetSuggestLightPreview() {
             initialText = "卧推",
             placeholder = stringResource(R.string.template_exercise_search_hint),
             confirmLabel = stringResource(R.string.template_create_and_add_exercise),
+            maxLength = ExerciseNameConstraints.MAX_LENGTH,
             suggestions = sampleAvailableExercises().take(2),
             suggestionKey = { it.id.value },
             suggestionLabel = { it.canonicalName },
@@ -678,6 +726,7 @@ private fun AddTemplateExerciseSheetSuggestDarkPreview() {
             initialText = "卧推",
             placeholder = stringResource(R.string.template_exercise_search_hint),
             confirmLabel = stringResource(R.string.template_create_and_add_exercise),
+            maxLength = ExerciseNameConstraints.MAX_LENGTH,
             suggestions = sampleAvailableExercises().take(2),
             suggestionKey = { it.id.value },
             suggestionLabel = { it.canonicalName },

@@ -30,6 +30,7 @@ fun TemplateTopBar(
     onBack: () -> Unit,
     onToggleReordering: () -> Unit,
     modifier: Modifier = Modifier,
+    trailingAction: (@Composable () -> Unit)? = null,
 ) {
     val colors = FitLogTokens.colors
     val scheme = MaterialTheme.colorScheme
@@ -40,42 +41,46 @@ fun TemplateTopBar(
         title = title,
         modifier = modifier,
         navigationIcon = { FitLogBackButton(onClick = onBack) },
-        actions = if (showSortAction) {
-            {
-                FitLogFloatingIconButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        onToggleReordering()
-                    },
-                ) {
-                    AnimatedContent(
-                        targetState = isReordering,
-                        transitionSpec = {
-                            (fadeIn(motion.fastEffectsSpec()) + scaleIn(motion.fastSpatialSpec(), initialScale = 0.85f))
-                                .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.85f))
+        actions = when {
+            showSortAction -> {
+                {
+                    FitLogFloatingIconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            onToggleReordering()
                         },
-                        label = "template_sort_icon",
-                    ) { reordering ->
-                        if (reordering) {
-                            Icon(
-                                painter = painterResource(R.drawable.check_24px),
-                                contentDescription = stringResource(R.string.template_cd_sort_done),
-                                tint = scheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        } else {
-                            Icon(
-                                painter = painterResource(R.drawable.swap_vert_24px),
-                                contentDescription = stringResource(R.string.template_cd_sort),
-                                tint = colors.ink,
-                                modifier = Modifier.size(20.dp),
-                            )
+                    ) {
+                        AnimatedContent(
+                            targetState = isReordering,
+                            transitionSpec = {
+                                (fadeIn(motion.fastEffectsSpec()) + scaleIn(motion.fastSpatialSpec(), initialScale = 0.85f))
+                                    .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.85f))
+                            },
+                            label = "template_sort_icon",
+                        ) { reordering ->
+                            if (reordering) {
+                                Icon(
+                                    painter = painterResource(R.drawable.check_24px),
+                                    contentDescription = stringResource(R.string.template_cd_sort_done),
+                                    tint = scheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            } else {
+                                Icon(
+                                    painter = painterResource(R.drawable.swap_vert_24px),
+                                    contentDescription = stringResource(R.string.template_cd_sort),
+                                    tint = colors.ink,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
                 }
             }
-        } else {
-            null
+            trailingAction != null -> {
+                { trailingAction() }
+            }
+            else -> null
         },
     )
 }
