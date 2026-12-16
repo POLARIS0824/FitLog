@@ -10,7 +10,7 @@ description: "Jetpack Compose 设计速查：明确颜色、阴影、圆角、�
 - **同一层级控件必须视觉一致**：例如顶栏左右圆形按钮同层，禁止一侧有框/有阴影、一侧裸奔。
 - **分格卡内不框套框**：白卡内部行间仅使用 `FitLogDivider()`（`1.dp` `colors.border`）；行内动作组胶囊（`stone` / `primarySoft`）不加边框也不加阴影。
 - **能用实色就不用透明**：拖手统一用实色 `keyMuted`（通过 `FitLogSheetDragHandle`）；全站唯一半透明背景遮罩 Token 为 `scrim`（`colors.ink.copy(alpha = 0.16f)`），仅用于菜单与浮层出现时的 Z 轴景深隔离。
-- **空白页与随记无框落纸**：空白页（无动作时）与日常随记正文直接落在 `paperBg` 暖纸底上，不画多余白卡或边框；顶栏采用自动保存，不设确认钩按钮；底部抽屉不设关闭图标按钮，单选列表项不画外圈圆环也不整行染底色。
+- **随记无框落纸**：日常随记正文直接落在 `paperBg` 暖纸底上，不画多余白卡或边框；顶栏采用自动保存，不设确认钩按钮；底部抽屉不设关闭图标按钮，单选列表项不画外圈圆环也不整行染底色。
 
 ---
 
@@ -119,11 +119,12 @@ description: "Jetpack Compose 设计速查：明确颜色、阴影、圆角、�
 - **顶栏（自动保存）**：
   - 一级今日页左侧为返回圆钮紧邻直接落在纸面上的安静日期文本，右侧仅保留单个 `more_horiz` 圆钮，展开 4 项菜单（「更改训练部位」「显示/隐藏心情栏」「查看 Markdown 源码」「删除今日记录」），展开时对应圆钮浮出 `scrim` 之上并带浅蓝激活描边。
   - 二级模板管理页顶栏采用次级标题配右侧 `swap_vert` 排序圆钮；进入排序态后确认圆钮保持纯白柔影底（不加彩色背景，仅图标切为 `onPrimaryContainer` 的 `check`）；列表行左侧 6 点拖拽把手默认隐藏，开启排序时带错峰滑入动画。
-- **空白页（无动作）**：不渲染「今天还没有记录动作」等占位白卡，仅保留顶部「选择今日训练部位 ▾」、轻量无框「+ 添加动作」入口与直接可写的空白日记纸面。
+- **空训练状态与休息日状态（无动作）**：两者保持一致的无卡片落纸结构。顶部 `DocumentTitle`（空态显示灰淡色「今日尚未安排训练」，休息日显示炭黑色「休息与恢复日」），紧跟一行双胶囊操作条（左为 `colors.primary` + `FitLogShadow.PrimaryBlue` 实心主胶囊「选择训练部位 / 添加第一项动作」或「改选训练部位」，右为 `colors.surface` + `FitLogShadow.FloatingPill` 浮起白胶囊「设为休息日」或「取消休息日」），下方接 `FitLogDivider()` 直接衔接无框日常随记纸面。
 - **心情栏与左滑删除**：心情栏位于动作卡与随记正文之间（3 枚 `32.dp` 胶囊 + 右侧纯图标 `tune` 圆钮），由顶栏更多菜单控制显隐；左滑删除从第 1px 起恒定露出 `colorScheme.error` 实色底配 `onError` 白色垃圾桶渐进绘制动效。
 - **动作切换弹出菜单（方案 3）**：点击键盘左上角纯文字动作胶囊（无箭头图标）时，全屏压暗 `scrim`，仅让纯白菜单（`16.dp` 圆角）与纯白触发胶囊（带浅蓝激活描边）以 `4.dp` 间距共同浮出遮罩之上。菜单内仅列动作名，已选定项无底色、加粗 `ink` 字配右侧 `onPrimaryContainer` 对勾（禁止整行染蓝），仅滑动暂选时显示内嵌 `stone` 胶囊。
 - **共享元素重量菜单**：点击模板行内重量胶囊（`总重量` / `单边重量` / `自重`）时，原胶囊隐去，纯白菜单（`16.dp` 圆角）从原胶囊位置原地变形展开，并按当前选中项自动对齐第 1/2/3 行的纵向位置与展开原点，支持按住滑动松手即选。
 - **Bottom Sheet（底部抽屉）**：统一使用暖纸底（`colors.paperBg`）承载纯白柔影卡（`FitLogCard`），**不设右上角关闭图标按钮**（通过点击遮罩或手势下滑关闭）；单选列表项统一无外圈圆环、无行底色，仅用沉稳炭黑或深蓝文字配右侧 `onPrimaryContainer` 对勾指示选中；新建/添加类抽屉采用「顶部单输入框白卡 + 实时推荐列表 + 底部全圆角主按钮」；自定义入口与抽屉操作优先使用纯图标表达。
+- **确认弹窗（极简分格居中弹窗）**：统一使用 `FitLogDialog` / `FitLogConfirmDialog`，纯白容器（`colors.surface`、`16.dp` 圆角、`FitLogShadow.Popover`）配 `scrim` 浅遮罩；关闭平台默认弹窗宽（`usePlatformDefaultWidth = false`），按宿主窗口宽自适应计算宽度（双侧保留 `40.dp` 边距，紧凑屏钳制在 `248.dp`–`296.dp`，`600.dp+` 宽屏上限 `320.dp`，极窄分屏兜底 `windowWidth - 32.dp`）；标题（`titleMediumEmphasized` + `colors.ink`）与正文（`bodyMedium` + `colors.inkSub`）居中排版，底部用 `FitLogDivider()` 分隔操作区，不使用药丸按钮。2 项操作采用等宽横向两分格（中间 `1.dp` 竖向 `colors.border` 分隔）；3 项及以上采用全宽纵向分格（行间 `FitLogDivider()`）。操作字色按 `FitLogDialogActionTone` 语义区分：常规 `colors.ink`、弱化取消 `colors.inkSub`、强调 `colorScheme.onPrimaryContainer`（SemiBold）、危险 `colorScheme.error`（SemiBold）。
 - **触控微交互**：按键与胶囊按下时产生 `0.95` 缩放反馈；所有过渡与进出场曲线统一使用 `MaterialTheme.motionScheme.*Spec()`。
 
 ---
@@ -140,6 +141,9 @@ description: "Jetpack Compose 设计速查：明确颜色、阴影、圆角、�
 | `FitLogDivider` | `core/ui/components/FitLogSurface.kt` | 白卡内部 `1.dp` 行间分割线。 |
 | `FitLogModalBottomSheet` | `core/ui/components/FitLogBottomSheet.kt` | 所有底部抽屉（统一 `paperBg` 暖纸底、拖手、`scrim` 遮罩，无关闭按钮）。 |
 | `FitLogSheetHeader` | `core/ui/components/FitLogBottomSheet.kt` | 抽屉顶栏（标题 + 可选纯图标动作槽，不放关闭按钮）。 |
+| `FitLogDialog` / `FitLogConfirmDialog` | `core/ui/components/FitLogConfirmDialog.kt` | 全站居中极简分格弹窗（支持双操作横向分格与多操作纵向分格，统一 4 档语义字色）。 |
+| `FitLogTextField` / `FitLogSearchField` / `FitLogInputHelperRow` | `core/ui/components/FitLogTextField.kt` | 单行白卡输入框（恒定 48dp、过滤控制字符）、带清除与失焦的搜索框，以及表单计数/内联报错辅助行。 |
+| `SwipeToDeleteRow` / `DeletionUndoSnackbar` | `core/ui/components/SwipeToDeleteRow.kt`、`DeletionUndoBar.kt` | 统一左滑删除手势壳（支持 `enabled` 开关，排序态可禁用）与底部删除撤销提示条。 |
 | `FitLogPopoverHost` / `FitLogPopoverAnchor` | `core/ui/components/FitLogPopoverHost.kt`、`FitLogPopoverMenu.kt` | 全屏遮罩弹出菜单与按住滑动选择交互。 |
 | `FitLogErrorBanner` | `core/ui/components/FitLogErrorBanner.kt` | 错误提示横幅与操作按钮。 |
 | `FitLogLoadingIndicator` / `FitLogLoadingPage` | `core/ui/components/FitLogLoading.kt` | 延迟显现的加载指示器与整页加载态。 |
