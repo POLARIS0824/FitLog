@@ -15,7 +15,7 @@ import com.example.fitlog.core.model.TrainingFocus
 import com.example.fitlog.core.model.TrainingTemplate
 import com.example.fitlog.core.model.TrainingTemplateId
 import com.example.fitlog.core.model.WeightMode
-import com.example.fitlog.core.model.normalizeLookupKey
+import com.example.fitlog.core.model.findByTag
 import java.time.LocalDate
 
 enum class EntryField {
@@ -258,24 +258,15 @@ data class TodayUiState(
     val activeLoadMode: WeightMode
         get() = activeGroup?.let { WeightMode.fromLoad(it.load) } ?: WeightMode.TOTAL
 
-    private fun findTemplateByTag(tag: String): TrainingTemplate? {
-        val key = normalizeLookupKey(tag)
-        if (key.isEmpty()) return null
-        return templates.firstOrNull { normalizeLookupKey(it.name) == key }
-            ?: templates.firstOrNull { template ->
-                template.aliases.any { normalizeLookupKey(it) == key }
-            }
-    }
-
     val activeTemplate: TrainingTemplate?
         get() {
             val tag = draft.focus?.tag?.takeIf { it.isNotBlank() && !draft.isRestDay } ?: return null
-            return findTemplateByTag(tag)
+            return templates.findByTag(tag)
         }
 
     fun exercisesForFocus(focus: TrainingFocus?): List<ExerciseDefinition> {
         val tag = focus?.tag?.takeIf { it.isNotBlank() && !focus.isRestDay } ?: return emptyList()
-        val template = findTemplateByTag(tag) ?: return emptyList()
+        val template = templates.findByTag(tag) ?: return emptyList()
         val byId = catalog.associateBy { it.id }
         return template.exerciseIds.mapNotNull { byId[it] }
     }

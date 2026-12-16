@@ -5,6 +5,7 @@ import com.example.fitlog.core.markdown.DiaryMarkdownParser
 import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.DiaryDraft
 import com.example.fitlog.core.model.DiaryFileEntry
+import com.example.fitlog.core.model.DiarySummary
 import com.example.fitlog.core.model.ExerciseEntry
 import com.example.fitlog.core.model.Vault
 import com.example.fitlog.core.model.normalizeLookupKey
@@ -63,6 +64,47 @@ class DiaryFileStore {
             }
             .sortedByDescending { it.date.iso }
             .toList()
+    }
+
+    suspend fun listDiarySummaries(vault: Vault): List<DiarySummary> = withContext(Dispatchers.IO) {
+        val root = File(vault.rootPath)
+        if (!root.isDirectory) return@withContext emptyList()
+        root.listFiles()
+            .orEmpty()
+            .asSequence()
+            .filter { it.isFile && it.length() > 0L }
+            .mapNotNull { file ->
+                val date = DiaryDate.fromFileName(file.name) ?: return@mapNotNull null
+                val raw = try {
+                    file.readText(Charsets.UTF_8)
+                } catch (_: FileNotFoundException) {
+                    return@mapNotNull null
+                } catch (_: NoSuchFileException) {
+                    return@mapNotNull null
+                }
+                if (raw.isBlank()) return@mapNotNull null
+                val draft = DiaryMarkdownParser.parse(date = date, raw = raw)
+                DiarySummary(
+                    date = date,
+                    focus = draft.focus,
+                    exerciseCount = draft.exercises.size,
+                    isRestDay = draft.isRestDay,
+                    hasNote = draft.note.isNotBlank(),
+                )
+            }
+            .sortedByDescending { it.date.iso }
+            .toList()
+    }
+
+    suspend fun deleteDiary(vault: Vault, date: DiaryDate): Boolean {
+        val deleted = VaultWriteCoordinator.write(vault) {
+            val file = diaryFile(vault, date)
+            if (file.isFile) file.delete() else false
+        }
+        if (deleted) {
+            _changes.tryEmit(DiaryChangeEvent(canonicalVaultKey(vault), date))
+        }
+        return deleted
     }
 
     suspend fun readRaw(vault: Vault, date: DiaryDate): String? = withContext(Dispatchers.IO) {

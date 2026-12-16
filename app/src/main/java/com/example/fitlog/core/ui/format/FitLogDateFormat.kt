@@ -21,19 +21,19 @@ fun formatDisplayDate(date: DiaryDate): String {
             DayOfWeek.SUNDAY -> R.string.weekday_sun
         },
     )
-    val month = formatMonth(localDate.monthValue)
+    val month = formatMonthLabel(localDate.monthValue)
     return stringResource(R.string.today_date_format, weekday, month, localDate.dayOfMonth)
 }
 
 @Composable
 fun formatMonthDay(date: DiaryDate): String {
     val localDate = runCatching { LocalDate.parse(date.iso) }.getOrNull() ?: return date.iso
-    val month = formatMonth(localDate.monthValue)
+    val month = formatMonthLabel(localDate.monthValue)
     return stringResource(R.string.today_month_day_format, month, localDate.dayOfMonth)
 }
 
 @Composable
-private fun formatMonth(monthValue: Int): String = stringResource(
+fun formatMonthLabel(monthValue: Int): String = stringResource(
     when (monthValue) {
         1 -> R.string.month_1
         2 -> R.string.month_2

@@ -15,3 +15,12 @@ data class TrainingTemplate(
     val exerciseIds: List<ExerciseId> = emptyList(),
     val aliases: List<String> = emptyList(),
 )
+
+fun List<TrainingTemplate>.findByTag(tag: String): TrainingTemplate? {
+    val key = normalizeLookupKey(tag)
+    if (key.isEmpty()) return null
+    return firstOrNull { normalizeLookupKey(it.name) == key }
+        ?: firstOrNull { template ->
+            template.aliases.any { normalizeLookupKey(it) == key }
+        }
+}
