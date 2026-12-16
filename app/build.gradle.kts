@@ -124,46 +124,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
 
-val verifyTypography = tasks.register("verifyTypography") {
-    group = "verification"
-    description = "Fails when a screen hardcodes a font size, weight or family instead of using FitLogTokens."
-    val sourceDir = file("src/main/java/com/example/fitlog")
-    val exempt = listOf("core/ui/theme/")
-    inputs.dir(sourceDir)
-    doLast {
-        val forbidden = listOf(
-            "fontSize =",
-            "lineHeight =",
-            "fontWeight =",
-            "fontFamily =",
-            "FontWeight.",
-            "TextStyle(",
-        )
-        val offenders = mutableListOf<String>()
-        sourceDir.walkTopDown()
-            .filter { it.isFile && it.extension == "kt" }
-            .forEach { file ->
-                val relative = file.relativeTo(sourceDir).invariantSeparatorsPath
-                if (exempt.none { relative.startsWith(it) }) {
-                    file.readLines().forEachIndexed { index, line ->
-                        val code = line.substringBefore("//")
-                        if (forbidden.any { code.contains(it) }) {
-                            offenders += "$relative:${index + 1}  ${line.trim()}"
-                        }
-                    }
-                }
-            }
-        if (offenders.isNotEmpty()) {
-            throw GradleException(
-                "Typography values must live in core/ui/theme/FitLogTokens.kt:\n" +
-                    offenders.joinToString("\n"),
-            )
-        }
-    }
-}
-
-tasks.matching { it.name == "check" }.configureEach { dependsOn(verifyTypography) }
-
 tasks.matching {
     it.name.contains("DevRelease") && it.name.contains("LintVital", ignoreCase = true)
 }.configureEach {

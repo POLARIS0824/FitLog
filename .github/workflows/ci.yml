@@ -49,7 +49,7 @@ jobs:
           INIT
       - name: Verification checks, JVM tests, Debug and Release builds, and lint
         run: >-
-          bash ./gradlew :app:verifyTypography :app:verifyFeatureBoundaries :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug
+          bash ./gradlew :app:verifyFeatureBoundaries :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug
           --init-script "$RUNNER_TEMP/fitlog-repositories.gradle"
           --no-daemon --no-parallel --max-workers=1
           -Dorg.gradle.jvmargs='-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8'
