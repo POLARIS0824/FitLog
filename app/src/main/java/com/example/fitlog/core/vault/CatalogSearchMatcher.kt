@@ -77,6 +77,7 @@ object CatalogSearchMatcher {
         if (tokens.isEmpty()) return 0
         val searchableFields = buildList {
             add(template.name)
+            addAll(template.aliases)
             addAll(template.keywords)
             template.muscleGroups.forEach { addMuscleTerms(it) }
         }
@@ -87,9 +88,11 @@ object CatalogSearchMatcher {
             template.name.equals(fullQuery, ignoreCase = true) -> 0
             template.name.startsWith(fullQuery, ignoreCase = true) -> 1
             template.name.contains(fullQuery, ignoreCase = true) -> 2
-            template.keywords.any { it.equals(fullQuery, ignoreCase = true) || it.startsWith(fullQuery, ignoreCase = true) } -> 3
-            template.keywords.any { it.contains(fullQuery, ignoreCase = true) } -> 4
-            else -> 5
+            template.aliases.any { it.equals(fullQuery, ignoreCase = true) || it.startsWith(fullQuery, ignoreCase = true) } -> 3
+            template.aliases.any { it.contains(fullQuery, ignoreCase = true) } -> 4
+            template.keywords.any { it.equals(fullQuery, ignoreCase = true) || it.startsWith(fullQuery, ignoreCase = true) } -> 5
+            template.keywords.any { it.contains(fullQuery, ignoreCase = true) } -> 6
+            else -> 7
         }
     }
 

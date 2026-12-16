@@ -1,11 +1,16 @@
 package com.example.fitlog.core.vault
 
 import com.example.fitlog.core.markdown.DiaryMarkdownFormatter
+import com.example.fitlog.core.markdown.DiaryMarkdownParser
 import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.DiaryDraft
 import com.example.fitlog.core.model.DiaryFileEntry
+import com.example.fitlog.core.model.ExerciseEntry
 import com.example.fitlog.core.model.Vault
+import com.example.fitlog.core.model.normalizeLookupKey
 import java.io.File
+import java.io.FileNotFoundException
+import java.nio.file.NoSuchFileException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -18,6 +23,13 @@ import kotlinx.coroutines.withContext
 data class DiaryChangeEvent(
     val vaultKey: String,
     val date: DiaryDate,
+)
+
+data class DiarySaveResult(
+    val file: File?,
+    val content: String?,
+    val mergedExternalChange: Boolean,
+    val conflictExternalContent: String? = null,
 )
 
 class DiaryFileStore {
@@ -56,7 +68,13 @@ class DiaryFileStore {
     suspend fun readRaw(vault: Vault, date: DiaryDate): String? = withContext(Dispatchers.IO) {
         val file = diaryFile(vault, date)
         if (!file.isFile) return@withContext null
-        file.readText(Charsets.UTF_8)
+        try {
+            file.readText(Charsets.UTF_8)
+        } catch (_: FileNotFoundException) {
+            null
+        } catch (_: NoSuchFileException) {
+            null
+        }
     }
 
     suspend fun writeAtomic(vault: Vault, date: DiaryDate, content: String): File =
@@ -135,6 +153,90 @@ class DiaryFileStore {
         return result
     }
 
+    suspend fun saveOrClearDraftChecked(
+        vault: Vault,
+        draft: DiaryDraft,
+        expectedExistingContent: String?,
+        forceOverwrite: Boolean = false,
+        onBeforeEmit: ((DiarySaveResult) -> Unit)? = null,
+    ): DiarySaveResult {
+        var changed = false
+        val result = VaultWriteCoordinator.write(vault) {
+            val file = diaryFile(vault, draft.date)
+            val existing = if (file.isFile) file.readText(Charsets.UTF_8) else null
+            val hasExternalChange = existing != null && existing != expectedExistingContent
+            if (hasExternalChange) {
+                val diskDraft = DiaryMarkdownParser.parse(draft.date, existing)
+                val hasManagedConflict = if (forceOverwrite) {
+                    false
+                } else {
+                    val baseDraft = expectedExistingContent?.let {
+                        DiaryMarkdownParser.parse(draft.date, it)
+                    }
+                    hasManagedSectionChanged(baseDraft, diskDraft)
+                }
+                if (hasManagedConflict) {
+                    DiarySaveResult(
+                        file = file,
+                        content = expectedExistingContent,
+                        mergedExternalChange = false,
+                        conflictExternalContent = existing,
+                    )
+                } else {
+                    val rebasedDraft = draft.copy(
+                        exercises = rebaseExerciseSourceLines(draft.exercises, diskDraft.exercises),
+                        extraTags = diskDraft.extraTags,
+                        extraFrontmatterLines = diskDraft.extraFrontmatterLines,
+                        preservedExternalLines = diskDraft.preservedExternalLines,
+                        sourceMarkdown = existing,
+                    )
+                    val patched = DiaryMarkdownFormatter.patchIntoExisting(existing, rebasedDraft)
+                    val finalContent = if (patched.isNotBlank() && patched != existing) {
+                        changed = true
+                        writeTextAtomically(file, patched)
+                        patched
+                    } else {
+                        existing
+                    }
+                    DiarySaveResult(
+                        file = file,
+                        content = finalContent,
+                        mergedExternalChange = true,
+                        conflictExternalContent = null,
+                    )
+                }
+            } else {
+                val formatted = DiaryMarkdownFormatter.formatDraft(draft)
+                if (formatted.isBlank()) {
+                    if (file.isFile) {
+                        file.delete()
+                        changed = true
+                    }
+                    DiarySaveResult(
+                        file = null,
+                        content = null,
+                        mergedExternalChange = false,
+                    )
+                } else {
+                    if (existing != formatted) {
+                        changed = true
+                        writeTextAtomically(file, formatted)
+                    }
+                    DiarySaveResult(
+                        file = file,
+                        content = formatted,
+                        mergedExternalChange = false,
+                    )
+                }
+            }
+        }
+        onBeforeEmit?.invoke(result)
+        if (changed) {
+            _changes.tryEmit(DiaryChangeEvent(canonicalVaultKey(vault), draft.date))
+        }
+        return result
+    }
+
     suspend fun appendReview(
         vault: Vault,
         targetDate: DiaryDate,
@@ -159,8 +261,83 @@ class DiaryFileStore {
         return saved
     }
 
+    private fun hasManagedSectionChanged(
+        baseDraft: DiaryDraft?,
+        diskDraft: DiaryDraft,
+    ): Boolean {
+        if (baseDraft == null) {
+            return diskDraft.focus != null ||
+                diskDraft.mood != null ||
+                diskDraft.note.isNotBlank() ||
+                diskDraft.exercises.isNotEmpty()
+        }
+        if (baseDraft.focus != diskDraft.focus ||
+            baseDraft.mood != diskDraft.mood ||
+            baseDraft.note != diskDraft.note ||
+            baseDraft.exercises.size != diskDraft.exercises.size
+        ) {
+            return true
+        }
+        for (i in baseDraft.exercises.indices) {
+            val baseEntry = baseDraft.exercises[i]
+            val diskEntry = diskDraft.exercises[i]
+            if (baseEntry.canonicalName != diskEntry.canonicalName ||
+                baseEntry.groups != diskEntry.groups
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
     private fun diaryFile(vault: Vault, date: DiaryDate): File =
         File(vault.rootPath, "${date.iso}$MARKDOWN_SUFFIX")
+
+    private fun rebaseExerciseSourceLines(
+        draftExercises: List<ExerciseEntry>,
+        diskExercises: List<ExerciseEntry>,
+    ): List<ExerciseEntry> {
+        val usedDiskIndices = HashSet<Int>()
+        val alignedLineIndices = arrayOfNulls<Int>(draftExercises.size)
+
+        for (i in draftExercises.indices) {
+            val entry = draftExercises[i]
+            val entryKey = normalizeLookupKey(entry.displayName)
+            val matchIdx = diskExercises.indices.firstOrNull { diskIdx ->
+                diskIdx !in usedDiskIndices &&
+                    diskExercises[diskIdx].sourceLineIndex != null &&
+                    normalizeLookupKey(diskExercises[diskIdx].displayName) == entryKey &&
+                    diskExercises[diskIdx].groups == entry.groups
+            }
+            if (matchIdx != null) {
+                usedDiskIndices += matchIdx
+                alignedLineIndices[i] = diskExercises[matchIdx].sourceLineIndex
+            }
+        }
+
+        for (i in draftExercises.indices) {
+            if (alignedLineIndices[i] != null) continue
+            val entry = draftExercises[i]
+            val displayKey = normalizeLookupKey(entry.displayName)
+            val canonicalKey = normalizeLookupKey(entry.canonicalName)
+            val matchIdx = diskExercises.indices.firstOrNull { diskIdx ->
+                if (diskIdx in usedDiskIndices || diskExercises[diskIdx].sourceLineIndex == null) {
+                    false
+                } else {
+                    val diskKey = normalizeLookupKey(diskExercises[diskIdx].displayName)
+                    diskKey == displayKey || diskKey == canonicalKey
+                }
+            }
+            if (matchIdx != null) {
+                usedDiskIndices += matchIdx
+                alignedLineIndices[i] = diskExercises[matchIdx].sourceLineIndex
+            }
+        }
+
+        return draftExercises.mapIndexed { index, entry ->
+            entry.copy(sourceLineIndex = alignedLineIndices[index])
+        }
+    }
 
     private fun extractPreview(raw: String): String {
         val collected = mutableListOf<String>()
