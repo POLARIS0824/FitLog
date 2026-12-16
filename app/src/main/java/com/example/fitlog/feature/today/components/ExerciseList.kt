@@ -40,10 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -67,6 +63,7 @@ import com.example.fitlog.core.ui.components.FitLogCard
 import com.example.fitlog.core.ui.components.FitLogCardActionRow
 import com.example.fitlog.core.ui.components.FitLogDivider
 import com.example.fitlog.core.ui.components.SwipeToDeleteRow
+import com.example.fitlog.core.ui.components.fitLogLeadingAccentBar
 import com.example.fitlog.core.ui.format.aggregateDisplayCapsules
 import com.example.fitlog.core.ui.format.formatLoadLabel
 import com.example.fitlog.core.ui.format.formatSameLoadCapsule
@@ -142,7 +139,6 @@ private fun ExerciseRowContent(
     val colors = FitLogTokens.colors
     val motion = MaterialTheme.motionScheme
     val displayCapsules = remember(entry.groups) { aggregateDisplayCapsules(entry.groups) }
-    val indicatorPath = remember { Path() }
     val activeTransition = updateTransition(
         targetState = isActive,
         label = "exercise_row_active",
@@ -162,35 +158,11 @@ private fun ExerciseRowContent(
         modifier = Modifier
             .fillMaxWidth()
             .background(colors.surface)
-            .drawWithContent {
-                drawContent()
-                val alpha = indicatorAlpha.value.coerceIn(0f, 1f)
-                val scaleY = indicatorScaleY.value.coerceIn(0f, 1f)
-                if (alpha > 0f && scaleY > 0f) {
-                    val barWidth = 3.dp.toPx()
-                    val verticalInset = 12.dp.toPx()
-                    val baseHeight = (size.height - verticalInset * 2f).coerceAtLeast(0f)
-                    val barHeight = baseHeight * scaleY
-                    val top = (size.height - barHeight) / 2f
-                    val corner = CornerRadius(2.dp.toPx())
-                    indicatorPath.rewind()
-                    indicatorPath.addRoundRect(
-                        RoundRect(
-                            left = 0f,
-                            top = top,
-                            right = barWidth,
-                            bottom = top + barHeight,
-                            topRightCornerRadius = corner,
-                            bottomRightCornerRadius = corner,
-                        ),
-                    )
-                    drawPath(
-                        path = indicatorPath,
-                        color = colors.primary,
-                        alpha = alpha,
-                    )
-                }
-            }
+            .fitLogLeadingAccentBar(
+                color = colors.primary,
+                alpha = { indicatorAlpha.value },
+                scaleY = { indicatorScaleY.value },
+            )
             .toggleable(
                 value = isActive,
                 onValueChange = { onSelectExercise() },

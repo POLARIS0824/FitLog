@@ -25,11 +25,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.fitlog.R
 import com.example.fitlog.core.ui.theme.FitLogShadow
@@ -172,6 +177,46 @@ fun FitLogDivider(modifier: Modifier = Modifier) {
         thickness = 1.dp,
         color = FitLogTokens.colors.border,
     )
+}
+
+fun Modifier.fitLogLeadingAccentBar(
+    color: Color,
+    alpha: () -> Float = { 1f },
+    scaleY: () -> Float = { 1f },
+    barWidth: Dp = 3.dp,
+    verticalInset: Dp = 12.dp,
+    cornerRadius: Dp = 2.dp,
+): Modifier {
+    val path = Path()
+    return drawWithContent {
+        drawContent()
+        val resolvedAlpha = alpha().coerceIn(0f, 1f)
+        val resolvedScaleY = scaleY().coerceIn(0f, 1f)
+        if (resolvedAlpha > 0f && resolvedScaleY > 0f) {
+            val widthPx = barWidth.toPx()
+            val insetPx = verticalInset.toPx()
+            val baseHeight = (size.height - insetPx * 2f).coerceAtLeast(0f)
+            val barHeight = baseHeight * resolvedScaleY
+            val top = (size.height - barHeight) / 2f
+            val corner = CornerRadius(cornerRadius.toPx())
+            path.rewind()
+            path.addRoundRect(
+                RoundRect(
+                    left = 0f,
+                    top = top,
+                    right = widthPx,
+                    bottom = top + barHeight,
+                    topRightCornerRadius = corner,
+                    bottomRightCornerRadius = corner,
+                ),
+            )
+            drawPath(
+                path = path,
+                color = color,
+                alpha = resolvedAlpha,
+            )
+        }
+    }
 }
 
 @Preview(name = "FitLogSurface - 基础原语", showBackground = true)
