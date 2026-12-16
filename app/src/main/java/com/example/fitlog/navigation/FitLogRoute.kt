@@ -13,7 +13,10 @@ sealed interface FitLogRoute : NavKey {
     data object Onboarding : FitLogRoute
 
     @Serializable
-    data object Today : FitLogRoute
+    data object Home : FitLogRoute
+
+    @Serializable
+    data class Today(val dateIso: String? = null) : FitLogRoute
 
     @Serializable
     data object TemplateList : FitLogRoute
@@ -27,7 +30,7 @@ internal fun VaultStatus.rootRoute(hasSavedTemplates: Boolean? = null): FitLogRo
     VaultStatus.None, is VaultStatus.Unavailable -> FitLogRoute.VaultSetup
     is VaultStatus.Ready -> when (hasSavedTemplates) {
         null -> null
-        true -> FitLogRoute.Today
+        true -> FitLogRoute.Home
         false -> FitLogRoute.Onboarding
     }
 }

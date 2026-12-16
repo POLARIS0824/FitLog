@@ -35,7 +35,7 @@ class FitLogRouteTest {
             VaultStatus.Ready(vault).rootRoute(hasSavedTemplates = false),
         )
         assertEquals(
-            FitLogRoute.Today,
+            FitLogRoute.Home,
             VaultStatus.Ready(vault).rootRoute(hasSavedTemplates = true),
         )
     }

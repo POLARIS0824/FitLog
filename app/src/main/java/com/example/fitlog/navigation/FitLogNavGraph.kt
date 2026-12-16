@@ -1,5 +1,7 @@
 package com.example.fitlog.navigation
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
@@ -10,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -35,10 +38,14 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.compose.NavigationBackHandler
 import com.example.fitlog.FitLogApp
 import com.example.fitlog.LaunchGate
+import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.TrainingTemplateId
 import com.example.fitlog.core.ui.components.FitLogLoadingPage
+import com.example.fitlog.core.ui.components.LocalFitLogSharedTransitionScope
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.vault.VaultStatus
+import com.example.fitlog.feature.home.HomeRoute
+import com.example.fitlog.feature.home.HomeViewModel
 import com.example.fitlog.feature.onboarding.OnboardingRoute
 import com.example.fitlog.feature.onboarding.OnboardingViewModel
 import com.example.fitlog.feature.template.TemplateEditRoute
@@ -49,7 +56,9 @@ import com.example.fitlog.feature.today.TodayRoute
 import com.example.fitlog.feature.today.TodayViewModel
 import com.example.fitlog.feature.vault.VaultSetupRoute
 import com.example.fitlog.feature.vault.VaultSetupViewModel
+import java.time.LocalDate
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun FitLogNavGraph(
     app: FitLogApp,
@@ -100,11 +109,11 @@ fun FitLogNavGraph(
                 backStack.clear()
                 backStack.add(FitLogRoute.Onboarding)
             }
-            root == FitLogRoute.Today &&
+            root == FitLogRoute.Home &&
                 backStack.size == 1 &&
                 backStack.firstOrNull() == FitLogRoute.VaultSetup -> {
                 backStack.clear()
-                backStack.add(FitLogRoute.Today)
+                backStack.add(FitLogRoute.Home)
             }
         }
     }
@@ -159,12 +168,12 @@ fun FitLogNavGraph(
                                 backStack.clear()
                                 backStack.add(FitLogRoute.Onboarding)
                             }
-                            backStack.size > 1 && backStack.firstOrNull() == FitLogRoute.Today -> {
+                            backStack.size > 1 && backStack.firstOrNull() == FitLogRoute.Home -> {
                                 backStack.removeLastOrNull()
                             }
-                            backStack.lastOrNull() != FitLogRoute.Today -> {
+                            backStack.lastOrNull() != FitLogRoute.Home -> {
                                 backStack.clear()
-                                backStack.add(FitLogRoute.Today)
+                                backStack.add(FitLogRoute.Home)
                             }
                         }
                     },
@@ -186,22 +195,48 @@ fun FitLogNavGraph(
                     onCompleted = {
                         readyVault?.let { templateCheck = it.rootPath to true }
                         backStack.clear()
-                        backStack.add(FitLogRoute.Today)
+                        backStack.add(FitLogRoute.Home)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            entry<FitLogRoute.Home>(
+                clazzContentKey = { "home/${readyVault?.id?.value.orEmpty()}" },
+                metadata = fadeMetadata,
+            ) {
+                HomeRoute(
+                    viewModel = viewModel(
+                        factory = HomeViewModel.factory(
+                            app.vaults,
+                            app.diaryFiles,
+                            app.trainingTemplates,
+                        ),
+                    ),
+                    onOpenDiary = { date ->
+                        pushRoute(FitLogRoute.Today(date.iso))
+                    },
+                    onOpenToday = {
+                        pushRoute(FitLogRoute.Today())
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
             entry<FitLogRoute.Today>(
-                clazzContentKey = { "today/${readyVault?.id?.value.orEmpty()}" },
+                clazzContentKey = { route ->
+                    "today/${readyVault?.id?.value.orEmpty()}/${route.dateIso ?: "current"}"
+                },
                 metadata = fadeMetadata,
-            ) {
+            ) { route ->
+                val targetDate = route.dateIso?.let { DiaryDate.parseOrNull(it) }
+                    ?: DiaryDate(LocalDate.now().toString())
                 TodayRoute(
                     viewModel = viewModel(
                         factory = TodayViewModel.factory(
-                            app.vaults,
-                            app.diaryFiles,
-                            app.exerciseCatalog,
-                            app.trainingTemplates,
+                            vaults = app.vaults,
+                            diaryFileStore = app.diaryFiles,
+                            exerciseCatalogStore = app.exerciseCatalog,
+                            trainingTemplateStore = app.trainingTemplates,
+                            targetDate = targetDate,
                         ),
                     ),
                     onChangeVault = { pushRoute(FitLogRoute.VaultSetup) },
@@ -209,6 +244,7 @@ fun FitLogNavGraph(
                     onEditTemplate = { templateId ->
                         pushRoute(FitLogRoute.TemplateEdit(templateId.value))
                     },
+                    onBack = onBack,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -267,49 +303,55 @@ fun FitLogNavGraph(
     )
 
     val directionMultiplier = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
-    NavDisplay(
-        sceneState = sceneState,
-        navigationEventState = sceneBackState,
+    SharedTransitionLayout(
         modifier = modifier
             .fillMaxSize()
             .background(FitLogTokens.colors.paperBg),
-        transitionSpec = {
-            slideInHorizontally(
-                animationSpec = motion.defaultSpatialSpec(),
-                initialOffsetX = { directionMultiplier * it },
-            ) togetherWith (
-                slideOutHorizontally(
-                    animationSpec = motion.defaultSpatialSpec(),
-                    targetOffsetX = { directionMultiplier * -it / 4 },
-                ) + fadeOut(motion.defaultEffectsSpec())
+    ) {
+        CompositionLocalProvider(LocalFitLogSharedTransitionScope provides this) {
+            NavDisplay(
+                sceneState = sceneState,
+                navigationEventState = sceneBackState,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    slideInHorizontally(
+                        animationSpec = motion.defaultSpatialSpec(),
+                        initialOffsetX = { directionMultiplier * it },
+                    ) togetherWith (
+                        slideOutHorizontally(
+                            animationSpec = motion.defaultSpatialSpec(),
+                            targetOffsetX = { directionMultiplier * -it / 4 },
+                        ) + fadeOut(motion.defaultEffectsSpec())
+                    )
+                },
+                popTransitionSpec = {
+                    (
+                        slideInHorizontally(
+                            animationSpec = motion.defaultSpatialSpec(),
+                            initialOffsetX = { directionMultiplier * -it / 4 },
+                        ) + fadeIn(motion.defaultEffectsSpec())
+                    ) togetherWith slideOutHorizontally(
+                        animationSpec = motion.defaultSpatialSpec(),
+                        targetOffsetX = { directionMultiplier * it },
+                    )
+                },
+                predictivePopTransitionSpec = {
+                    (
+                        slideInHorizontally(
+                            animationSpec = motion.defaultSpatialSpec(),
+                            initialOffsetX = { directionMultiplier * -it / 4 },
+                        ) + fadeIn(motion.defaultEffectsSpec())
+                    ) togetherWith (
+                        slideOutHorizontally(
+                            animationSpec = motion.defaultSpatialSpec(),
+                            targetOffsetX = { directionMultiplier * it },
+                        ) + scaleOut(
+                            targetScale = 0.92f,
+                            animationSpec = motion.defaultSpatialSpec(),
+                        )
+                    )
+                },
             )
-        },
-        popTransitionSpec = {
-            (
-                slideInHorizontally(
-                    animationSpec = motion.defaultSpatialSpec(),
-                    initialOffsetX = { directionMultiplier * -it / 4 },
-                ) + fadeIn(motion.defaultEffectsSpec())
-            ) togetherWith slideOutHorizontally(
-                animationSpec = motion.defaultSpatialSpec(),
-                targetOffsetX = { directionMultiplier * it },
-            )
-        },
-        predictivePopTransitionSpec = {
-            (
-                slideInHorizontally(
-                    animationSpec = motion.defaultSpatialSpec(),
-                    initialOffsetX = { directionMultiplier * -it / 4 },
-                ) + fadeIn(motion.defaultEffectsSpec())
-            ) togetherWith (
-                slideOutHorizontally(
-                    animationSpec = motion.defaultSpatialSpec(),
-                    targetOffsetX = { directionMultiplier * it },
-                ) + scaleOut(
-                    targetScale = 0.92f,
-                    animationSpec = motion.defaultSpatialSpec(),
-                )
-            )
-        },
-    )
+        }
+    }
 }
