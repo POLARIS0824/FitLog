@@ -13,4 +13,5 @@ data class TrainingTemplate(
     val muscleGroups: List<MuscleGroup> = emptyList(),
     val keywords: List<String> = emptyList(),
     val exerciseIds: List<ExerciseId> = emptyList(),
+    val aliases: List<String> = emptyList(),
 )
