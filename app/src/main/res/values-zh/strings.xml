@@ -42,6 +42,24 @@
     <string name="common_retry">重试</string>
     <string name="common_custom">自定义</string>
 
+    <string name="home_title">训练日志</string>
+    <string name="home_section_this_week">本周</string>
+    <string name="home_section_last_week">上周</string>
+    <string name="home_section_year_month">%1$d年%2$s</string>
+    <string name="home_badge_exercises">%1$d 动作</string>
+    <string name="home_badge_rest_day">休息日</string>
+    <string name="home_fallback_daily_note">日常随记</string>
+    <string name="home_empty_title">还没有训练日志</string>
+    <string name="home_empty_subtitle">记录今天的训练或随记，第一条日志会出现在这里。</string>
+    <string name="home_empty_action">开始今日训练</string>
+    <string name="home_cd_calendar">日历</string>
+    <string name="home_cd_search">搜索</string>
+    <string name="home_cd_new_log">打开今日日志</string>
+    <string name="home_cd_delete_diary">删除 %1$s</string>
+    <string name="home_confirm_delete_title">删除这条训练日志？</string>
+    <string name="home_confirm_delete_message">将删除 %1$s 的全部记录，此操作不可撤销。</string>
+    <string name="home_error_generic">加载训练日志失败，请重试</string>
+
     <string name="weekday_mon">周一</string>
     <string name="weekday_tue">周二</string>
     <string name="weekday_wed">周三</string>

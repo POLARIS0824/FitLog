@@ -42,6 +42,24 @@
     <string name="common_retry">Retry</string>
     <string name="common_custom">Custom</string>
 
+    <string name="home_title">Training log</string>
+    <string name="home_section_this_week">This week</string>
+    <string name="home_section_last_week">Last week</string>
+    <string name="home_section_year_month">%2$s %1$d</string>
+    <string name="home_badge_exercises">%1$d exercises</string>
+    <string name="home_badge_rest_day">Rest day</string>
+    <string name="home_fallback_daily_note">Daily note</string>
+    <string name="home_empty_title">No training logs yet</string>
+    <string name="home_empty_subtitle">Start today\'s workout or jot down a note to create your first entry.</string>
+    <string name="home_empty_action">Start today\'s log</string>
+    <string name="home_cd_calendar">Calendar</string>
+    <string name="home_cd_search">Search</string>
+    <string name="home_cd_new_log">Open today\'s log</string>
+    <string name="home_cd_delete_diary">Delete %1$s</string>
+    <string name="home_confirm_delete_title">Delete this training log?</string>
+    <string name="home_confirm_delete_message">This will delete the record for %1$s and cannot be undone.</string>
+    <string name="home_error_generic">Could not load training logs. Please try again</string>
+
     <string name="weekday_mon">Mon</string>
     <string name="weekday_tue">Tue</string>
     <string name="weekday_wed">Wed</string>
