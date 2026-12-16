@@ -14,9 +14,14 @@ fun DocumentTitle(
     focus: TrainingFocus?,
     onOpenFocusPicker: () -> Unit,
     modifier: Modifier = Modifier,
+    templateName: String? = null,
 ) {
     val colors = FitLogTokens.colors
-    val titleText = focus?.displayName() ?: stringResource(R.string.today_pick_focus)
+    val titleText = when {
+        focus == null -> stringResource(R.string.today_pick_focus)
+        focus.isRestDay -> stringResource(R.string.today_rest_title)
+        else -> templateName ?: focus.displayName()
+    }
 
     FitLogDocumentTitle(
         text = titleText,

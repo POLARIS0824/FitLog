@@ -51,7 +51,9 @@ fun TodayTopBar(
     onOpenFocusPicker: () -> Unit,
     onManageTemplates: () -> Unit,
     onViewMarkdown: () -> Unit,
+    onDeleteRecord: () -> Unit,
     modifier: Modifier = Modifier,
+    canEdit: Boolean = true,
     initialMenuExpanded: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -60,15 +62,11 @@ fun TodayTopBar(
     val handleAction: (TodayMoreAction) -> Unit = { action ->
         menuExpanded = false
         when (action) {
-            TodayMoreAction.ChangeFocus -> onOpenFocusPicker()
+            TodayMoreAction.ChangeFocus -> if (canEdit) onOpenFocusPicker()
             TodayMoreAction.ManageTemplates -> onManageTemplates()
-            TodayMoreAction.ToggleMoodBar -> {
-                // TODO: toggle mood bar visibility
-            }
-            TodayMoreAction.ViewMarkdown -> onViewMarkdown()
-            TodayMoreAction.DeleteRecord -> {
-                // TODO: open delete confirmation dialog
-            }
+            TodayMoreAction.ToggleMoodBar -> Unit
+            TodayMoreAction.ViewMarkdown -> if (canEdit) onViewMarkdown()
+            TodayMoreAction.DeleteRecord -> if (canEdit) onDeleteRecord()
         }
     }
 
@@ -114,33 +112,37 @@ fun TodayTopBar(
                     }
                 },
             ) {
-                FitLogPopoverMenuItem(
-                    key = TodayMoreAction.ChangeFocus,
-                    label = stringResource(R.string.today_menu_change_focus),
-                    onClick = { handleAction(TodayMoreAction.ChangeFocus) },
-                )
+                if (canEdit) {
+                    FitLogPopoverMenuItem(
+                        key = TodayMoreAction.ChangeFocus,
+                        label = stringResource(R.string.today_menu_change_focus),
+                        onClick = { handleAction(TodayMoreAction.ChangeFocus) },
+                    )
+                }
                 FitLogPopoverMenuItem(
                     key = TodayMoreAction.ManageTemplates,
                     label = stringResource(R.string.template_manage_title),
                     onClick = { handleAction(TodayMoreAction.ManageTemplates) },
                 )
-                FitLogPopoverMenuItem(
-                    key = TodayMoreAction.ToggleMoodBar,
-                    label = stringResource(R.string.today_menu_toggle_mood),
-                    onClick = { handleAction(TodayMoreAction.ToggleMoodBar) },
-                )
-                FitLogPopoverMenuItem(
-                    key = TodayMoreAction.ViewMarkdown,
-                    label = stringResource(R.string.today_menu_view_markdown),
-                    onClick = { handleAction(TodayMoreAction.ViewMarkdown) },
-                )
-                FitLogDivider(modifier = Modifier.padding(vertical = 4.dp))
-                FitLogPopoverMenuItem(
-                    key = TodayMoreAction.DeleteRecord,
-                    label = stringResource(R.string.today_menu_delete_record),
-                    tone = FitLogPopoverItemTone.Danger,
-                    onClick = { handleAction(TodayMoreAction.DeleteRecord) },
-                )
+                if (canEdit) {
+                    FitLogPopoverMenuItem(
+                        key = TodayMoreAction.ToggleMoodBar,
+                        label = stringResource(R.string.today_menu_toggle_mood),
+                        onClick = { handleAction(TodayMoreAction.ToggleMoodBar) },
+                    )
+                    FitLogPopoverMenuItem(
+                        key = TodayMoreAction.ViewMarkdown,
+                        label = stringResource(R.string.today_menu_view_markdown),
+                        onClick = { handleAction(TodayMoreAction.ViewMarkdown) },
+                    )
+                    FitLogDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    FitLogPopoverMenuItem(
+                        key = TodayMoreAction.DeleteRecord,
+                        label = stringResource(R.string.today_menu_delete_record),
+                        tone = FitLogPopoverItemTone.Danger,
+                        onClick = { handleAction(TodayMoreAction.DeleteRecord) },
+                    )
+                }
             }
         },
     )
@@ -160,6 +162,7 @@ private fun TodayTopBarExpandedPreview() {
                     onOpenFocusPicker = {},
                     onManageTemplates = {},
                     onViewMarkdown = {},
+                    onDeleteRecord = {},
                     initialMenuExpanded = true,
                 )
                 DocumentTitle(
@@ -191,6 +194,7 @@ private fun TodayTopBarDarkExpandedPreview() {
                         onOpenFocusPicker = {},
                         onManageTemplates = {},
                         onViewMarkdown = {},
+                        onDeleteRecord = {},
                         initialMenuExpanded = true,
                     )
                     DocumentTitle(

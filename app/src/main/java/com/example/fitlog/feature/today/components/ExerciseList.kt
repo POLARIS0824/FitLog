@@ -66,6 +66,7 @@ import com.example.fitlog.core.model.WeightUnit
 import com.example.fitlog.core.ui.components.FitLogCard
 import com.example.fitlog.core.ui.components.FitLogCardActionRow
 import com.example.fitlog.core.ui.components.FitLogDivider
+import com.example.fitlog.core.ui.components.SwipeToDeleteRow
 import com.example.fitlog.core.ui.format.aggregateDisplayCapsules
 import com.example.fitlog.core.ui.format.formatLoadLabel
 import com.example.fitlog.core.ui.format.formatSameLoadCapsule

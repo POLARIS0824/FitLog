@@ -3,16 +3,12 @@ package com.example.fitlog.feature.today
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -25,21 +21,15 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -49,27 +39,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.node.ModifierNodeElement
-import androidx.compose.ui.node.requireDensity
-import androidx.compose.ui.node.requireLayoutCoordinates
-import androidx.compose.ui.platform.InspectorInfo
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.relocation.BringIntoViewModifierNode
-import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -86,7 +64,11 @@ import com.example.fitlog.core.model.SetGroup
 import com.example.fitlog.core.model.TrainingFocus
 import com.example.fitlog.core.model.TrainingTemplateId
 import com.example.fitlog.core.model.WeightBasis
-import com.example.fitlog.core.model.WeightMode
+import com.example.fitlog.core.ui.components.DeletionUndoSnackbar
+import com.example.fitlog.core.ui.components.FitLogConfirmDialog
+import com.example.fitlog.core.ui.components.FitLogDialog
+import com.example.fitlog.core.ui.components.FitLogDialogAction
+import com.example.fitlog.core.ui.components.FitLogDialogActionTone
 import com.example.fitlog.core.ui.components.FitLogErrorBanner
 import com.example.fitlog.core.ui.components.FitLogErrorBannerAction
 import com.example.fitlog.core.ui.components.FitLogLoadingPage
@@ -95,9 +77,10 @@ import com.example.fitlog.core.ui.components.PageMaxWidth
 import com.example.fitlog.core.ui.components.fitLogTopBarProgressiveBlur
 import com.example.fitlog.core.ui.components.rememberFitLogPopoverHostState
 import com.example.fitlog.core.ui.components.rememberTopBarBlurRadius
+import com.example.fitlog.core.ui.format.displayName
+import com.example.fitlog.core.ui.format.formatMonthDay
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
-import com.example.fitlog.feature.today.components.DeletionUndoSnackbar
 import com.example.fitlog.feature.today.components.DocumentTitle
 import com.example.fitlog.feature.today.components.EmptyWorkoutCard
 import com.example.fitlog.feature.today.components.ExerciseDatabaseCard
@@ -107,10 +90,6 @@ import com.example.fitlog.feature.today.components.NoteArea
 import com.example.fitlog.feature.today.components.QuickKeyboard
 import com.example.fitlog.feature.today.components.RestDayCard
 import com.example.fitlog.feature.today.components.TodayTopBar
-import kotlin.math.hypot
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
 fun TodayRoute(
@@ -155,7 +134,7 @@ fun TodayRoute(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class, FlowPreview::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TodayScreen(
     state: TodayUiState,
@@ -168,52 +147,15 @@ private fun TodayScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val density = LocalDensity.current
     val isImeVisible = WindowInsets.isImeVisible
     val activeExerciseAnchor = remember { BringIntoViewAnchor() }
     val addButtonAnchor = remember { BringIntoViewAnchor() }
     val noteCardAnchor = remember { BringIntoViewAnchor() }
 
     var isNoteFocused by remember { mutableStateOf(false) }
-    val wasImeVisible = remember { BooleanHolder(isImeVisible) }
     val scrollViewportHeightPx = remember { mutableIntStateOf(0) }
-    val isUserDragging = remember { BooleanHolder(false) }
 
     val activeEditor = state.activeEditor
-    val isFocusPickerOpen = state.overlay == TodayOverlay.FocusPicker
-    var pendingPreviewFocus by remember(state.overlay) {
-        mutableStateOf(state.draft.focus)
-    }
-    val previewDraft = remember(state.draft, state.catalog, state.templates, isFocusPickerOpen, pendingPreviewFocus) {
-        if (!isFocusPickerOpen || pendingPreviewFocus == null) {
-            state.draft
-        } else {
-            val previewFocus = pendingPreviewFocus!!
-            if (previewFocus.isRestDay) {
-                state.draft.copy(focus = previewFocus)
-            } else {
-                val importDefs = state.exercisesForFocus(previewFocus)
-                val shouldPreviewImport = importDefs.isNotEmpty() &&
-                    (previewFocus != state.draft.focus || state.draft.exercises.isEmpty())
-                if (shouldPreviewImport) {
-                    state.draft.copy(
-                        focus = previewFocus,
-                        exercises = importDefs.map { def ->
-                            def.toDefaultEntry().copy(localId = "preview_${def.id.value}")
-                        },
-                    )
-                } else {
-                    state.draft.copy(focus = previewFocus)
-                }
-            }
-        }
-    }
-    val previewDayBodyMode = when {
-        previewDraft.isRestDay -> DayBodyMode.RestDay
-        previewDraft.exercises.isNotEmpty() -> DayBodyMode.Exercises
-        previewDraft.focus == null -> DayBodyMode.PickFocus
-        else -> DayBodyMode.EmptyWorkout
-    }
     val suggestedExercises = remember(state.catalog, state.templates, state.draft.focus, state.draft.isRestDay) {
         state.suggestedExercises
     }
@@ -235,7 +177,6 @@ private fun TodayScreen(
 
     val latestIsKeyboardVisible by rememberUpdatedState(state.isKeyboardVisible)
     val latestIsNoteFocused by rememberUpdatedState(isNoteFocused)
-    val latestIsImeVisible by rememberUpdatedState(isImeVisible)
     val latestOnAction by rememberUpdatedState(onAction)
 
     val pendingDeletion = state.pendingDeletion
@@ -262,112 +203,29 @@ private fun TodayScreen(
         focusManager.clearFocus(force = true)
         keyboardController?.hide()
     }
+    val latestClearTextInputFocus by rememberUpdatedState(clearTextInputFocus)
 
-    // Mutual exclusion: opening QuickKeyboard clears text focus and hides system IME.
-    SideEffect(state.isKeyboardVisible) {
-        if (state.isKeyboardVisible) {
-            clearTextInputFocus()
-        }
-    }
+    TodayInputExclusionEffects(
+        isKeyboardVisible = state.isKeyboardVisible,
+        overlay = state.overlay,
+        isImeVisible = isImeVisible,
+        isNoteFocused = isNoteFocused,
+        onClearTextInputFocus = clearTextInputFocus,
+        onClearFocusOnly = { focusManager.clearFocus(force = true) },
+        onDismissKeyboard = { onAction(TodayAction.DismissKeyboard) },
+    )
 
-    // Opening any overlay clears background note focus.
-    SideEffect(state.overlay) {
-        if (state.overlay !is TodayOverlay.None) {
-            if (isNoteFocused) {
-                clearTextInputFocus()
-            }
-        }
-    }
-
-    // Sync with system IME visibility:
-    // - IME opening dismisses QuickKeyboard (mutual exclusion)
-    // - IME closing clears note focus so the cursor does not remain stuck
-    SideEffect(isImeVisible) {
-        if (isImeVisible && !wasImeVisible.value) {
-            if (state.isKeyboardVisible && (isNoteFocused || state.overlay !is TodayOverlay.None)) {
-                onAction(TodayAction.DismissKeyboard)
-            }
-        } else if (!isImeVisible && wasImeVisible.value) {
-            if (isNoteFocused) {
-                focusManager.clearFocus(force = true)
-            }
-        }
-        wasImeVisible.value = isImeVisible
-    }
-
-    LaunchedEffect(scrollState) {
-        val dragInteractions = mutableListOf<DragInteraction.Start>()
-        scrollState.interactionSource.interactions.collect { interaction ->
-            when (interaction) {
-                is DragInteraction.Start -> dragInteractions.add(interaction)
-                is DragInteraction.Stop -> dragInteractions.remove(interaction.start)
-                is DragInteraction.Cancel -> dragInteractions.remove(interaction.start)
-            }
-            isUserDragging.value = dragInteractions.isNotEmpty()
-        }
-    }
-
-    // Unified scroll-into-view for both QuickKeyboard and system IME with 12.dp bottom clearance.
-    val clearancePx = with(density) { KeyboardClearanceDp.toPx() }
-    LaunchedEffect(
-        scrollTarget,
-        activeEditor?.exerciseId,
-        state.draft.exercises.size,
-    ) {
-        if (scrollTarget == ScrollIntoViewTarget.None) return@LaunchedEffect
-        if (scrollTarget == ScrollIntoViewTarget.DailyNoteCard) {
-            // Follow IME viewport shrinking frame-by-frame without debounce so the entire note
-            // card + 12.dp clearance rises in a single smooth motion instead of two separate lifts.
-            var lastViewportHeight = scrollViewportHeightPx.intValue
-            var lastCardHeight = noteCardAnchor.heightPx
-            snapshotFlow {
-                Triple(
-                    scrollViewportHeightPx.intValue,
-                    latestIsImeVisible,
-                    noteCardAnchor.heightPx,
-                )
-            }
-                .distinctUntilChanged()
-                .collect { (viewportHeight, imeVisible, cardHeight) ->
-                    val viewportShrank = viewportHeight in 1 until lastViewportHeight
-                    val cardGrew = cardHeight > lastCardHeight && lastCardHeight > 0
-                    lastViewportHeight = viewportHeight
-                    lastCardHeight = cardHeight
-
-                    if (!imeVisible || isUserDragging.value) return@collect
-
-                    if (viewportShrank) {
-                        val targetScroll = scrollState.maxValue
-                        if (scrollState.value < targetScroll) {
-                            scrollState.scrollTo(targetScroll)
-                        }
-                    } else if (cardGrew) {
-                        noteCardAnchor.bringIntoView(clearancePx)
-                    }
-                }
-        } else {
-            val anchor = when (scrollTarget) {
-                ScrollIntoViewTarget.ActiveExercise -> activeExerciseAnchor
-                ScrollIntoViewTarget.AddExerciseButton -> addButtonAnchor
-                ScrollIntoViewTarget.DailyNoteCard,
-                ScrollIntoViewTarget.None,
-                -> null
-            } ?: return@LaunchedEffect
-            snapshotFlow {
-                Pair(
-                    scrollViewportHeightPx.intValue,
-                    anchor.heightPx,
-                )
-            }
-                .distinctUntilChanged()
-                .debounce(60L)
-                .collect {
-                    if (!scrollState.isScrollInProgress) {
-                        anchor.bringIntoView(clearancePx)
-                    }
-                }
-        }
-    }
+    TodayInputScrollEffects(
+        scrollState = scrollState,
+        scrollTarget = scrollTarget,
+        activeExerciseId = activeEditor?.exerciseId,
+        exerciseCount = state.draft.exercises.size,
+        isImeVisible = isImeVisible,
+        scrollViewportHeightPx = { scrollViewportHeightPx.intValue },
+        activeExerciseAnchor = activeExerciseAnchor,
+        addButtonAnchor = addButtonAnchor,
+        noteCardAnchor = noteCardAnchor,
+    )
 
     val isScrolled by remember(scrollState) {
         derivedStateOf { scrollState.value > 0 }
@@ -397,7 +255,8 @@ private fun TodayScreen(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 TodayTopBar(
-                    date = previewDraft.date,
+                    date = state.draft.date,
+                    canEdit = state.loadState is TodayLoadState.Ready,
                     onBack = {
                         clearTextInputFocus()
                         onAction(TodayAction.Back)
@@ -414,6 +273,10 @@ private fun TodayScreen(
                         clearTextInputFocus()
                         onAction(TodayAction.OpenMarkdownSource)
                     },
+                    onDeleteRecord = {
+                        clearTextInputFocus()
+                        onAction(TodayAction.RequestDeleteTodayRecord)
+                    },
                 )
             },
         ) { innerPadding ->
@@ -421,273 +284,298 @@ private fun TodayScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                if (state.isLoading) {
-                    FitLogLoadingPage(
-                        modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
-                    )
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .widthIn(max = PageMaxWidth)
-                            .fillMaxSize()
-                            .consumeWindowInsets(innerPadding)
-                            .imePadding(),
-                    ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .fitLogTopBarProgressiveBlur(
-                                topBarHeight = innerPadding.calculateTopPadding(),
-                                blurRadius = topBarBlurRadius,
-                            )
-                            .onSizeChanged { scrollViewportHeightPx.intValue = it.height }
-                            .verticalScroll(scrollState)
-                            .padding(top = innerPadding.calculateTopPadding())
-                            .pointerInput(Unit) {
-                                val maxTapSlop = viewConfiguration.touchSlop * 0.5f
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false)
-                                    val downPos = down.position
-                                    val downTime = down.uptimeMillis
-                                    val startScroll = scrollState.value
-                                    var cancelled = down.isConsumed || scrollState.isScrollInProgress
-                                    while (true) {
-                                        val event = awaitPointerEvent(PointerEventPass.Final)
-                                        if (event.changes.size > 1) {
-                                            cancelled = true
-                                        }
-                                        val change = event.changes.firstOrNull { it.id == down.id }
-                                            ?: event.changes.firstOrNull()
-                                            ?: break
-                                        if (change.isConsumed || scrollState.isScrollInProgress || scrollState.value != startScroll) {
-                                            cancelled = true
-                                        }
-                                        val distance = hypot(
-                                            (change.position.x - downPos.x).toDouble(),
-                                            (change.position.y - downPos.y).toDouble(),
-                                        ).toFloat()
-                                        if (distance > maxTapSlop) {
-                                            cancelled = true
-                                        }
-                                        if (!change.pressed) {
-                                            val isShortTap = change.uptimeMillis - downTime < 300L
-                                            if (!cancelled && isShortTap) {
-                                                if (latestIsNoteFocused) {
-                                                    clearTextInputFocus()
-                                                }
-                                                if (latestIsKeyboardVisible) {
-                                                    latestOnAction(TodayAction.DismissKeyboard)
-                                                }
-                                            }
-                                            break
-                                        }
-                                    }
-                                }
-                            }
-                            .then(
-                                if (isImeVisible || state.isKeyboardVisible) {
-                                    Modifier.padding(bottom = KeyboardClearanceDp)
-                                } else {
-                                    Modifier
-                                        .navigationBarsPadding()
-                                        .padding(bottom = 96.dp)
-                                },
-                            ),
-                    ) {
-                        state.error?.let { error ->
-                            val message = when (error) {
-                                TodayError.Generic -> stringResource(R.string.today_error_generic)
-                                is TodayError.Message -> error.text
-                            }
+                when (val loadState = state.loadState) {
+                    TodayLoadState.Loading -> {
+                        FitLogLoadingPage(
+                            modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
+                        )
+                    }
+                    is TodayLoadState.Error -> {
+                        val message = when (val error = loadState.error) {
+                            TodayError.Generic -> stringResource(R.string.today_error_generic)
+                            is TodayError.Message -> error.text
+                        }
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = PageMaxWidth)
+                                .fillMaxSize()
+                                .padding(top = innerPadding.calculateTopPadding())
+                                .padding(horizontal = 16.dp, vertical = 16.dp)
+                                .navigationBarsPadding(),
+                        ) {
                             FitLogErrorBanner(
                                 message = message,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                                 actions = {
                                     FitLogErrorBannerAction(
-                                        label = stringResource(R.string.common_dismiss),
-                                        onClick = { onAction(TodayAction.ClearError) },
+                                        label = stringResource(R.string.common_retry),
+                                        onClick = { onAction(TodayAction.RetryLoad) },
                                     )
                                 },
                             )
                         }
+                    }
+                    is TodayLoadState.Ready -> {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = PageMaxWidth)
+                                .fillMaxSize()
+                                .consumeWindowInsets(innerPadding)
+                                .imePadding(),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .fitLogTopBarProgressiveBlur(
+                                        topBarHeight = innerPadding.calculateTopPadding(),
+                                        blurRadius = topBarBlurRadius,
+                                    )
+                                    .onSizeChanged { scrollViewportHeightPx.intValue = it.height }
+                                    .verticalScroll(scrollState)
+                                    .padding(top = innerPadding.calculateTopPadding())
+                                    .dismissInputOnBackgroundTap(
+                                        scrollState = scrollState,
+                                        shouldDismissNote = { latestIsNoteFocused },
+                                        shouldDismissKeyboard = { latestIsKeyboardVisible },
+                                        onDismissNote = { latestClearTextInputFocus() },
+                                        onDismissKeyboard = { latestOnAction(TodayAction.DismissKeyboard) },
+                                    )
+                                    .then(
+                                        if (isImeVisible || state.isKeyboardVisible) {
+                                            Modifier.padding(bottom = KeyboardClearanceDp)
+                                        } else {
+                                            Modifier
+                                                .navigationBarsPadding()
+                                                .padding(bottom = 96.dp)
+                                        },
+                                    ),
+                            ) {
+                                state.error?.let { error ->
+                                    val message = when (error) {
+                                        TodayError.Generic -> stringResource(R.string.today_error_generic)
+                                        is TodayError.Message -> error.text
+                                    }
+                                    FitLogErrorBanner(
+                                        message = message,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                        actions = {
+                                            FitLogErrorBannerAction(
+                                                label = stringResource(R.string.common_dismiss),
+                                                onClick = { onAction(TodayAction.ClearError) },
+                                            )
+                                        },
+                                    )
+                                }
 
-                        DocumentTitle(
-                            focus = previewDraft.focus,
-                            onOpenFocusPicker = {
-                                clearTextInputFocus()
-                                onAction(TodayAction.OpenFocusPicker)
-                            },
-                        )
+                                if (state.hasExternalConflict) {
+                                    FitLogErrorBanner(
+                                        message = stringResource(R.string.today_external_conflict_message),
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                        actions = {
+                                            FitLogErrorBannerAction(
+                                                label = stringResource(R.string.today_external_conflict_reload),
+                                                onClick = { onAction(TodayAction.ReloadExternalConflict) },
+                                            )
+                                            FitLogErrorBannerAction(
+                                                label = stringResource(R.string.today_external_conflict_overwrite),
+                                                onClick = { onAction(TodayAction.ForceOverwriteConflict) },
+                                            )
+                                        },
+                                    )
+                                }
 
-                        AnimatedContent(
-                            targetState = previewDayBodyMode,
-                            transitionSpec = {
-                                fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
-                            },
-                            label = "day_body",
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        ) { mode ->
-                            when (mode) {
-                                DayBodyMode.RestDay -> RestDayCard(
-                                    onSwitchToTraining = {
-                                        clearTextInputFocus()
-                                        onAction(TodayAction.SwitchFromRestToTraining)
-                                    },
-                                )
-                                DayBodyMode.PickFocus -> EmptyWorkoutCard(
-                                    needsFocus = true,
-                                    onPrimaryAction = {
+                                DocumentTitle(
+                                    focus = loadState.draft.focus,
+                                    templateName = state.activeTemplate?.name,
+                                    onOpenFocusPicker = {
                                         clearTextInputFocus()
                                         onAction(TodayAction.OpenFocusPicker)
                                     },
-                                    onSetRestDay = {
-                                        clearTextInputFocus()
-                                        onAction(TodayAction.SetRestDay)
-                                    },
                                 )
-                                DayBodyMode.EmptyWorkout -> EmptyWorkoutCard(
-                                    needsFocus = false,
-                                    onPrimaryAction = {
-                                        clearTextInputFocus()
-                                        onAction(TodayAction.AddExercise)
-                                    },
-                                    onSetRestDay = {
-                                        clearTextInputFocus()
-                                        onAction(TodayAction.SetRestDay)
-                                    },
-                                )
-                                DayBodyMode.Exercises -> ExerciseDatabaseCard(
-                                    exercises = previewDraft.exercises,
-                                    activeExerciseId = activeEditor?.exerciseId,
-                                    activeGroupIndex = activeEditor?.groupIndex ?: 0,
-                                    onSelectExercise = { localId ->
-                                        clearTextInputFocus()
-                                        onAction(TodayAction.SelectExercise(localId))
-                                    },
-                                    onSelectGroup = { localId, groupIndex ->
-                                        clearTextInputFocus()
-                                        onAction(TodayAction.SelectGroup(localId, groupIndex))
-                                    },
-                                    onRemoveGroup = { localId, groupIndex ->
-                                        onAction(TodayAction.RemoveGroup(localId, groupIndex))
-                                    },
-                                    onDeleteExercise = { localId ->
-                                        onAction(TodayAction.DeleteExercise(localId))
-                                    },
-                                    onAddExercise = {
-                                        clearTextInputFocus()
-                                        onAction(TodayAction.AddExercise)
-                                    },
-                                    activeExerciseModifier = activeExerciseAnchor.modifier(),
-                                    addButtonModifier = addButtonAnchor.modifier(),
-                                )
-                            }
-                        }
 
-                        NoteArea(
-                            text = state.draft.note,
-                            onTextChange = { onAction(TodayAction.UpdateNote(it)) },
-                            onFocusChanged = { focused ->
-                                val wasFocused = isNoteFocused
-                                isNoteFocused = focused
-                                if (focused) {
-                                    if (state.isKeyboardVisible) {
-                                        onAction(TodayAction.DismissKeyboard)
+                                AnimatedContent(
+                                    targetState = loadState.dayBodyMode,
+                                    transitionSpec = {
+                                        fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
+                                    },
+                                    label = "day_body",
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                ) { mode ->
+                                    when (mode) {
+                                        DayBodyMode.RestDay -> RestDayCard(
+                                            onSwitchToTraining = {
+                                                clearTextInputFocus()
+                                                onAction(TodayAction.SwitchFromRestToTraining)
+                                            },
+                                            onCancelRestDay = {
+                                                clearTextInputFocus()
+                                                onAction(TodayAction.ClearRestDay)
+                                            },
+                                        )
+                                        DayBodyMode.PickFocus -> EmptyWorkoutCard(
+                                            needsFocus = true,
+                                            onPrimaryAction = {
+                                                clearTextInputFocus()
+                                                onAction(TodayAction.OpenFocusPicker)
+                                            },
+                                            onSetRestDay = {
+                                                clearTextInputFocus()
+                                                onAction(TodayAction.SetRestDay)
+                                            },
+                                        )
+                                        DayBodyMode.EmptyWorkout -> EmptyWorkoutCard(
+                                            needsFocus = false,
+                                            onPrimaryAction = {
+                                                clearTextInputFocus()
+                                                onAction(TodayAction.AddExercise)
+                                            },
+                                            onSetRestDay = {
+                                                clearTextInputFocus()
+                                                onAction(TodayAction.SetRestDay)
+                                            },
+                                        )
+                                        DayBodyMode.Exercises -> ExerciseDatabaseCard(
+                                            exercises = loadState.draft.exercises,
+                                            activeExerciseId = activeEditor?.exerciseId,
+                                            activeGroupIndex = activeEditor?.groupIndex ?: 0,
+                                            onSelectExercise = { localId ->
+                                                clearTextInputFocus()
+                                                onAction(TodayAction.SelectExercise(localId))
+                                            },
+                                            onSelectGroup = { localId, groupIndex ->
+                                                clearTextInputFocus()
+                                                onAction(TodayAction.SelectGroup(localId, groupIndex))
+                                            },
+                                            onRemoveGroup = { localId, groupIndex ->
+                                                onAction(TodayAction.RemoveGroup(localId, groupIndex))
+                                            },
+                                            onDeleteExercise = { localId ->
+                                                onAction(TodayAction.DeleteExercise(localId))
+                                            },
+                                            onAddExercise = {
+                                                clearTextInputFocus()
+                                                onAction(TodayAction.AddExercise)
+                                            },
+                                            activeExerciseModifier = activeExerciseAnchor.modifier(),
+                                            addButtonModifier = addButtonAnchor.modifier(),
+                                        )
                                     }
-                                } else if (wasFocused) {
-                                    onAction(TodayAction.NoteFocusLost)
                                 }
-                            },
-                            modifier = noteCardAnchor
-                                .modifier()
-                                .expandChildBringIntoView(extraBottom = KeyboardClearanceDp)
-                                .padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                        )
-                    }
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        val snackbarModifier = Modifier
-                            .fillMaxWidth()
-                            .background(undoBarGradient)
-                            .then(
-                                if (state.isKeyboardVisible || isImeVisible) {
-                                    Modifier
-                                } else {
-                                    Modifier.navigationBarsPadding()
-                                },
-                            )
-                        SnackbarHost(
-                            hostState = snackbarHostState,
-                            modifier = snackbarModifier,
-                        ) { snackbarData ->
-                            DeletionUndoSnackbar(
-                                snackbarData = snackbarData,
-                                onDismiss = { latestOnAction(TodayAction.DismissPendingDeletion) },
-                            )
-                        }
-
-                        val activeExercise = state.activeExercise
-                        val activeGroup = state.activeGroup
-                        val currentKeyboardPayload = if (
-                            state.isKeyboardVisible &&
-                            activeEditor != null &&
-                            activeExercise != null &&
-                            activeGroup != null
-                        ) {
-                            QuickKeyboardPayload(
-                                activeExercise = activeExercise,
-                                activeGroup = activeGroup,
-                                activeLoadMode = state.activeLoadMode,
-                                activeField = activeEditor.field,
-                                fieldInputBuffer = activeEditor.input.text,
-                                isExercisePickerOpen = activeEditor.isExercisePickerOpen,
-                            )
-                        } else {
-                            null
-                        }
-                        var cachedKeyboardPayload by remember { mutableStateOf<QuickKeyboardPayload?>(null) }
-                        SideEffect {
-                            if (currentKeyboardPayload != null) {
-                                cachedKeyboardPayload = currentKeyboardPayload
-                            }
-                        }
-                        val displayKeyboardPayload = currentKeyboardPayload ?: cachedKeyboardPayload
-
-                        AnimatedVisibility(
-                            visible = currentKeyboardPayload != null,
-                            enter = fadeIn(motion.defaultEffectsSpec()) + slideInVertically(motion.defaultSpatialSpec()) { it },
-                            exit = fadeOut(motion.fastEffectsSpec()) + slideOutVertically(motion.defaultSpatialSpec()) { it },
-                        ) {
-                            val payload = displayKeyboardPayload
-                            if (payload != null) {
-                                QuickKeyboard(
-                                    activeExercise = payload.activeExercise,
-                                    activeGroup = payload.activeGroup,
-                                    activeLoadMode = payload.activeLoadMode,
-                                    activeField = payload.activeField,
-                                    fieldInputBuffer = payload.fieldInputBuffer,
-                                    isExercisePickerOpen = payload.isExercisePickerOpen,
-                                    suggestedExercises = suggestedExercises,
-                                    onSetExercisePickerOpen = { onAction(TodayAction.SetExercisePickerOpen(it)) },
-                                    onSelectExercise = { onAction(TodayAction.ReplaceActiveExercise(it)) },
-                                    onSelectOtherExercises = { onAction(TodayAction.OpenCurrentTemplateEdit) },
-                                    onSelectLoadMode = { onAction(TodayAction.SelectLoadMode(it)) },
-                                    onFocusField = { onAction(TodayAction.FocusField(it)) },
-                                    onAddSetGroup = { onAction(TodayAction.AddSetGroup) },
-                                    onInputDigit = { onAction(TodayAction.InputDigit(it)) },
-                                    onInputDecimal = { onAction(TodayAction.InputDecimal) },
-                                    onBackspace = { onAction(TodayAction.Backspace) },
-                                    onClearField = { onAction(TodayAction.ClearField) },
-                                    onStepField = { onAction(TodayAction.StepField(it)) },
-                                    onFinish = { onAction(TodayAction.DismissKeyboard) },
+                                NoteArea(
+                                    text = loadState.draft.note,
+                                    onTextChange = { onAction(TodayAction.UpdateNote(it)) },
+                                    onFocusChanged = { focused ->
+                                        val wasFocused = isNoteFocused
+                                        isNoteFocused = focused
+                                        if (focused) {
+                                            if (state.isKeyboardVisible) {
+                                                onAction(TodayAction.DismissKeyboard)
+                                            }
+                                        } else if (wasFocused) {
+                                            onAction(TodayAction.NoteFocusLost)
+                                        }
+                                    },
+                                    modifier = noteCardAnchor
+                                        .modifier()
+                                        .expandChildBringIntoView(extraBottom = KeyboardClearanceDp)
+                                        .padding(start = 16.dp, end = 16.dp, top = 16.dp),
                                 )
                             }
+
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                val snackbarModifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(undoBarGradient)
+                                    .then(
+                                        if (state.isKeyboardVisible || isImeVisible) {
+                                            Modifier
+                                        } else {
+                                            Modifier.navigationBarsPadding()
+                                        },
+                                    )
+                                SnackbarHost(
+                                    hostState = snackbarHostState,
+                                    modifier = snackbarModifier,
+                                ) { snackbarData ->
+                                    DeletionUndoSnackbar(
+                                        snackbarData = snackbarData,
+                                        onDismiss = { latestOnAction(TodayAction.DismissPendingDeletion) },
+                                    )
+                                }
+
+                                val activeExercise = state.activeExercise
+                                val activeGroup = state.activeGroup
+                                val currentKeyboardPayload = if (
+                                    state.isKeyboardVisible &&
+                                    activeEditor != null &&
+                                    activeExercise != null &&
+                                    activeGroup != null
+                                ) {
+                                    QuickKeyboardPayload(
+                                        activeExercise = activeExercise,
+                                        activeGroup = activeGroup,
+                                        activeLoadMode = state.activeLoadMode,
+                                        activeField = activeEditor.field,
+                                        fieldInputBuffer = activeEditor.input.text,
+                                        isExercisePickerOpen = activeEditor.isExercisePickerOpen,
+                                    )
+                                } else {
+                                    null
+                                }
+                                var cachedKeyboardPayload by remember { mutableStateOf<QuickKeyboardPayload?>(null) }
+                                SideEffect {
+                                    if (currentKeyboardPayload != null) {
+                                        cachedKeyboardPayload = currentKeyboardPayload
+                                    }
+                                }
+                                val displayKeyboardPayload = currentKeyboardPayload ?: cachedKeyboardPayload
+
+                                AnimatedVisibility(
+                                    visible = currentKeyboardPayload != null,
+                                    enter = fadeIn(motion.defaultEffectsSpec()) +
+                                        expandVertically(
+                                            animationSpec = motion.defaultSpatialSpec(),
+                                            expandFrom = Alignment.Top,
+                                            clip = false,
+                                        ),
+                                    exit = fadeOut(motion.fastEffectsSpec()) +
+                                        shrinkVertically(
+                                            animationSpec = motion.fastSpatialSpec(),
+                                            shrinkTowards = Alignment.Top,
+                                            clip = false,
+                                        ),
+                                ) {
+                                    val payload = displayKeyboardPayload
+                                    if (payload != null) {
+                                        QuickKeyboard(
+                                            activeExercise = payload.activeExercise,
+                                            activeGroup = payload.activeGroup,
+                                            activeLoadMode = payload.activeLoadMode,
+                                            activeField = payload.activeField,
+                                            fieldInputBuffer = payload.fieldInputBuffer,
+                                            isExercisePickerOpen = payload.isExercisePickerOpen,
+                                            suggestedExercises = suggestedExercises,
+                                            onSetExercisePickerOpen = { onAction(TodayAction.SetExercisePickerOpen(it)) },
+                                            onSelectExercise = { onAction(TodayAction.ReplaceActiveExercise(it)) },
+                                            onSelectOtherExercises = { onAction(TodayAction.OpenCurrentTemplateEdit) },
+                                            onSelectLoadMode = { onAction(TodayAction.SelectLoadMode(it)) },
+                                            onFocusField = { onAction(TodayAction.FocusField(it)) },
+                                            onAddSetGroup = { onAction(TodayAction.AddSetGroup) },
+                                            onInputDigit = { onAction(TodayAction.InputDigit(it)) },
+                                            onInputDecimal = { onAction(TodayAction.InputDecimal) },
+                                            onBackspace = { onAction(TodayAction.Backspace) },
+                                            onClearField = { onAction(TodayAction.ClearField) },
+                                            onStepField = { onAction(TodayAction.StepField(it)) },
+                                            onFinish = { onAction(TodayAction.DismissKeyboard) },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
-                }
                 }
             }
         }
@@ -696,14 +584,16 @@ private fun TodayScreen(
     when (val overlay = state.overlay) {
         TodayOverlay.None -> Unit
         TodayOverlay.FocusPicker -> {
-            val selectedImportCount = remember(state.catalog, state.templates, pendingPreviewFocus) {
-                state.exercisesForFocus(pendingPreviewFocus).size
+            val exerciseCounts = remember(state.catalog, state.templates) {
+                val catalogIds = state.catalog.mapTo(HashSet()) { it.id }
+                state.templates.associate { template ->
+                    template.id to template.exerciseIds.count { it in catalogIds }
+                }
             }
             FocusPickerSheet(
                 templates = state.templates,
-                selectedFocus = pendingPreviewFocus,
-                selectedImportCount = selectedImportCount,
-                onPreviewFocus = { pendingPreviewFocus = it },
+                initialSelectedFocus = state.draft.focus,
+                exerciseCounts = exerciseCounts,
                 onConfirmWithImport = { onAction(TodayAction.ApplyFocusWithImport(it)) },
                 onConfirmWithoutImport = { onAction(TodayAction.ApplyFocusOnly(it)) },
                 onManageTemplates = { onAction(TodayAction.OpenTemplateManagement) },
@@ -718,128 +608,77 @@ private fun TodayScreen(
             )
         }
         is TodayOverlay.ConfirmReplaceExercises -> {
-            AlertDialog(
-                onDismissRequest = { onAction(TodayAction.CloseOverlay) },
-                title = { Text(text = stringResource(R.string.today_confirm_replace_title)) },
-                text = {
-                    Text(
-                        text = stringResource(
-                            R.string.today_confirm_replace_message,
-                            overlay.currentCount,
-                            overlay.importCount,
-                        ),
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = { onAction(TodayAction.ConfirmOverlayAction) }) {
-                        Text(text = stringResource(R.string.today_confirm_replace_action))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { onAction(TodayAction.CloseOverlay) }) {
-                        Text(text = stringResource(R.string.common_cancel))
-                    }
-                },
+            FitLogDialog(
+                title = stringResource(R.string.today_confirm_replace_title),
+                message = stringResource(
+                    R.string.today_confirm_replace_message,
+                    overlay.currentCount,
+                    overlay.targetFocus.displayName(),
+                ),
+                actions = listOf(
+                    FitLogDialogAction(
+                        label = stringResource(R.string.today_confirm_replace_action),
+                        onClick = { onAction(TodayAction.ConfirmOverlayAction) },
+                        tone = FitLogDialogActionTone.DESTRUCTIVE,
+                    ),
+                    FitLogDialogAction(
+                        label = stringResource(R.string.focus_cta_switch_only),
+                        onClick = { onAction(TodayAction.ApplyFocusOnly(overlay.targetFocus)) },
+                        tone = FitLogDialogActionTone.DEFAULT,
+                    ),
+                    FitLogDialogAction(
+                        label = stringResource(R.string.common_cancel),
+                        onClick = { onAction(TodayAction.CloseOverlay) },
+                        tone = FitLogDialogActionTone.MUTED,
+                    ),
+                ),
+                onDismiss = { onAction(TodayAction.CloseOverlay) },
             )
         }
         is TodayOverlay.ConfirmSwitchToRestDay -> {
-            AlertDialog(
-                onDismissRequest = { onAction(TodayAction.CloseOverlay) },
-                title = { Text(text = stringResource(R.string.today_confirm_rest_title)) },
-                text = {
-                    Text(
-                        text = stringResource(
-                            R.string.today_confirm_rest_message,
-                            overlay.currentCount,
-                        ),
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = { onAction(TodayAction.ConfirmOverlayAction) }) {
-                        Text(text = stringResource(R.string.today_confirm_rest_action))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { onAction(TodayAction.CloseOverlay) }) {
-                        Text(text = stringResource(R.string.common_cancel))
-                    }
-                },
+            FitLogConfirmDialog(
+                title = stringResource(R.string.today_confirm_rest_title),
+                message = stringResource(
+                    R.string.today_confirm_rest_message,
+                    overlay.currentCount,
+                ),
+                confirmLabel = stringResource(R.string.today_confirm_rest_action),
+                dismissLabel = stringResource(R.string.common_cancel),
+                onConfirm = { onAction(TodayAction.ConfirmOverlayAction) },
+                onDismiss = { onAction(TodayAction.CloseOverlay) },
+                isDestructive = true,
             )
         }
-    }
-}
-
-@Immutable
-private data class QuickKeyboardPayload(
-    val activeExercise: ExerciseEntry,
-    val activeGroup: SetGroup,
-    val activeLoadMode: WeightMode,
-    val activeField: EntryField,
-    val fieldInputBuffer: String,
-    val isExercisePickerOpen: Boolean,
-)
-
-private class BooleanHolder(var value: Boolean)
-
-private class BringIntoViewAnchor {
-    private val requester = BringIntoViewRequester()
-    private var widthPx: Int = 0
-    private val heightPxState = mutableIntStateOf(0)
-
-    val heightPx: Int
-        get() = heightPxState.intValue
-
-    fun modifier(): Modifier = Modifier
-        .onSizeChanged {
-            widthPx = it.width
-            heightPxState.intValue = it.height
-        }
-        .bringIntoViewRequester(requester)
-
-    suspend fun bringIntoView(extraBottomPx: Float) {
-        requester.bringIntoView(
-            computeBringIntoViewRect(
-                widthPx = widthPx,
-                heightPx = heightPxState.intValue,
-                extraBottomPx = extraBottomPx,
-            ),
-        )
-    }
-}
-
-private fun Modifier.expandChildBringIntoView(extraBottom: Dp): Modifier =
-    this then ExpandChildBringIntoViewElement(extraBottom)
-
-private data class ExpandChildBringIntoViewElement(
-    val extraBottom: Dp,
-) : ModifierNodeElement<ExpandChildBringIntoViewNode>() {
-    override fun create(): ExpandChildBringIntoViewNode =
-        ExpandChildBringIntoViewNode(extraBottom)
-
-    override fun update(node: ExpandChildBringIntoViewNode) {
-        node.extraBottom = extraBottom
-    }
-
-    override fun InspectorInfo.inspectableProperties() {
-        name = "expandChildBringIntoView"
-        properties["extraBottom"] = extraBottom
-    }
-}
-
-private class ExpandChildBringIntoViewNode(
-    var extraBottom: Dp,
-) : Modifier.Node(), BringIntoViewModifierNode {
-    override suspend fun bringIntoView(
-        childCoordinates: LayoutCoordinates,
-        boundsProvider: () -> androidx.compose.ui.geometry.Rect?,
-    ) {
-        val extraBottomPx = with(requireDensity()) { extraBottom.toPx() }
-        bringIntoView {
-            val size = requireLayoutCoordinates().size
-            computeBringIntoViewRect(
-                widthPx = size.width,
-                heightPx = size.height,
-                extraBottomPx = extraBottomPx,
+        is TodayOverlay.ConfirmDeleteTodayRecord -> {
+            val dateLabel = formatMonthDay(state.draft.date)
+            val message = when {
+                overlay.exerciseCount > 0 && overlay.hasNote -> stringResource(
+                    R.string.today_confirm_delete_message_exercises_and_note,
+                    dateLabel,
+                    overlay.exerciseCount,
+                )
+                overlay.exerciseCount > 0 -> stringResource(
+                    R.string.today_confirm_delete_message_exercises,
+                    dateLabel,
+                    overlay.exerciseCount,
+                )
+                overlay.hasNote -> stringResource(
+                    R.string.today_confirm_delete_message_note,
+                    dateLabel,
+                )
+                else -> stringResource(
+                    R.string.today_confirm_delete_message_empty,
+                    dateLabel,
+                )
+            }
+            FitLogConfirmDialog(
+                title = stringResource(R.string.today_confirm_delete_title),
+                message = message,
+                confirmLabel = stringResource(R.string.common_delete),
+                dismissLabel = stringResource(R.string.common_cancel),
+                onConfirm = { onAction(TodayAction.ConfirmOverlayAction) },
+                onDismiss = { onAction(TodayAction.CloseOverlay) },
+                isDestructive = true,
             )
         }
     }
@@ -895,6 +734,7 @@ private fun TodayScreenPreview() {
         TodayScreen(
             state = TodayUiState(
                 isLoading = false,
+                hasLoaded = true,
                 vaultName = "FitLog",
                 draft = DiaryDraft(
                     date = DiaryDate.fromFileName("2026-12-11.md") ?: DiaryDate("2026-12-11"),

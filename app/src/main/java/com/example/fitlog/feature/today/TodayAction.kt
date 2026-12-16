@@ -19,6 +19,7 @@ sealed interface TodayAction {
     data object OpenTemplateManagement : TodayAction
     data object OpenCurrentTemplateEdit : TodayAction
     data object OpenMarkdownSource : TodayAction
+    data object RequestDeleteTodayRecord : TodayAction
     data object CloseOverlay : TodayAction
     data object ConfirmOverlayAction : TodayAction
 
@@ -35,6 +36,7 @@ sealed interface TodayAction {
     data class ApplyFocusOnly(val focus: TrainingFocus) : TodayAction
 
     data object SwitchFromRestToTraining : TodayAction
+    data object ClearRestDay : TodayAction
 
     // Exercises / sets
     data object AddExercise : TodayAction
@@ -89,4 +91,7 @@ sealed interface TodayAction {
     data object NoteFocusLost : TodayAction
     data object ClearNote : TodayAction
     data object ClearError : TodayAction
+    data object RetryLoad : TodayAction
+    data object ReloadExternalConflict : TodayAction
+    data object ForceOverwriteConflict : TodayAction
 }

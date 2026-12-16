@@ -1,22 +1,19 @@
 package com.example.fitlog.feature.today.components
 
 import android.content.res.Configuration
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -24,20 +21,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.fitlog.R
+import com.example.fitlog.core.ui.components.FitLogDivider
+import com.example.fitlog.core.ui.theme.FitLogShadow
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
-
-private val StateCardShape = RoundedCornerShape(16.dp)
+import com.example.fitlog.core.ui.theme.fitLogShadow
+import com.example.fitlog.core.ui.theme.fitLogSurfaceBorder
 
 @Composable
 fun EmptyWorkoutCard(
@@ -46,204 +42,137 @@ fun EmptyWorkoutCard(
     onSetRestDay: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = FitLogTokens.colors
-    val subtitleRes = if (needsFocus) {
-        R.string.today_empty_pick_focus_subtitle
-    } else {
-        R.string.today_empty_has_focus_subtitle
-    }
     val primaryLabelRes = if (needsFocus) {
         R.string.today_empty_pick_focus
     } else {
         R.string.today_empty_add_first
     }
-    val primaryIconRes = if (needsFocus) {
-        R.drawable.tune_24px
-    } else {
-        R.drawable.add_24px
-    }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = StateCardShape,
-        color = colors.surface,
-        border = BorderStroke(1.dp, colors.border),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.today_empty_title),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = colors.ink,
-                )
-                Text(
-                    text = stringResource(subtitleRes),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                    ),
-                    color = colors.inkSub,
-                )
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Button(
-                    onClick = onPrimaryAction,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.primary,
-                        contentColor = Color.White,
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(
-                        defaultElevation = 0.dp,
-                        pressedElevation = 0.dp,
-                    ),
-                    modifier = Modifier.heightIn(min = 42.dp),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(primaryIconRes),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(primaryLabelRes),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                    )
-                }
-
-                Button(
-                    onClick = onSetRestDay,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.stone,
-                        contentColor = colors.ink,
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(
-                        defaultElevation = 0.dp,
-                        pressedElevation = 0.dp,
-                    ),
-                    modifier = Modifier.heightIn(min = 42.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.self_improvement_24px),
-                        contentDescription = null,
-                        tint = colors.inkSub,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.today_empty_set_rest),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    )
-                }
-            }
-        }
-    }
+    DayStateActionStrip(
+        primaryLabel = stringResource(primaryLabelRes),
+        primaryIconRes = R.drawable.add_24px,
+        onPrimaryClick = onPrimaryAction,
+        secondaryLabel = stringResource(R.string.today_empty_set_rest),
+        secondaryIconRes = R.drawable.bedtime_24px,
+        onSecondaryClick = onSetRestDay,
+        modifier = modifier,
+    )
 }
 
 @Composable
 fun RestDayCard(
     onSwitchToTraining: () -> Unit,
+    onCancelRestDay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    DayStateActionStrip(
+        primaryLabel = stringResource(R.string.today_rest_switch_to_train),
+        primaryIconRes = R.drawable.swap_horiz_24px,
+        onPrimaryClick = onSwitchToTraining,
+        secondaryLabel = stringResource(R.string.today_rest_cancel),
+        secondaryIconRes = R.drawable.undo_24px,
+        onSecondaryClick = onCancelRestDay,
+        modifier = modifier,
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DayStateActionStrip(
+    primaryLabel: String,
+    @DrawableRes primaryIconRes: Int,
+    onPrimaryClick: () -> Unit,
+    secondaryLabel: String,
+    @DrawableRes secondaryIconRes: Int,
+    onSecondaryClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = FitLogTokens.colors
+    val scheme = MaterialTheme.colorScheme
+    val pillContentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+    val zeroElevation = ButtonDefaults.buttonElevation(
+        defaultElevation = 0.dp,
+        pressedElevation = 0.dp,
+        focusedElevation = 0.dp,
+        hoveredElevation = 0.dp,
+        disabledElevation = 0.dp,
+    )
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = StateCardShape,
-        color = colors.surface,
-        border = BorderStroke(1.dp, colors.border),
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(
-                        color = colors.primarySoft,
-                        shape = CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
+            Button(
+                onClick = onPrimaryClick,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.primary,
+                    contentColor = scheme.onPrimary,
+                ),
+                elevation = zeroElevation,
+                contentPadding = pillContentPadding,
+                modifier = Modifier.fitLogShadow(
+                    level = FitLogShadow.PrimaryBlue,
+                    shape = CircleShape,
+                ),
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.self_improvement_24px),
+                    painter = painterResource(primaryIconRes),
                     contentDescription = null,
-                    tint = colors.primary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                 )
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = stringResource(R.string.today_rest_title),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = colors.ink,
-                )
-                Text(
-                    text = stringResource(R.string.today_rest_subtitle),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                    ),
-                    color = colors.inkSub,
+                    text = primaryLabel,
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
             Button(
-                onClick = onSwitchToTraining,
+                onClick = onSecondaryClick,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.stone,
+                    containerColor = colors.surface,
                     contentColor = colors.ink,
                 ),
-                elevation = ButtonDefaults.buttonElevation(
-                    defaultElevation = 0.dp,
-                    pressedElevation = 0.dp,
+                border = fitLogSurfaceBorder(),
+                elevation = zeroElevation,
+                contentPadding = pillContentPadding,
+                modifier = Modifier.fitLogShadow(
+                    level = FitLogShadow.FloatingPill,
+                    shape = CircleShape,
                 ),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             ) {
+                Icon(
+                    painter = painterResource(secondaryIconRes),
+                    contentDescription = null,
+                    tint = colors.inkSub,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = stringResource(R.string.today_rest_switch_to_train),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                    ),
+                    text = secondaryLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(18.dp))
+        FitLogDivider()
     }
 }
 
-@Preview(name = "空训练卡片", showBackground = true, locale = "zh-rCN")
+@Preview(name = "空训练状态", showBackground = true, locale = "zh-rCN")
 @Composable
 private fun EmptyWorkoutCardPreview() {
     FitLogTheme {
@@ -258,13 +187,14 @@ private fun EmptyWorkoutCardPreview() {
     }
 }
 
-@Preview(name = "休息日卡片", showBackground = true, locale = "zh-rCN")
+@Preview(name = "休息日状态", showBackground = true, locale = "zh-rCN")
 @Composable
 private fun RestDayCardPreview() {
     FitLogTheme {
         Surface(color = FitLogTokens.colors.paperBg) {
             RestDayCard(
                 onSwitchToTraining = {},
+                onCancelRestDay = {},
                 modifier = Modifier.padding(16.dp),
             )
         }
@@ -272,7 +202,7 @@ private fun RestDayCardPreview() {
 }
 
 @Preview(
-    name = "空训练卡片 - 暗色",
+    name = "空训练状态 - 暗色",
     showBackground = true,
     locale = "zh-rCN",
     uiMode = Configuration.UI_MODE_NIGHT_YES,

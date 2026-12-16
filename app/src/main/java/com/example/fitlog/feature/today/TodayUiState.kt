@@ -15,6 +15,7 @@ import com.example.fitlog.core.model.TrainingFocus
 import com.example.fitlog.core.model.TrainingTemplate
 import com.example.fitlog.core.model.TrainingTemplateId
 import com.example.fitlog.core.model.WeightMode
+import com.example.fitlog.core.model.normalizeLookupKey
 import java.time.LocalDate
 
 enum class EntryField {
@@ -160,6 +161,12 @@ sealed interface TodayOverlay {
     data class ConfirmSwitchToRestDay(
         val currentCount: Int,
     ) : TodayOverlay
+
+    @Immutable
+    data class ConfirmDeleteTodayRecord(
+        val exerciseCount: Int,
+        val hasNote: Boolean,
+    ) : TodayOverlay
 }
 
 @Immutable
@@ -184,8 +191,23 @@ data class PendingExerciseDeletion(
 )
 
 @Immutable
+sealed interface TodayLoadState {
+    data object Loading : TodayLoadState
+
+    @Immutable
+    data class Error(val error: TodayError) : TodayLoadState
+
+    @Immutable
+    data class Ready(
+        val draft: DiaryDraft,
+        val dayBodyMode: DayBodyMode,
+    ) : TodayLoadState
+}
+
+@Immutable
 data class TodayUiState(
     val isLoading: Boolean = true,
+    val hasLoaded: Boolean = false,
     val vaultName: String = "",
     val draft: DiaryDraft = DiaryDraft(date = DiaryDate(LocalDate.now().toString())),
     val catalog: List<ExerciseDefinition> = emptyList(),
@@ -194,6 +216,7 @@ data class TodayUiState(
     val overlay: TodayOverlay = TodayOverlay.None,
     val pendingDeletion: PendingExerciseDeletion? = null,
     val error: TodayError? = null,
+    val hasExternalConflict: Boolean = false,
 ) {
     val activeEditor: QuickEditorState.Active?
         get() = quickEditor as? QuickEditorState.Active
@@ -222,18 +245,37 @@ data class TodayUiState(
             else -> DayBodyMode.EmptyWorkout
         }
 
+    val loadState: TodayLoadState
+        get() = when {
+            isLoading -> TodayLoadState.Loading
+            !hasLoaded && error != null -> TodayLoadState.Error(error)
+            else -> TodayLoadState.Ready(
+                draft = draft,
+                dayBodyMode = dayBodyMode,
+            )
+        }
+
     val activeLoadMode: WeightMode
         get() = activeGroup?.let { WeightMode.fromLoad(it.load) } ?: WeightMode.TOTAL
+
+    private fun findTemplateByTag(tag: String): TrainingTemplate? {
+        val key = normalizeLookupKey(tag)
+        if (key.isEmpty()) return null
+        return templates.firstOrNull { normalizeLookupKey(it.name) == key }
+            ?: templates.firstOrNull { template ->
+                template.aliases.any { normalizeLookupKey(it) == key }
+            }
+    }
 
     val activeTemplate: TrainingTemplate?
         get() {
             val tag = draft.focus?.tag?.takeIf { it.isNotBlank() && !draft.isRestDay } ?: return null
-            return templates.firstOrNull { it.name == tag }
+            return findTemplateByTag(tag)
         }
 
     fun exercisesForFocus(focus: TrainingFocus?): List<ExerciseDefinition> {
         val tag = focus?.tag?.takeIf { it.isNotBlank() && !focus.isRestDay } ?: return emptyList()
-        val template = templates.firstOrNull { it.name == tag } ?: return emptyList()
+        val template = findTemplateByTag(tag) ?: return emptyList()
         val byId = catalog.associateBy { it.id }
         return template.exerciseIds.mapNotNull { byId[it] }
     }

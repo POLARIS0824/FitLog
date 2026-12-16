@@ -1,25 +1,20 @@
 package com.example.fitlog.feature.today.components
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -27,13 +22,17 @@ import androidx.compose.ui.unit.dp
 import com.example.fitlog.R
 import com.example.fitlog.core.model.TrainingFocus
 import com.example.fitlog.core.model.TrainingTemplate
+import com.example.fitlog.core.model.TrainingTemplateId
+import com.example.fitlog.core.model.normalizeLookupKey
 import com.example.fitlog.core.ui.components.FitLogCard
 import com.example.fitlog.core.ui.components.FitLogDivider
 import com.example.fitlog.core.ui.components.FitLogFloatingIconButton
 import com.example.fitlog.core.ui.components.FitLogModalBottomSheet
+import com.example.fitlog.core.ui.components.FitLogPill
 import com.example.fitlog.core.ui.components.FitLogSheetLayout
 import com.example.fitlog.core.ui.components.FitLogSheetOptionRow
 import com.example.fitlog.core.ui.components.FitLogSheetPrimaryButton
+import com.example.fitlog.core.ui.components.FitLogSheetSecondaryButton
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 
@@ -41,14 +40,22 @@ import com.example.fitlog.core.ui.theme.FitLogTokens
 @Composable
 fun FocusPickerSheet(
     templates: List<TrainingTemplate>,
-    selectedFocus: TrainingFocus?,
-    selectedImportCount: Int,
-    onPreviewFocus: (TrainingFocus) -> Unit,
+    initialSelectedFocus: TrainingFocus?,
+    exerciseCounts: Map<TrainingTemplateId, Int>,
     onConfirmWithImport: (TrainingFocus) -> Unit,
     onConfirmWithoutImport: (TrainingFocus) -> Unit,
     onManageTemplates: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var selectedFocus by remember(initialSelectedFocus) {
+        mutableStateOf(initialSelectedFocus)
+    }
+    val selectedImportCount = remember(templates, exerciseCounts, selectedFocus) {
+        val focus = selectedFocus?.takeIf { !it.isRestDay } ?: return@remember 0
+        val matchedTemplate = findMatchingTemplate(templates, focus) ?: return@remember 0
+        exerciseCounts[matchedTemplate.id] ?: 0
+    }
+
     FitLogModalBottomSheet(
         title = stringResource(R.string.focus_picker_title),
         onDismissRequest = onDismiss,
@@ -65,9 +72,22 @@ fun FocusPickerSheet(
         FocusPickerBody(
             templates = templates,
             selectedFocus = selectedFocus,
-            onPreviewFocus = onPreviewFocus,
+            exerciseCounts = exerciseCounts,
+            onSelectFocus = { selectedFocus = it },
         )
     }
+}
+
+private fun findMatchingTemplate(
+    templates: List<TrainingTemplate>,
+    focus: TrainingFocus,
+): TrainingTemplate? {
+    val key = normalizeLookupKey(focus.tag)
+    if (key.isEmpty()) return null
+    return templates.firstOrNull { normalizeLookupKey(it.name) == key }
+        ?: templates.firstOrNull { template ->
+            template.aliases.any { normalizeLookupKey(it) == key }
+        }
 }
 
 @Composable
@@ -86,9 +106,13 @@ private fun FocusPickerHeaderAction(onClick: () -> Unit) {
 private fun FocusPickerBody(
     templates: List<TrainingTemplate>,
     selectedFocus: TrainingFocus?,
-    onPreviewFocus: (TrainingFocus) -> Unit,
+    exerciseCounts: Map<TrainingTemplateId, Int>,
+    onSelectFocus: (TrainingFocus) -> Unit,
 ) {
     val isRestSelected = selectedFocus?.isRestDay == true
+    val selectedTemplateId = selectedFocus
+        ?.takeIf { !it.isRestDay }
+        ?.let { findMatchingTemplate(templates, it)?.id }
 
     Column(
         modifier = Modifier.selectableGroup(),
@@ -103,11 +127,17 @@ private fun FocusPickerBody(
                         }
                         val targetFocus = TrainingFocus.fromTag(template.name)
                             ?: TrainingFocus.Custom(template.name)
-                        val isSelected = selectedFocus?.tag == targetFocus.tag && !isRestSelected
+                        val isSelected = template.id == selectedTemplateId && !isRestSelected
+                        val exerciseCount = exerciseCounts[template.id] ?: 0
                         FitLogSheetOptionRow(
                             label = template.name,
                             selected = isSelected,
-                            onClick = { onPreviewFocus(targetFocus) },
+                            onClick = { onSelectFocus(targetFocus) },
+                            badge = {
+                                FitLogPill(
+                                    text = stringResource(R.string.focus_exercise_count, exerciseCount),
+                                )
+                            },
                         )
                     }
                 }
@@ -118,7 +148,7 @@ private fun FocusPickerBody(
             FitLogSheetOptionRow(
                 label = stringResource(R.string.focus_rest),
                 selected = isRestSelected,
-                onClick = { onPreviewFocus(TrainingFocus.REST) },
+                onClick = { onSelectFocus(TrainingFocus.REST) },
                 leading = {
                     Icon(
                         painter = painterResource(R.drawable.bedtime_24px),
@@ -138,13 +168,11 @@ private fun ColumnScope.SheetActions(
     onConfirmWithImport: (TrainingFocus) -> Unit,
     onConfirmWithoutImport: (TrainingFocus) -> Unit,
 ) {
-    val colors = FitLogTokens.colors
-    val motion = MaterialTheme.motionScheme
     val isRest = selectedFocus?.isRestDay == true
     val canImport = selectedFocus != null && !isRest && selectedImportCount > 0
     val ctaText = when {
         isRest -> stringResource(R.string.focus_cta_switch_rest)
-        canImport -> stringResource(R.string.focus_cta_switch_and_import, selectedImportCount)
+        canImport -> stringResource(R.string.focus_cta_switch_and_import)
         else -> stringResource(R.string.common_done)
     }
 
@@ -172,41 +200,36 @@ private fun ColumnScope.SheetActions(
         },
     )
 
-    val secondaryAlpha by animateFloatAsState(
-        targetValue = if (canImport) 1f else 0f,
-        animationSpec = motion.fastEffectsSpec(),
-        label = "focus_secondary_cta_alpha",
-    )
-
-    TextButton(
+    FitLogSheetSecondaryButton(
+        text = stringResource(R.string.focus_cta_switch_only),
+        visible = canImport,
         onClick = {
-            val target = selectedFocus ?: return@TextButton
-            onConfirmWithoutImport(target)
+            val target = selectedFocus ?: return@FitLogSheetSecondaryButton
+            if (canImport) {
+                onConfirmWithoutImport(target)
+            }
         },
-        enabled = canImport,
-        shape = ButtonDefaults.textShape,
-        colors = ButtonDefaults.textButtonColors(
-            contentColor = colors.inkSub,
-        ),
-        contentPadding = ButtonDefaults.contentPaddingFor(
-            ButtonDefaults.ExtraSmallContainerHeight,
-        ),
-        modifier = Modifier
-            .padding(top = 8.dp)
-            .heightIn(min = ButtonDefaults.ExtraSmallContainerHeight)
-            .graphicsLayer { alpha = secondaryAlpha },
-    ) {
-        Text(
-            text = stringResource(R.string.focus_cta_switch_only),
-            style = MaterialTheme.typography.labelLarge,
-        )
-    }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview(name = "训练主题选择面板")
 @Composable
 private fun FocusPickerSheetPreview() {
+    val sampleTemplates = listOf(
+        TrainingTemplate(
+            id = TrainingTemplateId("chest_triceps"),
+            name = stringResource(R.string.focus_chest_triceps),
+        ),
+        TrainingTemplate(
+            id = TrainingTemplateId("back_biceps"),
+            name = stringResource(R.string.focus_back_biceps),
+        ),
+    )
+    val sampleCounts = mapOf(
+        TrainingTemplateId("chest_triceps") to 4,
+        TrainingTemplateId("back_biceps") to 5,
+    )
     FitLogTheme {
         Surface(
             shape = BottomSheetDefaults.ExpandedShape,
@@ -226,9 +249,10 @@ private fun FocusPickerSheetPreview() {
                 },
             ) {
                 FocusPickerBody(
-                    templates = emptyList(),
+                    templates = sampleTemplates,
                     selectedFocus = TrainingFocus.CHEST_TRICEPS,
-                    onPreviewFocus = {},
+                    exerciseCounts = sampleCounts,
+                    onSelectFocus = {},
                 )
             }
         }
@@ -239,6 +263,20 @@ private fun FocusPickerSheetPreview() {
 @Preview(name = "训练主题选择面板 - 深色")
 @Composable
 private fun FocusPickerSheetDarkPreview() {
+    val sampleTemplates = listOf(
+        TrainingTemplate(
+            id = TrainingTemplateId("chest_triceps"),
+            name = stringResource(R.string.focus_chest_triceps),
+        ),
+        TrainingTemplate(
+            id = TrainingTemplateId("back_biceps"),
+            name = stringResource(R.string.focus_back_biceps),
+        ),
+    )
+    val sampleCounts = mapOf(
+        TrainingTemplateId("chest_triceps") to 4,
+        TrainingTemplateId("back_biceps") to 5,
+    )
     FitLogTheme(darkTheme = true) {
         Surface(
             shape = BottomSheetDefaults.ExpandedShape,
@@ -258,9 +296,10 @@ private fun FocusPickerSheetDarkPreview() {
                 },
             ) {
                 FocusPickerBody(
-                    templates = emptyList(),
+                    templates = sampleTemplates,
                     selectedFocus = TrainingFocus.REST,
-                    onPreviewFocus = {},
+                    exerciseCounts = sampleCounts,
+                    onSelectFocus = {},
                 )
             }
         }

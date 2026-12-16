@@ -152,7 +152,7 @@ class TodayViewModelTest {
         assertFalse(vm.uiState.value.isKeyboardVisible)
 
         vm.switchFromRestToTraining()
-        assertFalse(vm.uiState.value.draft.isRestDay)
+        assertTrue(vm.uiState.value.draft.isRestDay)
         assertEquals(TodayOverlay.FocusPicker, vm.uiState.value.overlay)
 
         vm.applyFocus(TrainingFocus.CHEST_TRICEPS, importExercises = true)
@@ -556,6 +556,39 @@ class TodayViewModelTest {
     }
 
     @Test
+    fun requestDeleteTodayRecord_confirmsAndClearsDraftAndDiskFile() = runBlocking {
+        val vault = vaults.requireCurrentVault()
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.templates.isNotEmpty() }
+
+        vm.onAction(TodayAction.RequestDeleteTodayRecord)
+        assertEquals(TodayOverlay.None, vm.uiState.value.overlay)
+
+        vm.onAction(TodayAction.ApplyFocusWithImport(TrainingFocus.CHEST_TRICEPS))
+        vm.onAction(TodayAction.UpdateNote("今天状态不错"))
+        vm.onAction(TodayAction.NoteFocusLost)
+        val today = vm.uiState.value.draft.date
+        waitUntil { runBlocking { diaryFiles.readRaw(vault, today) != null } }
+
+        vm.onAction(TodayAction.RequestDeleteTodayRecord)
+        assertEquals(
+            TodayOverlay.ConfirmDeleteTodayRecord(
+                exerciseCount = vm.uiState.value.draft.exercises.size,
+                hasNote = true,
+            ),
+            vm.uiState.value.overlay,
+        )
+
+        vm.onAction(TodayAction.ConfirmOverlayAction)
+        assertEquals(TodayOverlay.None, vm.uiState.value.overlay)
+        assertEquals(null, vm.uiState.value.draft.focus)
+        assertTrue(vm.uiState.value.draft.exercises.isEmpty())
+        assertEquals("", vm.uiState.value.draft.note)
+        assertEquals(DayBodyMode.PickFocus, vm.uiState.value.dayBodyMode)
+        waitUntil { runBlocking { diaryFiles.readRaw(vault, today) == null } }
+    }
+
+    @Test
     fun firstLoad_populatesCatalogTemplatesAndDraftAtomicallyBeforeClearingIsLoading() = runBlocking {
         val today = DiaryDate(LocalDate.now().toString())
         val vault = vaults.requireCurrentVault()
@@ -715,6 +748,38 @@ class TodayViewModelTest {
         assertEquals(TodayOverlay.None, vm.uiState.value.overlay)
         val managementEvent = withTimeout(2_000L) { vm.navEvents.first() }
         assertEquals(TodayNavEvent.OpenTemplateManagement, managementEvent)
+    }
+
+    @Test
+    fun activeTemplateAndExercisesForFocus_matchViaAliasesAndNormalizedLookupKey() = runBlocking {
+        val vault = vaults.requireCurrentVault()
+        val templateStore = TrainingTemplateStore()
+        val catalog = exerciseCatalog.ensureInitialized(vault)
+        val templates = templateStore.ensureInitialized(vault, catalog)
+        val chestTemplate = templates.first()
+        val originalName = chestTemplate.name
+        templateStore.renameTemplate(vault, chestTemplate.id, "推力日 (胸)", catalog)
+
+        val vm = TodayViewModel(vaults, diaryFiles, exerciseCatalog, templateStore)
+        waitUntil {
+            !vm.uiState.value.isLoading &&
+                vm.uiState.value.templates.any { it.id == chestTemplate.id && it.name == "推力日 (胸)" }
+        }
+
+        vm.selectCustomFocus(originalName)
+        assertEquals(chestTemplate.id, vm.uiState.value.activeTemplate?.id)
+        assertEquals(
+            chestTemplate.exerciseIds,
+            vm.uiState.value.exercisesForFocus(TrainingFocus.Custom(originalName)).map { it.id },
+        )
+
+        val variantFocus = TrainingFocus.Custom("  推力日   （胸） ")
+        vm.selectCustomFocus(variantFocus.tag)
+        assertEquals(chestTemplate.id, vm.uiState.value.activeTemplate?.id)
+        assertEquals(
+            chestTemplate.exerciseIds,
+            vm.uiState.value.exercisesForFocus(variantFocus).map { it.id },
+        )
     }
 
     private suspend fun waitUntil(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {

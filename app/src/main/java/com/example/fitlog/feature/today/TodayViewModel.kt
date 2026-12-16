@@ -11,6 +11,7 @@ import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.DiaryDraft
 import com.example.fitlog.core.model.ExerciseDefinition
 import com.example.fitlog.core.model.ExerciseEntry
+import com.example.fitlog.core.model.RepsSpec
 import com.example.fitlog.core.model.TrainingFocus
 import com.example.fitlog.core.model.TrainingFocusPreset
 import com.example.fitlog.core.model.Vault
@@ -42,22 +43,27 @@ class TodayViewModel(
     private val diaryFileStore: DiaryFileStore,
     private val exerciseCatalogStore: ExerciseCatalogStore,
     private val trainingTemplateStore: TrainingTemplateStore = TrainingTemplateStore(),
+    private val targetDate: DiaryDate = DiaryDate(LocalDate.now().toString()),
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(TodayUiState())
+    private val _uiState = MutableStateFlow(
+        TodayUiState(draft = DiaryDraft(date = targetDate)),
+    )
     val uiState: StateFlow<TodayUiState> = _uiState.asStateFlow()
 
     private val _navEvents = Channel<TodayNavEvent>(Channel.BUFFERED)
     val navEvents: Flow<TodayNavEvent> = _navEvents.receiveAsFlow()
+
+    private val syncCoordinator = TodayDraftSyncCoordinator(
+        diaryFileStore = diaryFileStore,
+        scope = viewModelScope,
+    )
 
     private var activeVault: Vault? = null
     private var loadJob: Job? = null
     private var catalogJob: Job? = null
     private var templateJob: Job? = null
     private var diaryObserverJob: Job? = null
-    private var refreshJob: Job? = null
-    private var saveJob: Job? = null
     private var pendingDeletionJob: Job? = null
-    private var lastSavedMarkdown: String? = null
 
     init {
         viewModelScope.launch {
@@ -79,18 +85,18 @@ class TodayViewModel(
                         catalogJob?.cancel()
                         templateJob?.cancel()
                         diaryObserverJob?.cancel()
-                        refreshJob?.cancel()
-                        saveJob?.cancel()
                         pendingDeletionJob?.cancel()
-                        lastSavedMarkdown = null
+                        syncCoordinator.reset()
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                hasLoaded = false,
                                 catalog = emptyList(),
                                 templates = emptyList(),
                                 quickEditor = QuickEditorState.Hidden,
                                 overlay = TodayOverlay.None,
                                 pendingDeletion = null,
+                                hasExternalConflict = false,
                             )
                         }
                     }
@@ -112,6 +118,7 @@ class TodayViewModel(
             TodayAction.CompleteEditing -> completeEditing()
             TodayAction.OpenFocusPicker -> openFocusPicker()
             TodayAction.OpenMarkdownSource -> openMarkdownSource()
+            TodayAction.RequestDeleteTodayRecord -> requestDeleteTodayRecord()
             TodayAction.CloseOverlay -> closeOverlay()
             TodayAction.ConfirmOverlayAction -> confirmOverlayAction()
             is TodayAction.SelectFocusPreset -> selectFocusPreset(action.preset)
@@ -119,6 +126,7 @@ class TodayViewModel(
             is TodayAction.ApplyFocusWithImport -> applyFocus(action.focus, importExercises = true)
             is TodayAction.ApplyFocusOnly -> applyFocus(action.focus, importExercises = false)
             TodayAction.SwitchFromRestToTraining -> switchFromRestToTraining()
+            TodayAction.ClearRestDay -> clearRestDay()
             TodayAction.AddExercise -> addExercise()
             is TodayAction.SelectExercise -> selectExercise(action.localId)
             is TodayAction.SelectGroup -> selectExercise(action.localId, action.groupIndex)
@@ -141,7 +149,15 @@ class TodayViewModel(
             TodayAction.NoteFocusLost -> flushPendingSave()
             TodayAction.ClearNote -> clearNote()
             TodayAction.ClearError -> clearError()
+            TodayAction.RetryLoad -> retryLoad()
+            TodayAction.ReloadExternalConflict -> reloadExternalConflict()
+            TodayAction.ForceOverwriteConflict -> forceOverwriteConflict()
         }
+    }
+
+    fun retryLoad() {
+        val vault = currentVault() ?: return
+        loadVault(vault, resetDraft = false)
     }
 
     fun completeEditing() {
@@ -159,7 +175,7 @@ class TodayViewModel(
                 overlay = TodayOverlay.None,
             )
         }
-        if (merged || saveJob?.isActive == true) {
+        if (merged || syncCoordinator.hasPendingSave()) {
             persistDraftImmediate()
         }
         _navEvents.trySend(TodayNavEvent.OpenTemplateManagement)
@@ -179,54 +195,28 @@ class TodayViewModel(
                 overlay = TodayOverlay.None,
             )
         }
-        if (merged || saveJob?.isActive == true) {
+        if (merged || syncCoordinator.hasPendingSave()) {
             persistDraftImmediate()
         }
         _navEvents.trySend(targetEvent)
     }
 
     fun refreshFromDiskIfChanged() {
-        val vault = (vaults.status.value as? VaultStatus.Ready)?.vault ?: activeVault ?: return
-        if (_uiState.value.isLoading || loadJob?.isActive == true || saveJob?.isActive == true) return
-        val today = _uiState.value.draft.date
-        refreshJob?.cancel()
-        refreshJob = viewModelScope.launch {
-            if (saveJob?.isActive == true) return@launch
-            val diskRaw = runCatching { diaryFileStore.readRaw(vault, today) }.getOrNull()
-            if (saveJob?.isActive == true) return@launch
-            if (diskRaw.orEmpty() == lastSavedMarkdown.orEmpty()) return@launch
-            lastSavedMarkdown = diskRaw
-            val catalog = _uiState.value.catalog.ifEmpty {
-                runCatching { exerciseCatalogStore.ensureInitialized(vault) }
-                    .getOrDefault(ExerciseCatalogStore.DEFAULT_EXERCISES)
-            }
-            val hydrated = if (diskRaw != null) {
-                DiaryMarkdownParser.parse(today, diskRaw, catalog)
-            } else {
-                DiaryDraft(date = today)
-            }
-            _uiState.update { state ->
-                val currentEditor = state.activeEditor
-                val nextEditor = if (
-                    currentEditor != null &&
-                    hydrated.exercises.none { it.localId == currentEditor.exerciseId }
-                ) {
-                    QuickEditorState.Hidden
-                } else {
-                    state.quickEditor
-                }
-                state.copy(
-                    draft = hydrated,
-                    quickEditor = nextEditor,
-                    pendingDeletion = null,
-                )
-            }
-        }
+        if (!_uiState.value.hasLoaded) return
+        val vault = currentVault() ?: return
+        syncCoordinator.refreshFromDiskIfChanged(
+            vault = vault,
+            date = _uiState.value.draft.date,
+            isBusy = _uiState.value.isLoading || loadJob?.isActive == true,
+            resolveCatalog = { resolveCatalogForSync(vault) },
+            onHydrated = ::applyHydratedDraft,
+        )
     }
 
     // ---- Focus & Day State ----
 
     fun openFocusPicker() {
+        if (!_uiState.value.hasLoaded) return
         var merged = false
         _uiState.update { state ->
             val (nextExercises, didMerge) = mergeActiveExerciseIfNeeded(state)
@@ -241,6 +231,7 @@ class TodayViewModel(
     }
 
     fun openMarkdownSource() {
+        if (!_uiState.value.hasLoaded) return
         var merged = false
         var draftSnapshot = _uiState.value.draft
         _uiState.update { state ->
@@ -253,13 +244,12 @@ class TodayViewModel(
                 quickEditor = QuickEditorState.Hidden,
             )
         }
-        if (merged || saveJob?.isActive == true) {
+        if (merged || syncCoordinator.hasPendingSave()) {
             persistDraftImmediate()
         }
-        val vault = (vaults.status.value as? VaultStatus.Ready)?.vault ?: activeVault
-        val pendingSave = saveJob
+        val vault = currentVault()
         viewModelScope.launch {
-            pendingSave?.join()
+            syncCoordinator.awaitPendingSave()
             val raw = if (vault != null) {
                 runCatching { diaryFileStore.readRaw(vault, draftSnapshot.date) }.getOrNull()
             } else {
@@ -292,6 +282,7 @@ class TodayViewModel(
     }
 
     fun applyFocus(focus: TrainingFocus, importExercises: Boolean) {
+        if (!_uiState.value.hasLoaded) return
         val normalizedFocus = when (focus) {
             is TrainingFocus.Preset -> focus
             is TrainingFocus.Custom -> {
@@ -382,6 +373,7 @@ class TodayViewModel(
     }
 
     fun confirmOverlayAction() {
+        if (!_uiState.value.hasLoaded) return
         var shouldPersist = false
         _uiState.update { state ->
             when (val overlay = state.overlay) {
@@ -413,6 +405,16 @@ class TodayViewModel(
                         error = null,
                     )
                 }
+                is TodayOverlay.ConfirmDeleteTodayRecord -> {
+                    shouldPersist = true
+                    state.copy(
+                        draft = DiaryDraft(date = state.draft.date),
+                        overlay = TodayOverlay.None,
+                        quickEditor = QuickEditorState.Hidden,
+                        pendingDeletion = null,
+                        error = null,
+                    )
+                }
                 TodayOverlay.None,
                 TodayOverlay.FocusPicker,
                 is TodayOverlay.MarkdownSource,
@@ -425,25 +427,63 @@ class TodayViewModel(
         }
     }
 
+    fun requestDeleteTodayRecord() {
+        if (!_uiState.value.hasLoaded) return
+        _uiState.update { state ->
+            val draft = state.draft
+            val hasContent = draft.focus != null ||
+                draft.exercises.isNotEmpty() ||
+                draft.note.isNotBlank() ||
+                !draft.sourceMarkdown.isNullOrBlank()
+            if (!hasContent) return@update state
+            state.copy(
+                quickEditor = QuickEditorState.Hidden,
+                overlay = TodayOverlay.ConfirmDeleteTodayRecord(
+                    exerciseCount = draft.exercises.size,
+                    hasNote = draft.note.isNotBlank(),
+                ),
+                error = null,
+            )
+        }
+    }
+
     fun setRestDay() {
         applyFocus(TrainingFocus.REST, importExercises = false)
     }
 
     fun switchFromRestToTraining() {
+        if (!_uiState.value.hasLoaded) return
         _uiState.update { state ->
             state.copy(
-                draft = state.draft.copy(focus = null),
                 quickEditor = QuickEditorState.Hidden,
                 overlay = TodayOverlay.FocusPicker,
                 error = null,
             )
         }
-        persistDraftImmediate()
+    }
+
+    fun clearRestDay() {
+        if (!_uiState.value.hasLoaded) return
+        var changed = false
+        _uiState.update { state ->
+            if (!state.draft.isRestDay) return@update state
+            changed = true
+            state.copy(
+                draft = state.draft.copy(focus = null),
+                quickEditor = QuickEditorState.Hidden,
+                overlay = TodayOverlay.None,
+                error = null,
+            )
+        }
+        if (changed) {
+            persistDraftImmediate()
+        }
     }
 
     // ---- Exercises & Set Groups ----
 
     fun addExercise() {
+        if (!_uiState.value.hasLoaded) return
         var added = false
         var merged = false
         var navEvent: TodayNavEvent? = null
@@ -490,7 +530,7 @@ class TodayViewModel(
             pendingDeletionJob?.cancel()
             persistDraftImmediate()
         } else if (navEvent != null) {
-            if (merged || saveJob?.isActive == true) {
+            if (merged || syncCoordinator.hasPendingSave()) {
                 persistDraftImmediate()
             }
             _navEvents.trySend(navEvent)
@@ -498,6 +538,7 @@ class TodayViewModel(
     }
 
     fun selectExercise(localId: String, groupIndex: Int? = null) {
+        if (!_uiState.value.hasLoaded) return
         val current = _uiState.value
         val active = current.activeEditor
         val isSameSelection = current.isKeyboardVisible &&
@@ -540,6 +581,7 @@ class TodayViewModel(
     }
 
     fun removeSetGroup(localId: String, groupIndex: Int) {
+        if (!_uiState.value.hasLoaded) return
         var changed = false
         _uiState.update { state ->
             val target = state.draft.exercises.firstOrNull { it.localId == localId } ?: return@update state
@@ -551,11 +593,17 @@ class TodayViewModel(
             changed = true
             val editor = state.quickEditor
             val nextEditor = if (editor is QuickEditorState.Active && editor.exerciseId == localId) {
-                val nextGroupIdx = editor.groupIndex.coerceAtMost(updatedGroups.lastIndex)
-                editor.copy(
-                    groupIndex = nextGroupIdx,
-                    input = FieldInput.Pristine(updatedGroups[nextGroupIdx].formatField(editor.field)),
-                )
+                when {
+                    groupIndex < editor.groupIndex -> editor.copy(groupIndex = editor.groupIndex - 1)
+                    groupIndex == editor.groupIndex -> {
+                        val nextIdx = editor.groupIndex.coerceAtMost(updatedGroups.lastIndex)
+                        editor.copy(
+                            groupIndex = nextIdx,
+                            input = FieldInput.Pristine(updatedGroups[nextIdx].formatField(editor.field)),
+                        )
+                    }
+                    else -> editor
+                }
             } else {
                 editor
             }
@@ -568,12 +616,17 @@ class TodayViewModel(
     }
 
     fun addSetGroup() {
+        if (!_uiState.value.hasLoaded) return
         var changed = false
         _uiState.update { state ->
             val editor = state.activeEditor ?: return@update state
             val entry = state.activeExercise ?: return@update state
             val currentGroup = state.activeGroup ?: entry.groups.lastOrNull() ?: return@update state
-            val nextGroup = currentGroup.copy(sets = 1)
+            val nextReps = when (val reps = currentGroup.reps) {
+                is RepsSpec.PerSet -> RepsSpec.Uniform(reps.counts.lastOrNull() ?: 1)
+                is RepsSpec.Uniform -> reps
+            }
+            val nextGroup = currentGroup.copy(reps = nextReps, sets = 1)
             val updatedGroups = entry.groups + nextGroup
             val updatedExercises = state.draft.exercises.map { item ->
                 if (item.localId == entry.localId) item.copy(groups = updatedGroups) else item
@@ -591,6 +644,7 @@ class TodayViewModel(
     }
 
     fun deleteExercise(localId: String) {
+        if (!_uiState.value.hasLoaded) return
         var changed = false
         _uiState.update { state ->
             val index = state.draft.exercises.indexOfFirst { it.localId == localId }
@@ -620,6 +674,7 @@ class TodayViewModel(
     }
 
     fun undoDeleteExercise() {
+        if (!_uiState.value.hasLoaded) return
         var changed = false
         _uiState.update { state ->
             val pending = state.pendingDeletion ?: return@update state
@@ -652,14 +707,13 @@ class TodayViewModel(
     }
 
     fun replaceActiveExercise(definition: ExerciseDefinition) {
+        if (!_uiState.value.hasLoaded) return
         var changed = false
         _uiState.update { state ->
             val editor = state.activeEditor ?: return@update state
             val entry = state.activeExercise ?: return@update state
             val targetMode = WeightMode.fromBasis(definition.defaultBasis)
-            val updatedGroups = entry.groups.mapIndexed { idx, group ->
-                if (idx == editor.groupIndex) group.withLoadMode(targetMode) else group
-            }
+            val updatedGroups = entry.groups.map { it.withLoadMode(targetMode) }
             val updated = entry.copy(
                 exerciseId = definition.id,
                 canonicalName = definition.canonicalName,
@@ -682,6 +736,7 @@ class TodayViewModel(
     }
 
     fun setActiveLoadMode(mode: WeightMode) {
+        if (!_uiState.value.hasLoaded) return
         var changed = false
         _uiState.update { state ->
             val editor = state.activeEditor ?: return@update state
@@ -704,6 +759,7 @@ class TodayViewModel(
     }
 
     fun focusField(field: EntryField) {
+        if (!_uiState.value.hasLoaded) return
         _uiState.update { state ->
             val editor = state.activeEditor ?: return@update state
             val group = state.activeGroup ?: return@update state
@@ -759,6 +815,7 @@ class TodayViewModel(
     }
 
     fun stepActiveField(direction: Int) {
+        if (!_uiState.value.hasLoaded) return
         var changed = false
         _uiState.update { state ->
             val editor = state.activeEditor ?: return@update state
@@ -781,6 +838,7 @@ class TodayViewModel(
     }
 
     fun dismissKeyboard() {
+        if (!_uiState.value.hasLoaded) return
         if (_uiState.value.quickEditor is QuickEditorState.Hidden) {
             flushPendingSave()
             return
@@ -796,6 +854,7 @@ class TodayViewModel(
     }
 
     fun updateNote(text: String) {
+        if (!_uiState.value.hasLoaded) return
         _uiState.update { state ->
             state.copy(draft = state.draft.copy(note = text))
         }
@@ -803,12 +862,57 @@ class TodayViewModel(
     }
 
     fun flushPendingSave() {
-        if (saveJob?.isActive == true) {
-            persistDraftImmediate()
+        if (!_uiState.value.hasLoaded) return
+        val vault = currentVault() ?: return
+        syncCoordinator.flushIfPending(
+            vault = vault,
+            draft = _uiState.value.draft,
+            resolveCatalog = { resolveCatalogForSync(vault) },
+            onMerged = ::applyHydratedDraft,
+            onConflict = { _uiState.update { it.copy(hasExternalConflict = true) } },
+            onError = ::reportError,
+        )
+    }
+
+    fun reloadExternalConflict() {
+        val vault = currentVault() ?: return
+        val date = _uiState.value.draft.date
+        _uiState.update { it.copy(hasExternalConflict = false) }
+        viewModelScope.launch {
+            try {
+                val diskRaw = diaryFileStore.readRaw(vault, date)
+                val catalog = resolveCatalogForSync(vault)
+                val hydrated = if (diskRaw != null) {
+                    DiaryMarkdownParser.parse(date, diskRaw, catalog)
+                } else {
+                    DiaryDraft(date = date)
+                }
+                syncCoordinator.markLoaded(diskRaw)
+                applyHydratedDraft(hydrated)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reportError(e)
+            }
         }
     }
 
+    fun forceOverwriteConflict() {
+        val vault = currentVault() ?: return
+        _uiState.update { it.copy(hasExternalConflict = false) }
+        syncCoordinator.scheduleSave(
+            vault = vault,
+            draft = _uiState.value.draft,
+            debounceMs = 0L,
+            forceOverwrite = true,
+            resolveCatalog = { resolveCatalogForSync(vault) },
+            onMerged = ::applyHydratedDraft,
+            onError = ::reportError,
+        )
+    }
+
     fun clearNote() {
+        if (!_uiState.value.hasLoaded) return
         _uiState.update { state ->
             state.copy(draft = state.draft.copy(note = ""))
         }
@@ -824,6 +928,7 @@ class TodayViewModel(
     private inline fun mutateActiveBuffer(
         transform: (input: FieldInput, field: EntryField) -> FieldInput,
     ) {
+        if (!_uiState.value.hasLoaded) return
         var changed = false
         _uiState.update { state ->
             val editor = state.activeEditor ?: return@update state
@@ -852,6 +957,13 @@ class TodayViewModel(
         }
     }
 
+    private fun currentVault(): Vault? =
+        (vaults.status.value as? VaultStatus.Ready)?.vault ?: activeVault
+
+    private fun reportError(error: Throwable) {
+        _uiState.update { it.copy(error = TodayError.fromThrowable(error)) }
+    }
+
     private fun persistDraftImmediate() {
         persistDraft(debounceMs = 0L)
     }
@@ -860,40 +972,77 @@ class TodayViewModel(
         persistDraft(debounceMs = 300L)
     }
 
-    private fun persistDraft(debounceMs: Long) {
-        val vault = (vaults.status.value as? VaultStatus.Ready)?.vault ?: activeVault ?: return
-        val draftSnapshot = _uiState.value.draft
-        saveJob?.cancel()
-        saveJob = viewModelScope.launch {
-            if (debounceMs > 0L) delay(debounceMs)
-            try {
-                val formatted = DiaryMarkdownFormatter.formatDraft(draftSnapshot)
-                lastSavedMarkdown = formatted
-                diaryFileStore.saveOrClearDraft(vault, draftSnapshot)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _uiState.update { it.copy(error = TodayError.fromThrowable(e)) }
+    private suspend fun resolveCatalogForSync(vault: Vault): List<ExerciseDefinition> =
+        _uiState.value.catalog.ifEmpty {
+            runCatching { exerciseCatalogStore.ensureInitialized(vault) }
+                .getOrDefault(ExerciseCatalogStore.DEFAULT_EXERCISES)
+        }
+
+    private fun applyHydratedDraft(hydrated: DiaryDraft) {
+        _uiState.update { state ->
+            val currentEditor = state.activeEditor
+            val activeEntry = currentEditor?.let { editor ->
+                hydrated.exercises.firstOrNull { it.localId == editor.exerciseId }
             }
+            val nextEditor = if (
+                currentEditor != null &&
+                (activeEntry == null || currentEditor.groupIndex !in activeEntry.groups.indices)
+            ) {
+                QuickEditorState.Hidden
+            } else {
+                state.quickEditor
+            }
+            state.copy(
+                draft = hydrated,
+                quickEditor = nextEditor,
+                pendingDeletion = null,
+                hasExternalConflict = false,
+            )
         }
     }
 
+    private fun persistDraft(debounceMs: Long) {
+        if (!_uiState.value.hasLoaded) return
+        val vault = currentVault() ?: return
+        syncCoordinator.scheduleSave(
+            vault = vault,
+            draft = _uiState.value.draft,
+            debounceMs = debounceMs,
+            resolveCatalog = { resolveCatalogForSync(vault) },
+            onMerged = ::applyHydratedDraft,
+            onConflict = { _uiState.update { it.copy(hasExternalConflict = true) } },
+            onError = ::reportError,
+        )
+    }
+
     private fun loadVault(vault: Vault, resetDraft: Boolean) {
-        val today = DiaryDate(LocalDate.now().toString())
+        val today = targetDate
         if (resetDraft) {
-            saveJob?.cancel()
+            syncCoordinator.reset()
             pendingDeletionJob?.cancel()
-            lastSavedMarkdown = null
             _uiState.update {
                 it.copy(
                     vaultName = vault.name,
                     isLoading = true,
+                    hasLoaded = false,
                     draft = DiaryDraft(date = today),
                     quickEditor = QuickEditorState.Hidden,
                     overlay = TodayOverlay.None,
                     pendingDeletion = null,
                     error = null,
+                    hasExternalConflict = false,
                 )
+            }
+        } else {
+            syncCoordinator.cancelRefresh()
+            if (!_uiState.value.hasLoaded) {
+                _uiState.update {
+                    it.copy(
+                        vaultName = vault.name,
+                        isLoading = true,
+                        error = null,
+                    )
+                }
             }
         }
 
@@ -901,7 +1050,6 @@ class TodayViewModel(
         catalogJob?.cancel()
         templateJob?.cancel()
         diaryObserverJob?.cancel()
-        refreshJob?.cancel()
 
         loadJob = viewModelScope.launch {
             try {
@@ -913,7 +1061,7 @@ class TodayViewModel(
                 } else {
                     DiaryDraft(date = today)
                 }
-                lastSavedMarkdown = raw
+                syncCoordinator.markLoaded(raw)
                 _uiState.update { state ->
                     state.copy(
                         vaultName = vault.name,
@@ -921,7 +1069,9 @@ class TodayViewModel(
                         templates = templates,
                         draft = hydrated,
                         isLoading = false,
+                        hasLoaded = true,
                         error = null,
+                        hasExternalConflict = false,
                     )
                 }
                 startVaultObservers(vault, today, catalog)
@@ -948,7 +1098,7 @@ class TodayViewModel(
             exerciseCatalogStore.observe(vault)
                 .catch { e ->
                     if (e is CancellationException) throw e
-                    _uiState.update { it.copy(error = TodayError.fromThrowable(e)) }
+                    reportError(e)
                 }
                 .collect { catalog ->
                     _uiState.update { state ->
@@ -965,7 +1115,7 @@ class TodayViewModel(
             trainingTemplateStore.observe(vault, seedCatalog)
                 .catch { e ->
                     if (e is CancellationException) throw e
-                    _uiState.update { it.copy(error = TodayError.fromThrowable(e)) }
+                    reportError(e)
                 }
                 .collect { templates ->
                     _uiState.update { state ->
@@ -979,65 +1129,15 @@ class TodayViewModel(
             diaryFileStore.observeChanges(vault)
                 .filter { it == today }
                 .collect {
-                    val diskRaw = runCatching { diaryFileStore.readRaw(vault, today) }.getOrNull()
-                    if (diskRaw != null && diskRaw != lastSavedMarkdown) {
-                        val hydrated = DiaryMarkdownParser.parse(today, diskRaw, _uiState.value.catalog)
-                        lastSavedMarkdown = diskRaw
-                        _uiState.update { state ->
-                            state.copy(
-                                draft = state.draft.copy(
-                                    exercises = realignExerciseSourceLines(
-                                        current = state.draft.exercises,
-                                        hydrated = hydrated.exercises,
-                                    ),
-                                    extraTags = hydrated.extraTags,
-                                    preservedExternalLines = hydrated.preservedExternalLines,
-                                    extraFrontmatterLines = hydrated.extraFrontmatterLines,
-                                    sourceMarkdown = hydrated.sourceMarkdown,
-                                    parseWarnings = hydrated.parseWarnings,
-                                ),
-                            )
-                        }
-                    }
+                    if (syncCoordinator.hasPendingSave()) return@collect
+                    val hydrated = syncCoordinator.realignExternalChange(
+                        vault = vault,
+                        date = today,
+                        catalog = _uiState.value.catalog,
+                    ) ?: return@collect
+                    if (syncCoordinator.hasPendingSave()) return@collect
+                    applyHydratedDraft(hydrated)
                 }
-        }
-    }
-
-    private fun realignExerciseSourceLines(
-        current: List<ExerciseEntry>,
-        hydrated: List<ExerciseEntry>,
-    ): List<ExerciseEntry> {
-        val usedHydratedIndices = mutableSetOf<Int>()
-        val matchedLineIndices = arrayOfNulls<Int>(current.size)
-
-        for (i in current.indices) {
-            val entry = current[i]
-            val exactIdx = hydrated.indices.firstOrNull { j ->
-                j !in usedHydratedIndices &&
-                    hydrated[j].exerciseId == entry.exerciseId &&
-                    hydrated[j].groups == entry.groups
-            }
-            if (exactIdx != null) {
-                usedHydratedIndices += exactIdx
-                matchedLineIndices[i] = hydrated[exactIdx].sourceLineIndex
-            }
-        }
-
-        for (i in current.indices) {
-            if (matchedLineIndices[i] != null) continue
-            val entry = current[i]
-            val idIdx = hydrated.indices.firstOrNull { j ->
-                j !in usedHydratedIndices &&
-                    hydrated[j].exerciseId == entry.exerciseId
-            }
-            if (idIdx != null) {
-                usedHydratedIndices += idIdx
-                matchedLineIndices[i] = hydrated[idIdx].sourceLineIndex
-            }
-        }
-
-        return current.mapIndexed { index, entry ->
-            entry.copy(sourceLineIndex = matchedLineIndices[index])
         }
     }
 
@@ -1087,6 +1187,7 @@ class TodayViewModel(
             diaryFileStore: DiaryFileStore,
             exerciseCatalogStore: ExerciseCatalogStore,
             trainingTemplateStore: TrainingTemplateStore = TrainingTemplateStore(),
+            targetDate: DiaryDate = DiaryDate(LocalDate.now().toString()),
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 TodayViewModel(
@@ -1094,6 +1195,7 @@ class TodayViewModel(
                     diaryFileStore = diaryFileStore,
                     exerciseCatalogStore = exerciseCatalogStore,
                     trainingTemplateStore = trainingTemplateStore,
+                    targetDate = targetDate,
                 )
             }
         }
