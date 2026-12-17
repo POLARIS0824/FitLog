@@ -60,6 +60,26 @@
     <string name="home_confirm_delete_message">将删除 %1$s 的全部记录，此操作不可撤销。</string>
     <string name="home_error_generic">加载训练日志失败，请重试</string>
 
+    <string name="calendar_title">训练日历</string>
+    <string name="calendar_month_title">%1$d年%2$s</string>
+    <plurals name="calendar_month_training_days">
+        <item quantity="one">本月 %1$d 练</item>
+        <item quantity="other">本月 %1$d 练</item>
+    </plurals>
+    <string name="calendar_empty_month">本月还没有训练记录</string>
+    <string name="calendar_cd_previous_month">上个月</string>
+    <string name="calendar_cd_next_month">下个月</string>
+    <string name="calendar_day_training_cd">%1$s，有训练记录</string>
+    <string name="calendar_day_record_cd">%1$s，有记录</string>
+    <string name="calendar_error_generic">无法读取日历数据</string>
+    <string name="calendar_weekday_mon">一</string>
+    <string name="calendar_weekday_tue">二</string>
+    <string name="calendar_weekday_wed">三</string>
+    <string name="calendar_weekday_thu">四</string>
+    <string name="calendar_weekday_fri">五</string>
+    <string name="calendar_weekday_sat">六</string>
+    <string name="calendar_weekday_sun">日</string>
+
     <string name="weekday_mon">周一</string>
     <string name="weekday_tue">周二</string>
     <string name="weekday_wed">周三</string>
