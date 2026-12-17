@@ -47,3 +47,28 @@ Caused by: java.lang.IllegalStateException: You need to use a Theme.AppCompat th
 ```
 
 > 后续规范：只要 `MainActivity` 继承自 `AppCompatActivity`，所有变体目录（如 `values`、`values-night` 等）下的 Activity 主题都必须继承自 `Theme.AppCompat.*`，不得混用 `android:Theme.Material.*`。
+
+## 2. VaultStatus 从 Checking 回到同一 Ready 时页面永久卡在 Loading（潜在状态机缺陷）
+
+- **记录时间**：2026-12-16
+- **状态**：待观察 / 架构重构时一并根治
+- **影响范围**：`HomeViewModel`、`CalendarViewModel`（以及复用同类 `activeVault + hasLoadedOnce` 判定的页面）
+
+### 触发条件与现象
+
+当前 `VaultRepository.status` 仅在应用冷启动初始化时发出一次 `VaultStatus.Checking`，后续 `refresh()` 直接发出 `Ready` 或 `Unavailable`，因此现阶段用户操作不会撞到该问题。
+
+若后续需求让 `VaultRepository` 在运行中重新校验存储权限或切换目录时再次发出 `VaultStatus.Checking`，紧接着校验通过回到同一个 `VaultStatus.Ready(sameVault)`：
+
+1. 收到 `Checking` 时，ViewModel 将 `uiState.loadState` 切为 `Loading`，但未重置 `hasLoadedOnce`（仍为 `true`）且 `activeVault` 仍为旧值。
+2. 收到 `Ready(sameVault)` 时，`changed = (activeVault?.id != status.vault.id)` 为 `false`，`!hasLoadedOnce` 也为 `false`。
+3. `if (changed || !hasLoadedOnce)` 分支被跳过，不触发加载也不恢复旧数据，页面永久停在 Loading。
+
+### 根本原因
+
+ViewModel 手工维护了 `activeVault`、`hasLoadedOnce` 与 `uiState.loadState` 三份分散状态。`Checking` 分支修改了 `loadState`，却遗漏同步 `hasLoadedOnce`，导致状态机失步。
+
+### 解决方向
+
+1. 短期止血：在 `VaultStatus.Checking` 分支中同步重置 `hasLoadedOnce = false`（或在 `Ready` 时额外判断当前是否处于 `Loading`）。
+2. 根本解决：将手动 `activeVault + hasLoadedOnce + 多 Job` 改为响应式 `flatMapLatest` 派生流，由 `vaults.status` 直接驱动会话生命周期，消除手工标志位。
