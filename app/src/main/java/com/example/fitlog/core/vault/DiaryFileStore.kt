@@ -6,19 +6,25 @@ import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.DiaryDraft
 import com.example.fitlog.core.model.DiaryFileEntry
 import com.example.fitlog.core.model.DiarySummary
+import com.example.fitlog.core.model.ExerciseDefinition
 import com.example.fitlog.core.model.ExerciseEntry
 import com.example.fitlog.core.model.Vault
 import com.example.fitlog.core.model.normalizeLookupKey
 import java.io.File
 import java.io.FileNotFoundException
 import java.nio.file.NoSuchFileException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
 
 data class DiaryChangeEvent(
@@ -34,12 +40,32 @@ data class DiarySaveResult(
 )
 
 class DiaryFileStore {
+    private data class CachedSummary(
+        val lastModified: Long,
+        val sizeBytes: Long,
+        val summary: DiarySummary,
+    )
+
+    private val summaryCache = ConcurrentHashMap<String, CachedSummary>()
     private val _changes = MutableSharedFlow<DiaryChangeEvent>(extraBufferCapacity = 64)
     val changes: SharedFlow<DiaryChangeEvent> = _changes.asSharedFlow()
 
     fun observeChanges(vault: Vault): Flow<DiaryDate> {
         val key = canonicalVaultKey(vault)
         return changes.filter { it.vaultKey == key }.map { it.date }
+    }
+
+    fun observeSummaries(
+        vault: Vault,
+        refreshTrigger: Flow<Unit> = emptyFlow(),
+    ): Flow<List<DiarySummary>> = flow {
+        emit(listDiarySummaries(vault))
+        merge(
+            observeChanges(vault).map { Unit },
+            refreshTrigger,
+        ).conflate().collect {
+            emit(listDiarySummaries(vault))
+        }
     }
 
     suspend fun listDiaries(vault: Vault): List<DiaryFileEntry> = withContext(Dispatchers.IO) {
@@ -67,33 +93,56 @@ class DiaryFileStore {
     }
 
     suspend fun listDiarySummaries(vault: Vault): List<DiarySummary> = withContext(Dispatchers.IO) {
+        val vaultPrefix = canonicalVaultKey(vault) + File.separator
         val root = File(vault.rootPath)
-        if (!root.isDirectory) return@withContext emptyList()
-        root.listFiles()
-            .orEmpty()
-            .asSequence()
-            .filter { it.isFile && it.length() > 0L }
-            .mapNotNull { file ->
-                val date = DiaryDate.fromFileName(file.name) ?: return@mapNotNull null
-                val raw = try {
-                    file.readText(Charsets.UTF_8)
-                } catch (_: FileNotFoundException) {
-                    return@mapNotNull null
-                } catch (_: NoSuchFileException) {
-                    return@mapNotNull null
-                }
-                if (raw.isBlank()) return@mapNotNull null
-                val draft = DiaryMarkdownParser.parse(date = date, raw = raw)
-                DiarySummary(
-                    date = date,
-                    focus = draft.focus,
-                    exerciseCount = draft.exercises.size,
-                    isRestDay = draft.isRestDay,
-                    hasNote = draft.note.isNotBlank(),
-                )
+        if (!root.isDirectory) {
+            summaryCache.keys.removeIf { it.startsWith(vaultPrefix) }
+            return@withContext emptyList()
+        }
+        val activeKeys = HashSet<String>()
+        val summaries = ArrayList<DiarySummary>()
+        for (file in root.listFiles().orEmpty()) {
+            if (!file.isFile || file.length() <= 0L) continue
+            val date = DiaryDate.fromFileName(file.name) ?: continue
+            val cacheKey = runCatching { file.canonicalPath }.getOrElse { file.absolutePath }
+            val lastModified = file.lastModified()
+            val sizeBytes = file.length()
+            val cached = summaryCache[cacheKey]
+            if (cached != null && cached.lastModified == lastModified && cached.sizeBytes == sizeBytes) {
+                activeKeys.add(cacheKey)
+                summaries.add(cached.summary)
+                continue
             }
-            .sortedByDescending { it.date.iso }
-            .toList()
+            val raw = try {
+                file.readText(Charsets.UTF_8)
+            } catch (_: FileNotFoundException) {
+                continue
+            } catch (_: NoSuchFileException) {
+                continue
+            }
+            if (raw.isBlank()) {
+                summaryCache.remove(cacheKey)
+                continue
+            }
+            val draft = DiaryMarkdownParser.parse(date = date, raw = raw)
+            val summary = DiarySummary(
+                date = date,
+                focus = draft.focus,
+                exerciseCount = draft.exercises.size,
+                isRestDay = draft.isRestDay,
+                hasNote = draft.note.isNotBlank(),
+            )
+            summaryCache[cacheKey] = CachedSummary(
+                lastModified = lastModified,
+                sizeBytes = sizeBytes,
+                summary = summary,
+            )
+            activeKeys.add(cacheKey)
+            summaries.add(summary)
+        }
+        summaryCache.keys.removeIf { it.startsWith(vaultPrefix) && it !in activeKeys }
+        summaries.sortByDescending { it.date.iso }
+        summaries
     }
 
     suspend fun deleteDiary(vault: Vault, date: DiaryDate): Boolean {
@@ -116,6 +165,18 @@ class DiaryFileStore {
             null
         } catch (_: NoSuchFileException) {
             null
+        }
+    }
+
+    suspend fun readDraft(
+        vault: Vault,
+        date: DiaryDate,
+        catalog: List<ExerciseDefinition> = emptyList(),
+    ): DiaryDraft? {
+        val raw = readRaw(vault, date)
+        if (raw.isNullOrBlank()) return null
+        return withContext(Dispatchers.Default) {
+            DiaryMarkdownParser.parse(date, raw, catalog)
         }
     }
 
