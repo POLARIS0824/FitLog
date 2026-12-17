@@ -65,6 +65,7 @@ import com.example.fitlog.core.model.TrainingFocus
 import com.example.fitlog.core.model.TrainingTemplateId
 import com.example.fitlog.core.model.WeightBasis
 import com.example.fitlog.core.ui.components.DeletionUndoSnackbar
+import com.example.fitlog.core.ui.components.DiaryTransitionSource
 import com.example.fitlog.core.ui.components.FitLogConfirmDialog
 import com.example.fitlog.core.ui.components.FitLogDialog
 import com.example.fitlog.core.ui.components.FitLogDialogAction
@@ -73,12 +74,17 @@ import com.example.fitlog.core.ui.components.FitLogErrorBanner
 import com.example.fitlog.core.ui.components.FitLogErrorBannerAction
 import com.example.fitlog.core.ui.components.FitLogLoadingPage
 import com.example.fitlog.core.ui.components.FitLogPopoverHost
+import com.example.fitlog.core.ui.components.FitLogSharedKeys
 import com.example.fitlog.core.ui.components.PageMaxWidth
+import com.example.fitlog.core.ui.components.fitLogSharedContainerBounds
+import com.example.fitlog.core.ui.components.fitLogSharedSecondaryEnterExit
+import com.example.fitlog.core.ui.components.fitLogSharedTextBounds
 import com.example.fitlog.core.ui.components.fitLogTopBarProgressiveBlur
 import com.example.fitlog.core.ui.components.rememberFitLogPopoverHostState
 import com.example.fitlog.core.ui.components.rememberTopBarBlurRadius
 import com.example.fitlog.core.ui.format.displayName
 import com.example.fitlog.core.ui.format.formatMonthDay
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.feature.today.components.DocumentTitle
@@ -96,6 +102,8 @@ fun TodayRoute(
     viewModel: TodayViewModel,
     onChangeVault: () -> Unit,
     modifier: Modifier = Modifier,
+    sharedTransitionDate: DiaryDate? = null,
+    sharedTransitionSource: DiaryTransitionSource = DiaryTransitionSource.Home,
     onManageTemplates: () -> Unit = {},
     onEditTemplate: (TrainingTemplateId) -> Unit = {},
     onBack: (() -> Unit)? = null,
@@ -130,6 +138,8 @@ fun TodayRoute(
     TodayScreen(
         state = state,
         onAction = onAction,
+        sharedTransitionDate = sharedTransitionDate,
+        sharedTransitionSource = sharedTransitionSource,
         modifier = modifier,
     )
 }
@@ -139,10 +149,21 @@ fun TodayRoute(
 private fun TodayScreen(
     state: TodayUiState,
     onAction: (TodayAction) -> Unit,
+    sharedTransitionDate: DiaryDate? = null,
+    sharedTransitionSource: DiaryTransitionSource = DiaryTransitionSource.Home,
     modifier: Modifier = Modifier,
 ) {
     val pageColor = FitLogTokens.colors.paperBg
-    val motion = MaterialTheme.motionScheme
+    val sharedCalendarDateIso = sharedTransitionDate
+        ?.takeIf { sharedTransitionSource == DiaryTransitionSource.Calendar }
+        ?.iso
+    val secondaryModifier = if (sharedTransitionDate != null) {
+        Modifier.fitLogSharedSecondaryEnterExit()
+    } else {
+        Modifier
+    }
+    val dayBodyEnterSpec = FitLogMotion.t2EnterSpec<Float>()
+    val dayBodyExitSpec = FitLogMotion.t2ExitSpec<Float>()
     val scrollState = rememberScrollState()
     val snackbarHostState = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
@@ -250,13 +271,38 @@ private fun TodayScreen(
         modifier = modifier,
     ) {
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (sharedTransitionDate != null) {
+                        Modifier.fitLogSharedContainerBounds(
+                            key = FitLogSharedKeys.DiaryCard(
+                                dateIso = sharedTransitionDate.iso,
+                                source = sharedTransitionSource,
+                            ),
+                            shape = MaterialTheme.shapes.large,
+                        )
+                    } else {
+                        Modifier
+                    },
+                ),
             containerColor = pageColor,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 TodayTopBar(
                     date = state.draft.date,
                     canEdit = state.loadState is TodayLoadState.Ready,
+                    titleModifier = if (sharedCalendarDateIso != null) {
+                        Modifier.fitLogSharedTextBounds(
+                            FitLogSharedKeys.DiaryDateText(
+                                dateIso = sharedCalendarDateIso,
+                                source = DiaryTransitionSource.Calendar,
+                            ),
+                        )
+                    } else {
+                        Modifier
+                    },
+                    secondaryModifier = secondaryModifier,
                     onBack = {
                         clearTextInputFocus()
                         onAction(TodayAction.Back)
@@ -387,7 +433,8 @@ private fun TodayScreen(
                                 DocumentTitle(
                                     focus = loadState.draft.focus,
                                     templateName = state.activeTemplate?.name,
-                                    date = loadState.draft.date,
+                                    date = sharedTransitionDate,
+                                    sharedTransitionSource = sharedTransitionSource,
                                     onOpenFocusPicker = {
                                         clearTextInputFocus()
                                         onAction(TodayAction.OpenFocusPicker)
@@ -397,7 +444,7 @@ private fun TodayScreen(
                                 AnimatedContent(
                                     targetState = loadState.dayBodyMode,
                                     transitionSpec = {
-                                        fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
+                                        fadeIn(dayBodyEnterSpec) togetherWith fadeOut(dayBodyExitSpec)
                                     },
                                     label = "day_body",
                                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -412,6 +459,7 @@ private fun TodayScreen(
                                                 clearTextInputFocus()
                                                 onAction(TodayAction.ClearRestDay)
                                             },
+                                            modifier = secondaryModifier,
                                         )
                                         DayBodyMode.PickFocus -> EmptyWorkoutCard(
                                             needsFocus = true,
@@ -423,6 +471,7 @@ private fun TodayScreen(
                                                 clearTextInputFocus()
                                                 onAction(TodayAction.SetRestDay)
                                             },
+                                            modifier = secondaryModifier,
                                         )
                                         DayBodyMode.EmptyWorkout -> EmptyWorkoutCard(
                                             needsFocus = false,
@@ -434,6 +483,7 @@ private fun TodayScreen(
                                                 clearTextInputFocus()
                                                 onAction(TodayAction.SetRestDay)
                                             },
+                                            modifier = secondaryModifier,
                                         )
                                         DayBodyMode.Exercises -> ExerciseDatabaseCard(
                                             exercises = loadState.draft.exercises,
@@ -459,6 +509,10 @@ private fun TodayScreen(
                                             },
                                             activeExerciseModifier = activeExerciseAnchor.modifier(),
                                             addButtonModifier = addButtonAnchor.modifier(),
+                                            sharedTransitionDate = sharedTransitionDate?.takeIf {
+                                                sharedTransitionSource == DiaryTransitionSource.Calendar
+                                            },
+                                            sharedTransitionSource = sharedTransitionSource,
                                         )
                                     }
                                 }
@@ -480,7 +534,8 @@ private fun TodayScreen(
                                     modifier = noteCardAnchor
                                         .modifier()
                                         .expandChildBringIntoView(extraBottom = KeyboardClearanceDp)
-                                        .padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                                        .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                                        .then(secondaryModifier),
                                 )
                             }
 
@@ -536,15 +591,15 @@ private fun TodayScreen(
 
                                 AnimatedVisibility(
                                     visible = currentKeyboardPayload != null,
-                                    enter = fadeIn(motion.defaultEffectsSpec()) +
+                                    enter = fadeIn(FitLogMotion.t2EnterSpec()) +
                                         expandVertically(
-                                            animationSpec = motion.defaultSpatialSpec(),
+                                            animationSpec = FitLogMotion.t2SizeSpec(),
                                             expandFrom = Alignment.Top,
                                             clip = false,
                                         ),
-                                    exit = fadeOut(motion.fastEffectsSpec()) +
+                                    exit = fadeOut(FitLogMotion.t2ExitSpec()) +
                                         shrinkVertically(
-                                            animationSpec = motion.fastSpatialSpec(),
+                                            animationSpec = FitLogMotion.t2SizeSpec(),
                                             shrinkTowards = Alignment.Top,
                                             clip = false,
                                         ),

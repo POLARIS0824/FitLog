@@ -12,7 +12,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -21,14 +20,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,17 +37,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.fitlog.R
+import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.ExerciseEntry
 import com.example.fitlog.core.model.ExerciseId
 import com.example.fitlog.core.model.Load
@@ -62,18 +56,23 @@ import com.example.fitlog.core.model.WeightUnit
 import com.example.fitlog.core.ui.components.FitLogCard
 import com.example.fitlog.core.ui.components.FitLogCardActionRow
 import com.example.fitlog.core.ui.components.FitLogDivider
+import com.example.fitlog.core.ui.components.DiaryTransitionSource
+import com.example.fitlog.core.ui.components.FitLogInactiveCapsulesSummary
+import com.example.fitlog.core.ui.components.FitLogRollingNumberText
+import com.example.fitlog.core.ui.components.FitLogSharedKeys
 import com.example.fitlog.core.ui.components.SwipeToDeleteRow
 import com.example.fitlog.core.ui.components.fitLogLeadingAccentBar
+import com.example.fitlog.core.ui.components.fitLogSharedContainerBounds
+import com.example.fitlog.core.ui.components.fitLogSharedTextBounds
 import com.example.fitlog.core.ui.format.aggregateDisplayCapsules
 import com.example.fitlog.core.ui.format.formatLoadLabel
-import com.example.fitlog.core.ui.format.formatSameLoadCapsule
 import com.example.fitlog.core.ui.format.formatSetsRepsLabel
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.ui.theme.tabular
 
 private const val PillPressedScale = 0.95f
-private val InactiveCapsuleMaxWidth = 160.dp
 
 @Composable
 fun ExerciseDatabaseCard(
@@ -88,16 +87,41 @@ fun ExerciseDatabaseCard(
     modifier: Modifier = Modifier,
     activeExerciseModifier: Modifier = Modifier,
     addButtonModifier: Modifier = Modifier,
+    sharedTransitionDate: DiaryDate? = null,
+    sharedTransitionSource: DiaryTransitionSource = DiaryTransitionSource.Home,
 ) {
     FitLogCard(modifier = modifier) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            exercises.forEach { entry ->
+            exercises.forEachIndexed { index, entry ->
                 key(entry.localId) {
                     val isActive = entry.localId == activeExerciseId
                     val deleteDescription = stringResource(
                         R.string.today_cd_delete_exercise,
                         entry.canonicalName,
                     )
+                    val nameModifier = if (sharedTransitionDate != null) {
+                        Modifier.fitLogSharedTextBounds(
+                            FitLogSharedKeys.ExerciseName(
+                                dateIso = sharedTransitionDate.iso,
+                                index = index,
+                                source = sharedTransitionSource,
+                            ),
+                        )
+                    } else {
+                        Modifier
+                    }
+                    val capsuleModifier = if (sharedTransitionDate != null) {
+                        Modifier.fitLogSharedContainerBounds(
+                            key = FitLogSharedKeys.ExerciseCapsule(
+                                dateIso = sharedTransitionDate.iso,
+                                index = index,
+                                source = sharedTransitionSource,
+                            ),
+                            shape = CircleShape,
+                        )
+                    } else {
+                        Modifier
+                    }
 
                     SwipeToDeleteRow(
                         deleteDescription = deleteDescription,
@@ -111,6 +135,8 @@ fun ExerciseDatabaseCard(
                             onSelectExercise = { onSelectExercise(entry.localId) },
                             onSelectGroup = { groupIndex -> onSelectGroup(entry.localId, groupIndex) },
                             onRemoveGroup = { groupIndex -> onRemoveGroup(entry.localId, groupIndex) },
+                            nameModifier = nameModifier,
+                            capsuleModifier = capsuleModifier,
                         )
                     }
 
@@ -135,9 +161,10 @@ private fun ExerciseRowContent(
     onSelectExercise: () -> Unit,
     onSelectGroup: (Int) -> Unit,
     onRemoveGroup: (Int) -> Unit,
+    nameModifier: Modifier = Modifier,
+    capsuleModifier: Modifier = Modifier,
 ) {
     val colors = FitLogTokens.colors
-    val motion = MaterialTheme.motionScheme
     val displayCapsules = remember(entry.groups) { aggregateDisplayCapsules(entry.groups) }
     val activeTransition = updateTransition(
         targetState = isActive,
@@ -145,12 +172,12 @@ private fun ExerciseRowContent(
     )
 
     val indicatorScaleY = activeTransition.animateFloat(
-        transitionSpec = { motion.defaultSpatialSpec() },
+        transitionSpec = { FitLogMotion.t2FloatSpec() },
         label = "active_indicator_scale",
     ) { active -> if (active) 1f else 0f }
 
     val indicatorAlpha = activeTransition.animateFloat(
-        transitionSpec = { motion.defaultEffectsSpec() },
+        transitionSpec = { FitLogMotion.t3EnterSpec() },
         label = "active_indicator_alpha",
     ) { active -> if (active) 1f else 0f }
 
@@ -182,26 +209,31 @@ private fun ExerciseRowContent(
                 color = colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .then(nameModifier),
             )
 
             activeTransition.AnimatedVisibility(
                 visible = { active -> !active && displayCapsules.isNotEmpty() },
-                enter = fadeIn(motion.defaultEffectsSpec()),
-                exit = fadeOut(motion.fastEffectsSpec()),
+                enter = fadeIn(FitLogMotion.t3EnterSpec()),
+                exit = fadeOut(FitLogMotion.t3ExitSpec()),
             ) {
                 if (displayCapsules.isNotEmpty()) {
-                    InactiveCapsulesSummary(displayCapsules = displayCapsules)
+                    FitLogInactiveCapsulesSummary(
+                        displayCapsules = displayCapsules,
+                        primaryCapsuleModifier = capsuleModifier,
+                    )
                 }
             }
         }
 
         activeTransition.AnimatedVisibility(
             visible = { active -> active },
-            enter = fadeIn(motion.defaultEffectsSpec()) +
-                expandVertically(motion.defaultSpatialSpec()),
-            exit = fadeOut(motion.fastEffectsSpec()) +
-                shrinkVertically(motion.fastSpatialSpec()),
+            enter = fadeIn(FitLogMotion.t2EnterSpec()) +
+                expandVertically(FitLogMotion.t2SizeSpec()),
+            exit = fadeOut(FitLogMotion.t2ExitSpec()) +
+                shrinkVertically(FitLogMotion.t2SizeSpec()),
         ) {
             FlowRow(
                 modifier = Modifier.padding(top = 10.dp),
@@ -223,59 +255,6 @@ private fun ExerciseRowContent(
 }
 
 @Composable
-private fun InactiveCapsulesSummary(
-    displayCapsules: List<List<SetGroup>>,
-) {
-    val colors = FitLogTokens.colors
-    val scheme = MaterialTheme.colorScheme
-    val primaryCapsule = displayCapsules.first()
-    val overflowCount = displayCapsules.size - 1
-    val capsuleText = formatSameLoadCapsule(
-        groups = primaryCapsule,
-        loadColor = colors.ink,
-        repsColor = colors.inkSub,
-    )
-
-    if (overflowCount > 0) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            InactivePrimaryCapsule(text = capsuleText)
-            Text(
-                text = stringResource(R.string.exercise_capsule_more_groups, overflowCount),
-                style = MaterialTheme.typography.labelSmall.tabular,
-                color = scheme.onPrimaryContainer,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier
-                    .background(colors.primarySoft, CircleShape)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-        }
-    } else {
-        InactivePrimaryCapsule(text = capsuleText)
-    }
-}
-
-@Composable
-private fun InactivePrimaryCapsule(
-    text: AnnotatedString,
-) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium.tabular,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        softWrap = false,
-        modifier = Modifier
-            .widthIn(max = InactiveCapsuleMaxWidth)
-            .background(FitLogTokens.colors.stone, CircleShape)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    )
-}
-
-@Composable
 private fun SetGroupPill(
     group: SetGroup,
     isSelected: Boolean,
@@ -286,13 +265,12 @@ private fun SetGroupPill(
 ) {
     val colors = FitLogTokens.colors
     val scheme = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val pressScale = animateFloatAsState(
         targetValue = if (isPressed) PillPressedScale else 1f,
-        animationSpec = motion.fastSpatialSpec(),
+        animationSpec = FitLogMotion.t3EnterSpec(),
         label = "set_group_pill_press_scale",
     )
 
@@ -301,15 +279,15 @@ private fun SetGroupPill(
         label = "set_group_pill_selection",
     )
     val backgroundColor = selectionTransition.animateColor(
-        transitionSpec = { motion.defaultEffectsSpec() },
+        transitionSpec = { FitLogMotion.t3EnterSpec() },
         label = "set_group_pill_bg",
     ) { selected -> if (selected) colors.primarySoft else colors.stone }
     val loadColor = selectionTransition.animateColor(
-        transitionSpec = { motion.defaultEffectsSpec() },
+        transitionSpec = { FitLogMotion.t3EnterSpec() },
         label = "set_group_pill_load_color",
     ) { selected -> if (selected) scheme.onPrimaryContainer else colors.ink }
     val repsColor = selectionTransition.animateColor(
-        transitionSpec = { motion.defaultEffectsSpec() },
+        transitionSpec = { FitLogMotion.t3EnterSpec() },
         label = "set_group_pill_reps_color",
     ) { selected -> if (selected) scheme.onPrimaryContainer else colors.inkSub }
 
@@ -340,20 +318,16 @@ private fun SetGroupPill(
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         if (loadLabel.isNotEmpty()) {
-            BasicText(
+            FitLogRollingNumberText(
                 text = loadLabel,
                 style = labelStyle.copy(fontWeight = FontWeight.SemiBold),
                 color = { loadColor.value },
-                maxLines = 1,
-                softWrap = false,
             )
         }
-        BasicText(
+        FitLogRollingNumberText(
             text = setsRepsLabel,
             style = labelStyle.copy(fontWeight = FontWeight.Normal),
             color = { repsColor.value },
-            maxLines = 1,
-            softWrap = false,
         )
     }
 }
