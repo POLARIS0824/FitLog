@@ -125,7 +125,7 @@ description: "Jetpack Compose 设计速查：明确颜色、阴影、圆角、�
 - **共享元素重量菜单**：点击模板行内重量胶囊（`总重量` / `单边重量` / `自重`）时，原胶囊隐去，纯白菜单（`16.dp` 圆角）从原胶囊位置原地变形展开，并按当前选中项自动对齐第 1/2/3 行的纵向位置与展开原点，支持按住滑动松手即选。
 - **Bottom Sheet（底部抽屉）**：统一使用暖纸底（`colors.paperBg`）承载纯白柔影卡（`FitLogCard`），**不设右上角关闭图标按钮**（通过点击遮罩或手势下滑关闭）；单选列表项统一无外圈圆环、无行底色，仅用沉稳炭黑或深蓝文字配右侧 `onPrimaryContainer` 对勾指示选中；新建/添加类抽屉采用「顶部单输入框白卡 + 实时推荐列表 + 底部全圆角主按钮」；自定义入口与抽屉操作优先使用纯图标表达。
 - **确认弹窗（极简分格居中弹窗）**：统一使用 `FitLogDialog` / `FitLogConfirmDialog`，纯白容器（`colors.surface`、`16.dp` 圆角、`FitLogShadow.Popover`）配 `scrim` 浅遮罩；关闭平台默认弹窗宽（`usePlatformDefaultWidth = false`），按宿主窗口宽自适应计算宽度（双侧保留 `40.dp` 边距，紧凑屏钳制在 `248.dp`–`296.dp`，`600.dp+` 宽屏上限 `320.dp`，极窄分屏兜底 `windowWidth - 32.dp`）；标题（`titleMediumEmphasized` + `colors.ink`）与正文（`bodyMedium` + `colors.inkSub`）居中排版，底部用 `FitLogDivider()` 分隔操作区，不使用药丸按钮。2 项操作采用等宽横向两分格（中间 `1.dp` 竖向 `colors.border` 分隔）；3 项及以上采用全宽纵向分格（行间 `FitLogDivider()`）。操作字色按 `FitLogDialogActionTone` 语义区分：常规 `colors.ink`、弱化取消 `colors.inkSub`、强调 `colorScheme.onPrimaryContainer`（SemiBold）、危险 `colorScheme.error`（SemiBold）。
-- **触控微交互**：按键与胶囊按下时产生 `0.95` 缩放反馈；所有过渡与进出场曲线统一使用 `MaterialTheme.motionScheme.*Spec()`。
+- **触控微交互与动效三档规范**：按键与胶囊按下时产生 `0.95` 缩放反馈；全站过渡与进出场动画统一收敛至 `core/ui/theme/FitLogMotion.kt`（T1 跨页共享元素 `0.88f / StiffnessMediumLow` 弹簧与 `24–30ms` 次级错峰；T2 页内切换、滑块、容器伸缩与页面推入采用无回弹中速弹簧及 `300ms` 进 / `240ms` 出 `FastOutSlowInEasing`；T3 微菜单、遮罩与轻量状态反馈采用 `180ms` 进 / `140ms` 出零回弹曲线；系统关闭动画时自动降级为极短淡入淡出）。
 
 ---
 
@@ -153,4 +153,4 @@ description: "Jetpack Compose 设计速查：明确颜色、阴影、圆角、�
 1. **禁止手写容器样板**：需要白卡就用 `FitLogCard`，需要复合悬浮胶囊就用 `FitLogFloatingPill`，需要带阴影的圆形图标按钮就用 `FitLogFloatingIconButton`，需要阴影就用 `Modifier.fitLogShadow(FitLogShadow.*, shape)`，禁止在业务组件写 `BorderStroke(1.dp, ...)` 或 `Modifier.shadow(...)`。
 2. **禁止为装饰硬套 `Box(matchParentSize)`**：左侧选中指示条、细边等纯视觉装饰一律用 `Modifier.drawBehind` / `Modifier.drawWithContent` 绘制，减少布局层级与二次测量。
 3. **交互壳与排版分离（Slot API）**：手势（如左滑删除）、容器（卡片/抽屉）、业务内容拆成独立 Composable 通过 `content: @Composable () -> Unit` 组合；纯数据聚合与文案格式化抽离到独立文件，不与布局混写。
-4. **交互尺寸顺从 M3 默认，视觉风格遵循 FitLog Token**：图标尺寸、48dp 点击热区、按钮高度尽量保留 Android / M3 1.5.0 官方默认（禁止在业务页面随意写 `LocalMinimumInteractiveComponentSize provides 0.dp`）；纯图标按钮一律用 `IconButton` / `FilledIconButton` / `FitLogFloatingIconButton`，禁止用 `Surface + Box + Icon` 手搓按钮；常规按钮用 `Button(shapes = ButtonDefaults.shapes())` / `ToggleButton`；自定义动画统一使用 `MaterialTheme.motionScheme.*Spec()`，禁止手写 `tween(300)`。
+4. **交互尺寸顺从 M3 默认，视觉风格遵循 FitLog Token**：图标尺寸、48dp 点击热区、按钮高度尽量保留 Android / M3 1.5.0 官方默认（禁止在业务页面随意写 `LocalMinimumInteractiveComponentSize provides 0.dp`）；纯图标按钮一律用 `IconButton` / `FilledIconButton` / `FitLogFloatingIconButton`，禁止用 `Surface + Box + Icon` 手搓按钮；常规按钮用 `Button(shapes = ButtonDefaults.shapes())` / `ToggleButton`；自定义动画统一使用 `FitLogMotion`（定义见 `core/ui/theme/FitLogMotion.kt`），禁止在业务页面手写零散 `tween(...)` / `spring(...)`。

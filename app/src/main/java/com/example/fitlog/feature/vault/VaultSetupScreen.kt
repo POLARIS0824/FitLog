@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +23,7 @@ import com.example.fitlog.core.ui.components.FeatureActionStyle
 import com.example.fitlog.core.ui.components.FeaturePage
 import com.example.fitlog.core.ui.components.FeatureStatus
 import com.example.fitlog.core.ui.components.FeatureStatusCard
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.vault.VaultStorageAccess
 
@@ -81,7 +81,6 @@ fun VaultSetupScreen(
         currentFolderName != null -> VaultContent.Current(currentFolderName)
         else -> VaultContent.Empty
     }
-    val motion = MaterialTheme.motionScheme
 
     FeaturePage(
         iconRes = R.drawable.ic_folder,
@@ -120,8 +119,8 @@ fun VaultSetupScreen(
         )
         AnimatedVisibility(
             visible = error != null,
-            enter = fadeIn(motion.defaultEffectsSpec()),
-            exit = fadeOut(motion.fastEffectsSpec()),
+            enter = fadeIn(FitLogMotion.t2EnterSpec()),
+            exit = fadeOut(FitLogMotion.t3ExitSpec()),
         ) {
             FitLogErrorBanner(
                 message = vaultErrorText(error),

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LoadingIndicatorDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +24,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import kotlinx.coroutines.delay
@@ -55,12 +55,11 @@ fun FitLogLoadingIndicator(
     size: Dp = LoadingIndicatorDefaults.ContainerHeight,
     color: Color = LoadingIndicatorDefaults.indicatorColor,
 ) {
-    val motion = MaterialTheme.motionScheme
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         AnimatedVisibility(
             visible = rememberDelayedVisibility(loading),
-            enter = fadeIn(motion.defaultEffectsSpec()),
-            exit = fadeOut(motion.fastEffectsSpec()),
+            enter = fadeIn(FitLogMotion.t2EnterSpec()),
+            exit = fadeOut(FitLogMotion.t3ExitSpec()),
         ) {
             LoadingIndicator(modifier = Modifier.size(size), color = color)
         }

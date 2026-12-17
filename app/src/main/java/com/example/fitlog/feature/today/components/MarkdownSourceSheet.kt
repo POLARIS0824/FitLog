@@ -58,6 +58,7 @@ import com.example.fitlog.core.model.WeightBasis
 import com.example.fitlog.core.ui.components.FitLogCard
 import com.example.fitlog.core.ui.components.FitLogModalBottomSheet
 import com.example.fitlog.core.ui.components.FitLogSheetLayout
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import kotlinx.coroutines.delay
@@ -100,7 +101,6 @@ private fun MarkdownSourceBody(
 ) {
     val colors = FitLogTokens.colors
     val scheme = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     var copied by remember { mutableStateOf(false) }
@@ -150,14 +150,16 @@ private fun MarkdownSourceBody(
             if (trimmedMarkdown.isNotEmpty()) {
                 val copyContainerColor by animateColorAsState(
                     targetValue = if (copied) colors.primarySoft else colors.stone,
-                    animationSpec = motion.fastEffectsSpec(),
+                    animationSpec = FitLogMotion.t3EnterSpec(),
                     label = "markdown_copy_container_color",
                 )
                 val copyContentColor by animateColorAsState(
                     targetValue = if (copied) scheme.onPrimaryContainer else colors.inkSub,
-                    animationSpec = motion.fastEffectsSpec(),
+                    animationSpec = FitLogMotion.t3EnterSpec(),
                     label = "markdown_copy_content_color",
                 )
+                val copyIconEnterSpec = FitLogMotion.t3EnterSpec<Float>()
+                val copyIconExitSpec = FitLogMotion.t3ExitSpec<Float>()
                 FilledIconButton(
                     onClick = {
                         val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -177,7 +179,7 @@ private fun MarkdownSourceBody(
                     AnimatedContent(
                         targetState = copied,
                         transitionSpec = {
-                            fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
+                            fadeIn(copyIconEnterSpec) togetherWith fadeOut(copyIconExitSpec)
                         },
                         label = "markdown_copy_icon",
                     ) { isCopied ->

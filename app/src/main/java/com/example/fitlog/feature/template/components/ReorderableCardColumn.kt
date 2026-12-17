@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -42,6 +41,7 @@ import com.example.fitlog.R
 import com.example.fitlog.core.ui.components.FitLogCard
 import com.example.fitlog.core.ui.components.FitLogCardActionRow
 import com.example.fitlog.core.ui.components.FitLogDivider
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import kotlinx.coroutines.delay
 
@@ -59,7 +59,6 @@ fun <T> ReorderableTemplateCard(
     rowContent: @Composable (item: T, isReordering: Boolean, dragHandle: @Composable () -> Unit) -> Unit,
 ) {
     val colors = FitLogTokens.colors
-    val motion = MaterialTheme.motionScheme
     val haptic = LocalHapticFeedback.current
 
     var draggedKey by remember { mutableStateOf<Any?>(null) }
@@ -171,8 +170,8 @@ fun <T> ReorderableTemplateCard(
 
             AnimatedVisibility(
                 visible = !isReordering,
-                enter = fadeIn(motion.fastEffectsSpec()) + expandVertically(motion.fastSpatialSpec()),
-                exit = fadeOut(motion.fastEffectsSpec()) + shrinkVertically(motion.fastSpatialSpec()),
+                enter = fadeIn(FitLogMotion.t2EnterSpec()) + expandVertically(FitLogMotion.t2SizeSpec()),
+                exit = fadeOut(FitLogMotion.t2ExitSpec()) + shrinkVertically(FitLogMotion.t2SizeSpec()),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (items.isNotEmpty() || emptyText != null) {
@@ -194,7 +193,6 @@ private fun StaggeredDragHandle(
     index: Int,
 ) {
     val colors = FitLogTokens.colors
-    val motion = MaterialTheme.motionScheme
     val currentIndex by rememberUpdatedState(index)
     var shown by remember { mutableStateOf(false) }
 
@@ -209,8 +207,8 @@ private fun StaggeredDragHandle(
 
     AnimatedVisibility(
         visible = shown,
-        enter = fadeIn(motion.fastEffectsSpec()) + expandHorizontally(motion.fastSpatialSpec()),
-        exit = fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.fastSpatialSpec()),
+        enter = fadeIn(FitLogMotion.t3EnterSpec()) + expandHorizontally(FitLogMotion.t2SizeSpec()),
+        exit = fadeOut(FitLogMotion.t3ExitSpec()) + shrinkHorizontally(FitLogMotion.t2SizeSpec()),
     ) {
         Row(
             modifier = Modifier.padding(end = 10.dp),

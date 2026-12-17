@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.example.fitlog.R
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.ui.theme.tabular
@@ -83,7 +84,7 @@ fun rememberTopBarBlurRadius(
     maxRadius: Dp = FitLogTopBarDefaults.ProgressiveBlurRadius,
 ): State<Dp> = animateDpAsState(
     targetValue = if (isScrolled) maxRadius else 0.dp,
-    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+    animationSpec = FitLogMotion.t3EnterSpec(),
     label = "top_bar_progressive_blur_radius",
 )
 

@@ -60,6 +60,7 @@ import com.example.fitlog.core.ui.components.FitLogErrorBanner
 import com.example.fitlog.core.ui.components.FitLogSheetPrimaryButton
 import com.example.fitlog.core.ui.components.PageMaxWidth
 import com.example.fitlog.core.ui.components.pageMargin
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.ui.theme.tabular
@@ -101,7 +102,6 @@ fun OnboardingScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = FitLogTokens.colors
-    val motion = MaterialTheme.motionScheme
     val layoutDirection = LocalLayoutDirection.current
 
     Scaffold(
@@ -161,8 +161,8 @@ fun OnboardingScreen(
                 }
                 AnimatedVisibility(
                     visible = state.error,
-                    enter = fadeIn(motion.defaultEffectsSpec()),
-                    exit = fadeOut(motion.fastEffectsSpec()),
+                    enter = fadeIn(FitLogMotion.t2EnterSpec()),
+                    exit = fadeOut(FitLogMotion.t3ExitSpec()),
                 ) {
                     FitLogErrorBanner(
                         message = stringResource(R.string.onboarding_error_generic),
@@ -194,21 +194,20 @@ private fun OnboardingPresetRow(
     modifier: Modifier = Modifier,
 ) {
     val colors = FitLogTokens.colors
-    val motion = MaterialTheme.motionScheme
     val selectedColor = MaterialTheme.colorScheme.onPrimaryContainer
     val labelColor = animateColorAsState(
         targetValue = if (selected) selectedColor else colors.ink,
-        animationSpec = motion.fastEffectsSpec(),
+        animationSpec = FitLogMotion.t3EnterSpec(),
         label = "onboarding_preset_label_color",
     )
     val checkAlpha = animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = motion.fastEffectsSpec(),
+        animationSpec = FitLogMotion.t3EnterSpec(),
         label = "onboarding_preset_check_alpha",
     )
     val checkScale = animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = motion.fastSpatialSpec(),
+        animationSpec = FitLogMotion.t3EnterSpec(),
         label = "onboarding_preset_check_scale",
     )
 

@@ -47,6 +47,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogShadow
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
@@ -71,7 +72,7 @@ fun <T> FitLogSegmentedControl(
     if (items.isEmpty()) return
 
     val colors = FitLogTokens.colors
-    val motion = MaterialTheme.motionScheme
+    val indicatorSpec by rememberUpdatedState(FitLogMotion.t2FloatSpec())
     val haptic = LocalHapticFeedback.current
     val selectedIndex = items.indexOf(selectedItem).coerceAtLeast(0)
     val indicatorIndex = remember { Animatable(selectedIndex.toFloat()) }
@@ -87,7 +88,7 @@ fun <T> FitLogSegmentedControl(
         if (!isDraggingIndicator) {
             indicatorIndex.animateTo(
                 targetValue = selectedIndex.toFloat(),
-                animationSpec = motion.fastSpatialSpec(),
+                animationSpec = indicatorSpec,
             )
         }
     }
@@ -180,7 +181,7 @@ fun <T> FitLogSegmentedControl(
                                 launch {
                                     indicatorIndex.animateTo(
                                         targetValue = settledTargetIndex.toFloat(),
-                                        animationSpec = motion.fastSpatialSpec(),
+                                        animationSpec = indicatorSpec,
                                     )
                                 }
                             }
@@ -195,7 +196,7 @@ fun <T> FitLogSegmentedControl(
                 val fullLabel = itemContentDescription?.invoke(item) ?: text
                 val textColor = animateColorAsState(
                     targetValue = if (isSelected) colors.ink else colors.inkSub,
-                    animationSpec = motion.fastEffectsSpec(),
+                    animationSpec = FitLogMotion.t3EnterSpec(),
                     label = "segmented_control_text_color",
                 )
 

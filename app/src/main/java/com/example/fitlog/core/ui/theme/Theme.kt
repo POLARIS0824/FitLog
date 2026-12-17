@@ -14,8 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 // Reuse the core palette across M3 roles so system components never fall back to default purple.
@@ -183,11 +185,14 @@ fun FitLogTheme(
     val typography = rememberFitLogTypography()
     val colors = if (darkTheme) darkCustomColors else lightCustomColors
     val shadows = fitLogShadowsFor(darkTheme)
+    val context = LocalContext.current
+    val reducedMotion = remember(context) { isSystemAnimationDisabled(context) }
 
     CompositionLocalProvider(
         LocalFitLogColors provides colors,
         LocalFitLogShadows provides shadows,
         LocalFitLogDarkTheme provides darkTheme,
+        LocalFitLogReducedMotion provides reducedMotion,
         LocalContentColor provides colorScheme.onBackground,
     ) {
         MaterialExpressiveTheme(

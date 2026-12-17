@@ -60,6 +60,7 @@ import com.example.fitlog.core.ui.components.FitLogSheetLayout
 import com.example.fitlog.core.ui.components.FitLogSheetPrimaryButton
 import com.example.fitlog.core.ui.components.FitLogSheetSecondaryButton
 import com.example.fitlog.core.ui.components.FitLogTextField
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.feature.template.templateLabelRes
@@ -380,7 +381,8 @@ private fun <T> TemplateInputSheetBody(
     onSelectSuggestion: (T) -> Unit,
     onDone: () -> Unit,
 ) {
-    val motion = MaterialTheme.motionScheme
+    val enterSpec = FitLogMotion.t2EnterSpec<Float>()
+    val exitSpec = FitLogMotion.t2ExitSpec<Float>()
 
     FitLogTextField(
         state = state,
@@ -410,7 +412,7 @@ private fun <T> TemplateInputSheetBody(
             AnimatedContent(
                 targetState = suggestions.isNotEmpty(),
                 transitionSpec = {
-                    fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
+                    fadeIn(enterSpec) togetherWith fadeOut(exitSpec)
                 },
                 label = "browsable_suggestions_state",
             ) { hasSuggestions ->

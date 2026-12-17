@@ -20,6 +20,7 @@ import com.example.fitlog.R
 import com.example.fitlog.core.ui.components.FitLogBackButton
 import com.example.fitlog.core.ui.components.FitLogFloatingIconButton
 import com.example.fitlog.core.ui.components.FitLogTopBar
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTokens
 
 @Composable
@@ -34,7 +35,6 @@ fun TemplateTopBar(
 ) {
     val colors = FitLogTokens.colors
     val scheme = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
     val haptic = LocalHapticFeedback.current
 
     FitLogTopBar(
@@ -50,11 +50,13 @@ fun TemplateTopBar(
                             onToggleReordering()
                         },
                     ) {
+                        val enterSpec = FitLogMotion.t3EnterSpec<Float>()
+                        val exitSpec = FitLogMotion.t3ExitSpec<Float>()
                         AnimatedContent(
                             targetState = isReordering,
                             transitionSpec = {
-                                (fadeIn(motion.fastEffectsSpec()) + scaleIn(motion.fastSpatialSpec(), initialScale = 0.85f))
-                                    .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.85f))
+                                (fadeIn(enterSpec) + scaleIn(enterSpec, initialScale = 0.85f))
+                                    .togetherWith(fadeOut(exitSpec) + scaleOut(exitSpec, targetScale = 0.85f))
                             },
                             label = "template_sort_icon",
                         ) { reordering ->

@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.TABULAR_FIGURES
 
@@ -63,7 +64,10 @@ fun FeatureStatusCard(
     modifier: Modifier = Modifier,
     loading: Boolean = false,
 ) {
-    val motion = MaterialTheme.motionScheme
+    val reducedMotion = FitLogMotion.isReduced
+    val enterSpec = FitLogMotion.t2EnterSpec<Float>()
+    val scaleSpec = FitLogMotion.t2FloatSpec()
+    val exitSpec = FitLogMotion.t3ExitSpec<Float>()
     val slot = when {
         loading -> StatusSlot.Loading
         status == null -> StatusSlot.Hidden
@@ -80,9 +84,12 @@ fun FeatureStatusCard(
             }
         },
         transitionSpec = {
-            (fadeIn(motion.defaultEffectsSpec()) +
-                scaleIn(initialScale = 0.92f, animationSpec = motion.defaultSpatialSpec())) togetherWith
-                fadeOut(motion.fastEffectsSpec())
+            if (reducedMotion) {
+                fadeIn(enterSpec) togetherWith fadeOut(exitSpec)
+            } else {
+                (fadeIn(enterSpec) + scaleIn(initialScale = 0.94f, animationSpec = scaleSpec)) togetherWith
+                    fadeOut(exitSpec)
+            }
         },
         label = "featureStatus",
     ) { target ->
