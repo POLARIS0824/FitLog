@@ -42,11 +42,16 @@ import com.example.fitlog.LaunchGate
 import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.TrainingTemplateId
 import com.example.fitlog.core.ui.components.DiaryTransitionSource
+import com.example.fitlog.core.ui.components.FitLogDockTab
 import com.example.fitlog.core.ui.components.FitLogLoadingPage
 import com.example.fitlog.core.ui.components.LocalFitLogSharedTransitionScope
 import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.vault.VaultStatus
+import com.example.fitlog.feature.analysis.AnalysisRoute
+import com.example.fitlog.feature.analysis.AnalysisViewModel
+import com.example.fitlog.feature.analysis.ExerciseHistoryRoute
+import com.example.fitlog.feature.analysis.ExerciseHistoryViewModel
 import com.example.fitlog.feature.calendar.CalendarRoute
 import com.example.fitlog.feature.calendar.CalendarViewModel
 import com.example.fitlog.feature.home.HomeRoute
@@ -231,6 +236,68 @@ fun FitLogNavGraph(
                     },
                     onOpenCalendar = {
                         pushRoute(FitLogRoute.Calendar)
+                    },
+                    onSelectDockTab = { tab ->
+                        when (tab) {
+                            FitLogDockTab.DIARY -> Unit
+                            FitLogDockTab.ANALYSIS -> pushRoute(FitLogRoute.Analysis)
+                            FitLogDockTab.TEMPLATES -> pushRoute(FitLogRoute.TemplateList)
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            entry<FitLogRoute.Analysis>(
+                clazzContentKey = { "analysis/${readyVault?.id?.value.orEmpty()}" },
+                metadata = fadeMetadata,
+            ) {
+                AnalysisRoute(
+                    viewModel = viewModel(
+                        factory = AnalysisViewModel.factory(
+                            vaults = app.vaults,
+                            workoutIndex = app.workoutIndex,
+                            exerciseCatalog = app.exerciseCatalog,
+                            analysisPreferences = app.analysisPreferences,
+                        ),
+                    ),
+                    onBack = onBack,
+                    onSelectDockTab = { tab ->
+                        when (tab) {
+                            FitLogDockTab.DIARY -> {
+                                backStack.clear()
+                                backStack.add(FitLogRoute.Home)
+                            }
+                            FitLogDockTab.ANALYSIS -> Unit
+                            FitLogDockTab.TEMPLATES -> pushRoute(FitLogRoute.TemplateList)
+                        }
+                    },
+                    onNewLog = {
+                        pushRoute(FitLogRoute.Today())
+                    },
+                    onOpenExerciseHistory = { exerciseKey ->
+                        pushRoute(FitLogRoute.ExerciseHistory(exerciseKey))
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            entry<FitLogRoute.ExerciseHistory>(
+                clazzContentKey = { route ->
+                    "exercise_history/${readyVault?.id?.value.orEmpty()}/${route.exerciseKey}"
+                },
+            ) { route ->
+                ExerciseHistoryRoute(
+                    viewModel = viewModel(
+                        factory = ExerciseHistoryViewModel.factory(
+                            exerciseKey = route.exerciseKey,
+                            vaults = app.vaults,
+                            workoutIndex = app.workoutIndex,
+                            exerciseCatalog = app.exerciseCatalog,
+                            trainingTemplates = app.trainingTemplates,
+                        ),
+                    ),
+                    onBack = onBack,
+                    onOpenDiaryDate = { date ->
+                        pushRoute(FitLogRoute.Today(date.iso))
                     },
                     modifier = Modifier.fillMaxSize(),
                 )

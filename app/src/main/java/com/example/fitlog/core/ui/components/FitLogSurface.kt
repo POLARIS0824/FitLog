@@ -1,5 +1,6 @@
 package com.example.fitlog.core.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -127,6 +128,7 @@ fun FitLogFloatingPill(
     shape: Shape = CircleShape,
     containerColor: Color = FitLogTokens.colors.surface,
     contentColor: Color = FitLogTokens.colors.ink,
+    border: BorderStroke? = fitLogSurfaceBorder(),
     content: @Composable () -> Unit,
 ) {
     Surface(
@@ -134,7 +136,7 @@ fun FitLogFloatingPill(
         shape = shape,
         color = containerColor,
         contentColor = contentColor,
-        border = fitLogSurfaceBorder(),
+        border = border,
         content = content,
     )
 }

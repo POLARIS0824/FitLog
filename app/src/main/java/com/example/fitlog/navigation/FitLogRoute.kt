@@ -16,6 +16,12 @@ sealed interface FitLogRoute : NavKey {
     data object Home : FitLogRoute
 
     @Serializable
+    data object Analysis : FitLogRoute
+
+    @Serializable
+    data class ExerciseHistory(val exerciseKey: String) : FitLogRoute
+
+    @Serializable
     data object Calendar : FitLogRoute
 
     @Serializable

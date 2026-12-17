@@ -1,34 +1,24 @@
 package com.example.fitlog.feature.home
 
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -38,6 +28,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fitlog.R
 import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.TrainingFocus
+import com.example.fitlog.core.ui.components.FitLogBottomDock
+import com.example.fitlog.core.ui.components.FitLogDockTab
 import com.example.fitlog.core.ui.components.FitLogDocumentTitle
 import com.example.fitlog.core.ui.components.FitLogErrorBanner
 import com.example.fitlog.core.ui.components.FitLogErrorBannerAction
@@ -47,10 +39,7 @@ import com.example.fitlog.core.ui.components.pageMargin
 import com.example.fitlog.core.ui.model.DiaryRecordBadge
 import com.example.fitlog.core.ui.model.DiaryRecordItem
 import com.example.fitlog.core.ui.model.DiaryRecordTitle
-import com.example.fitlog.core.ui.theme.FitLogShadow
 import com.example.fitlog.core.ui.theme.FitLogTheme
-import com.example.fitlog.core.ui.theme.FitLogTokens
-import com.example.fitlog.core.ui.theme.fitLogShadow
 import com.example.fitlog.feature.home.components.HomeDiarySectionBlock
 import com.example.fitlog.feature.home.components.HomeEmptyCard
 import com.example.fitlog.feature.home.components.HomeTopBar
@@ -61,6 +50,7 @@ fun HomeRoute(
     onOpenDiary: (DiaryDate) -> Unit,
     onOpenToday: () -> Unit,
     onOpenCalendar: () -> Unit,
+    onSelectDockTab: (FitLogDockTab) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -84,6 +74,7 @@ fun HomeRoute(
     HomeScreen(
         state = state,
         onAction = onAction,
+        onSelectDockTab = onSelectDockTab,
         modifier = modifier,
     )
 }
@@ -92,6 +83,7 @@ fun HomeRoute(
 private fun HomeScreen(
     state: HomeUiState,
     onAction: (HomeAction) -> Unit,
+    onSelectDockTab: (FitLogDockTab) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -113,34 +105,11 @@ private fun HomeScreen(
         isScrolled = isScrolled,
         bottomOverlay = {
             if (state.loadState is HomeLoadState.Ready) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(end = pageMargin(), bottom = 20.dp),
-                    contentAlignment = Alignment.BottomEnd,
-                ) {
-                    FilledIconButton(
-                        onClick = { onAction(HomeAction.OpenToday) },
-                        shape = CircleShape,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = FitLogTokens.colors.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                        modifier = Modifier
-                            .size(56.dp)
-                            .fitLogShadow(
-                                level = FitLogShadow.PrimaryBlue,
-                                shape = CircleShape,
-                            ),
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.add_24px),
-                            contentDescription = stringResource(R.string.home_cd_new_log),
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
+                FitLogBottomDock(
+                    selectedTab = FitLogDockTab.DIARY,
+                    onSelectTab = onSelectDockTab,
+                    onNewLog = { onAction(HomeAction.OpenToday) },
+                )
             }
         },
     ) { innerPadding ->
