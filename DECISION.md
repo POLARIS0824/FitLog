@@ -79,6 +79,17 @@
 
 `EmptyWorkoutCard` 改为与 `RestDayCard` 同款的 `FitLogCard`（顶部浅蓝圆底图标 + 标题副标，底部 `FitLogDivider` 分隔等宽双操作行，去除卡内大实心蓝按钮），并同步更新 `DESIGN.md`。
 
+### 12. 分析页数据基础设施与统计口径
+
+分析页（训练概览、动作库、动作历史详情）不引入 Room 与 KSP，避免与 Markdown + `exercises.json` 真相源产生双重状态同步债务。底层采用 `core/index/` 增量文件解析索引（按 `(canonicalPath, lastModified, sizeBytes)` 校验并序列化快照到 `context.cacheDir`）+ `core/analysis/` 纯 Kotlin 聚合引擎 + `core/vault/AnalysisPreferencesStore.kt`（DataStore 存每周目标天数）。索引层只缓存未绑定 `catalog` 的原始解析记录（`ParsedDiaryRecord`），修改别名、合并动作或改肌群时仅在内存按最新 `catalog` 重新归并，不重读硬盘。
+
+已敲定的统计口径如下。
+
+- 容量折算：`LB` 乘 `0.45359237` 转 `KG`；`PER_SIDE` 算总容量时乘 2（展示单组重量保持单边）；`BODYWEIGHT` 与 `ASSISTED` 按 0 计入吨位；`ADDED` 只计入额外负重部分。
+- 部位归类与有效组数：按动作的 `primaryMuscle` 统计，不按训练模板统计；`secondaryMuscles` 默认不计入（按 0 算），保证整数直观与预设/自定义口径一致；本周有效组数归并为 `BACK`（背）、`CHEST`（胸）、`LEGS + GLUTES`（臀腿）、`SHOULDERS`（肩）、`BICEPS + TRICEPS`（手臂）、`CORE`（核心）、`CARDIO`（有氧），未设 `primaryMuscle` 的自定义或未归类动作归入「其他（未分类）」且不忽略；推拉均衡按大肌群比值计算（推为 `CHEST + SHOULDERS + TRICEPS`，拉为 `BACK + BICEPS`）。
+- 周与月视图关系：顶栏切换统计月份；周模块（本周节奏与本周部位有效组数）不额外增加切周按钮，查看当前月时固定展示当前自然周，切回历史月份时自动定位展示该月最后一周。
+- PR 判定与 1RM：按 4 条可比轴隔离计算，即 `TOTAL`、`PER_SIDE`、`BODYWEIGHT_PROGRESSION`（合并 `BODYWEIGHT` 视作 `0kg` 与 `ADDED` 视作 `+Xkg`，让纯自重到额外负重连续进阶）与 `ASSISTED`（辅助重量越轻越强）；按日期升序逐日比较，同日先取最强组；每条轴首次记录仅作基线，不计入「新破 PR」；预估 1RM（Epley 公式）仅对 `TOTAL` 与 `PER_SIDE` 生效。
+
 ## 项目关键逻辑现状
 
 ### 1. 存储模型与 Vault 隔离

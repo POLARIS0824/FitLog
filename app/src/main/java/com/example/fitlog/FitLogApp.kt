@@ -1,6 +1,8 @@
 package com.example.fitlog
 
 import android.app.Application
+import com.example.fitlog.core.index.VaultWorkoutIndex
+import com.example.fitlog.core.vault.AnalysisPreferencesStore
 import com.example.fitlog.core.vault.DiaryFileStore
 import com.example.fitlog.core.vault.ExerciseCatalogStore
 import com.example.fitlog.core.vault.TodayPreferencesStore
@@ -20,6 +22,8 @@ class FitLogApp : Application() {
     val exerciseCatalog by lazy { ExerciseCatalogStore() }
     val trainingTemplates by lazy { TrainingTemplateStore() }
     val todayPreferences by lazy { TodayPreferencesStore(this) }
+    val analysisPreferences by lazy { AnalysisPreferencesStore(this) }
+    val workoutIndex by lazy { VaultWorkoutIndex(this, diaryFiles, appScope) }
     val unmatchedCache by lazy {
         VaultUnmatchedCache(diaryFiles, appScope, exerciseCatalog, trainingTemplates)
     }
