@@ -83,7 +83,7 @@ fun VaultSetupScreen(
     }
 
     FeaturePage(
-        iconRes = R.drawable.ic_folder,
+        iconRes = R.drawable.folder_24px,
         title = stringResource(R.string.vault_setup_title),
         subtitle = stringResource(R.string.vault_setup_subtitle),
         modifier = modifier,

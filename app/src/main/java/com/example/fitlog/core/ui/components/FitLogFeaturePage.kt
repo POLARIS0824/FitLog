@@ -196,7 +196,7 @@ private fun FeatureHeader(@DrawableRes iconRes: Int, title: String, subtitle: St
 private fun FeaturePagePreviewContentOnly() {
     FitLogTheme {
         FeaturePage(
-            iconRes = R.drawable.ic_note,
+            iconRes = R.drawable.description_24px,
             title = "语义检索",
             subtitle = "在本地为训练笔记建立索引，并按来源回答问题。",
             actions = null,
@@ -222,7 +222,7 @@ private fun FeaturePagePreviewContentOnly() {
 private fun FeaturePagePreviewWithActions() {
     FitLogTheme {
         FeaturePage(
-            iconRes = R.drawable.ic_cloud_sync,
+            iconRes = R.drawable.cloud_sync_24px,
             title = "云端同步",
             subtitle = "将本地训练目录与远端对象存储双向保持一致。",
             topBar = { behavior ->
@@ -260,7 +260,7 @@ private fun FeaturePagePreviewWithActions() {
 private fun FeaturePagePreviewWideError() {
     FitLogTheme {
         FeaturePage(
-            iconRes = R.drawable.ic_cloud_off,
+            iconRes = R.drawable.cloud_off_24px,
             title = "云端同步",
             subtitle = "存储凭证失效，上传已暂停。",
             actions = {

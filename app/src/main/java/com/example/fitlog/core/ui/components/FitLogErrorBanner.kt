@@ -51,7 +51,7 @@ fun FitLogErrorBanner(
                 verticalAlignment = Alignment.Top,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_info),
+                    painter = painterResource(R.drawable.info_24px),
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )
