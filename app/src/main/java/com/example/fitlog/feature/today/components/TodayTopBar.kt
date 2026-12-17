@@ -31,9 +31,7 @@ import com.example.fitlog.core.ui.components.FitLogPopoverHost
 import com.example.fitlog.core.ui.components.FitLogPopoverItemTone
 import com.example.fitlog.core.ui.components.FitLogPopoverMenuItem
 import com.example.fitlog.core.ui.components.FitLogPopoverPlacement
-import com.example.fitlog.core.ui.components.FitLogSharedKeys
 import com.example.fitlog.core.ui.components.FitLogTopBar
-import com.example.fitlog.core.ui.components.fitLogSharedTextBounds
 import com.example.fitlog.core.ui.format.formatDisplayDate
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
@@ -55,6 +53,8 @@ fun TodayTopBar(
     onViewMarkdown: () -> Unit,
     onDeleteRecord: () -> Unit,
     modifier: Modifier = Modifier,
+    titleModifier: Modifier = Modifier,
+    secondaryModifier: Modifier = Modifier,
     canEdit: Boolean = true,
     initialMenuExpanded: Boolean = false,
 ) {
@@ -75,10 +75,8 @@ fun TodayTopBar(
     FitLogTopBar(
         title = formatDisplayDate(date),
         modifier = modifier,
-        titleModifier = Modifier.fitLogSharedTextBounds(
-            FitLogSharedKeys.DiaryDate(date.iso),
-        ),
-        navigationIcon = { FitLogBackButton(onClick = onBack) },
+        titleModifier = titleModifier,
+        navigationIcon = { FitLogBackButton(onClick = onBack, modifier = secondaryModifier) },
         actions = {
             FitLogPopoverAnchor(
                 expanded = menuExpanded,
@@ -93,7 +91,7 @@ fun TodayTopBar(
                             haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                             menuExpanded = !menuExpanded
                         },
-                        modifier = anchorModifier,
+                        modifier = anchorModifier.then(secondaryModifier),
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.more_horiz_24px),

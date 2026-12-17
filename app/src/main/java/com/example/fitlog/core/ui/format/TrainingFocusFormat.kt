@@ -20,3 +20,10 @@ fun TrainingFocus.displayName(): String = when (this) {
     )
     is TrainingFocus.Custom -> label
 }
+
+@Composable
+fun formatTrainingTitle(focus: TrainingFocus?, templateName: String?): String = when {
+    focus == null -> stringResource(R.string.today_pick_focus)
+    focus.isRestDay -> stringResource(R.string.today_rest_title)
+    else -> templateName ?: focus.displayName()
+}

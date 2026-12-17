@@ -2,7 +2,7 @@ package com.example.fitlog.feature.home
 
 import androidx.compose.runtime.Immutable
 import com.example.fitlog.core.model.DiaryDate
-import com.example.fitlog.core.model.TrainingFocus
+import com.example.fitlog.core.ui.model.DiaryRecordItem
 
 @Immutable
 sealed interface HomeGroupKey {
@@ -19,40 +19,9 @@ sealed interface HomeGroupKey {
 }
 
 @Immutable
-sealed interface HomeDiaryTitle {
-    @Immutable
-    data class Template(val name: String) : HomeDiaryTitle
-
-    @Immutable
-    data class Focus(val focus: TrainingFocus) : HomeDiaryTitle
-
-    data object RestDay : HomeDiaryTitle
-
-    data object DailyNote : HomeDiaryTitle
-}
-
-@Immutable
-sealed interface HomeDiaryBadge {
-    @Immutable
-    data class ExerciseCount(val count: Int) : HomeDiaryBadge
-
-    data object RestDay : HomeDiaryBadge
-
-    data object None : HomeDiaryBadge
-}
-
-@Immutable
-data class HomeDiaryItem(
-    val date: DiaryDate,
-    val title: HomeDiaryTitle,
-    val badge: HomeDiaryBadge,
-    val isToday: Boolean,
-)
-
-@Immutable
 data class HomeDiarySection(
     val key: HomeGroupKey,
-    val items: List<HomeDiaryItem>,
+    val items: List<DiaryRecordItem>,
 )
 
 @Immutable
@@ -75,20 +44,8 @@ sealed interface HomeLoadState {
 }
 
 @Immutable
-sealed interface HomeOverlay {
-    data object None : HomeOverlay
-
-    @Immutable
-    data class ConfirmDelete(
-        val item: HomeDiaryItem,
-        val isSubmitting: Boolean = false,
-    ) : HomeOverlay
-}
-
-@Immutable
 data class HomeUiState(
     val loadState: HomeLoadState = HomeLoadState.Loading,
-    val overlay: HomeOverlay = HomeOverlay.None,
     val error: HomeError? = null,
 )
 
@@ -97,9 +54,6 @@ sealed interface HomeAction {
     data object OpenToday : HomeAction
     data object OpenCalendar : HomeAction
     data object OpenSearch : HomeAction
-    data class RequestDelete(val item: HomeDiaryItem) : HomeAction
-    data object ConfirmDelete : HomeAction
-    data object DismissOverlay : HomeAction
     data object RetryLoad : HomeAction
     data object ClearError : HomeAction
 }

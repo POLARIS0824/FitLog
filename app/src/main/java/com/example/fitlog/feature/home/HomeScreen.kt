@@ -38,14 +38,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fitlog.R
 import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.TrainingFocus
-import com.example.fitlog.core.ui.components.FitLogConfirmDialog
 import com.example.fitlog.core.ui.components.FitLogDocumentTitle
 import com.example.fitlog.core.ui.components.FitLogErrorBanner
 import com.example.fitlog.core.ui.components.FitLogErrorBannerAction
 import com.example.fitlog.core.ui.components.FitLogLoadingPage
 import com.example.fitlog.core.ui.components.FitLogPageScaffold
 import com.example.fitlog.core.ui.components.pageMargin
-import com.example.fitlog.core.ui.format.formatDisplayDate
+import com.example.fitlog.core.ui.model.DiaryRecordBadge
+import com.example.fitlog.core.ui.model.DiaryRecordItem
+import com.example.fitlog.core.ui.model.DiaryRecordTitle
 import com.example.fitlog.core.ui.theme.FitLogShadow
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
@@ -215,34 +216,11 @@ private fun HomeScreen(
                             HomeDiarySectionBlock(
                                 section = section,
                                 onOpenDiary = { item -> onAction(HomeAction.OpenDiary(item.date)) },
-                                onRequestDelete = { item -> onAction(HomeAction.RequestDelete(item)) },
                             )
                         }
                     }
                 }
             }
-        }
-    }
-
-    when (val overlay = state.overlay) {
-        HomeOverlay.None -> Unit
-        is HomeOverlay.ConfirmDelete -> {
-            val dateText = formatDisplayDate(overlay.item.date)
-            FitLogConfirmDialog(
-                title = stringResource(R.string.home_confirm_delete_title),
-                message = stringResource(R.string.home_confirm_delete_message, dateText),
-                confirmLabel = stringResource(R.string.common_delete),
-                dismissLabel = stringResource(R.string.common_cancel),
-                isDestructive = true,
-                confirmEnabled = !overlay.isSubmitting,
-                dismissEnabled = !overlay.isSubmitting,
-                onConfirm = { onAction(HomeAction.ConfirmDelete) },
-                onDismiss = {
-                    if (!overlay.isSubmitting) {
-                        onAction(HomeAction.DismissOverlay)
-                    }
-                },
-            )
         }
     }
 }
@@ -263,22 +241,22 @@ private val PreviewSections = listOf(
     HomeDiarySection(
         key = HomeGroupKey.ThisWeek,
         items = listOf(
-            HomeDiaryItem(
+            DiaryRecordItem(
                 date = DiaryDate("2026-12-10"),
-                title = HomeDiaryTitle.Focus(TrainingFocus.CHEST_TRICEPS),
-                badge = HomeDiaryBadge.ExerciseCount(5),
+                title = DiaryRecordTitle.Focus(TrainingFocus.CHEST_TRICEPS),
+                badge = DiaryRecordBadge.ExerciseCount(5),
                 isToday = true,
             ),
-            HomeDiaryItem(
+            DiaryRecordItem(
                 date = DiaryDate("2026-12-08"),
-                title = HomeDiaryTitle.Focus(TrainingFocus.BACK_BICEPS),
-                badge = HomeDiaryBadge.ExerciseCount(5),
+                title = DiaryRecordTitle.Focus(TrainingFocus.BACK_BICEPS),
+                badge = DiaryRecordBadge.ExerciseCount(5),
                 isToday = false,
             ),
-            HomeDiaryItem(
+            DiaryRecordItem(
                 date = DiaryDate("2026-12-07"),
-                title = HomeDiaryTitle.RestDay,
-                badge = HomeDiaryBadge.RestDay,
+                title = DiaryRecordTitle.RestDay,
+                badge = DiaryRecordBadge.RestDay,
                 isToday = false,
             ),
         ),
@@ -286,22 +264,22 @@ private val PreviewSections = listOf(
     HomeDiarySection(
         key = HomeGroupKey.LastWeek,
         items = listOf(
-            HomeDiaryItem(
+            DiaryRecordItem(
                 date = DiaryDate("2026-12-05"),
-                title = HomeDiaryTitle.Focus(TrainingFocus.LEGS_CORE),
-                badge = HomeDiaryBadge.ExerciseCount(4),
+                title = DiaryRecordTitle.Focus(TrainingFocus.LEGS_CORE),
+                badge = DiaryRecordBadge.ExerciseCount(4),
                 isToday = false,
             ),
-            HomeDiaryItem(
+            DiaryRecordItem(
                 date = DiaryDate("2026-12-03"),
-                title = HomeDiaryTitle.Template("肩部推举日"),
-                badge = HomeDiaryBadge.ExerciseCount(4),
+                title = DiaryRecordTitle.Template("肩部推举日"),
+                badge = DiaryRecordBadge.ExerciseCount(4),
                 isToday = false,
             ),
-            HomeDiaryItem(
+            DiaryRecordItem(
                 date = DiaryDate("2026-12-01"),
-                title = HomeDiaryTitle.Focus(TrainingFocus.CHEST_TRICEPS),
-                badge = HomeDiaryBadge.ExerciseCount(4),
+                title = DiaryRecordTitle.Focus(TrainingFocus.CHEST_TRICEPS),
+                badge = DiaryRecordBadge.ExerciseCount(4),
                 isToday = false,
             ),
         ),
