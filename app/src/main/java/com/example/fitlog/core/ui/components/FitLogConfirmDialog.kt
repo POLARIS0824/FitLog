@@ -1,6 +1,7 @@
 package com.example.fitlog.core.ui.components
 
 import android.content.res.Configuration
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -87,8 +89,6 @@ fun FitLogDialog(
     dismissOnBackPress: Boolean = true,
     dismissOnClickOutside: Boolean = true,
 ) {
-    val colors = FitLogTokens.colors
-    val shape = MaterialTheme.shapes.large
     val windowWidth = with(LocalDensity.current) {
         LocalWindowInfo.current.containerSize.width.toDp()
     }
@@ -106,78 +106,95 @@ fun FitLogDialog(
         SideEffect {
             dialogWindow?.setDimAmount(DialogScrimAlpha)
         }
+        FitLogDialogCard(
+            title = title,
+            message = message,
+            actions = actions,
+            width = dialogWidth,
+        )
+    }
+}
 
-        Surface(
-            modifier = Modifier
-                .width(dialogWidth)
-                .fitLogShadow(FitLogShadow.Popover, shape),
-            shape = shape,
-            color = colors.surface,
-            border = fitLogSurfaceBorder(),
+@Composable
+private fun FitLogDialogCard(
+    title: String,
+    message: String,
+    actions: List<FitLogDialogAction>,
+    width: Dp,
+) {
+    val colors = FitLogTokens.colors
+    val shape = MaterialTheme.shapes.large
+
+    Surface(
+        modifier = Modifier
+            .width(width)
+            .fitLogShadow(FitLogShadow.Popover, shape),
+        shape = shape,
+        color = colors.surface,
+        border = fitLogSurfaceBorder(),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, top = 24.dp, end = 24.dp, bottom = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 24.dp, top = 24.dp, end = 24.dp, bottom = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMediumEmphasized,
-                        color = colors.ink,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.inkSub,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    color = colors.ink,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkSub,
+                    textAlign = TextAlign.Center,
+                )
+            }
 
-                if (actions.isNotEmpty()) {
-                    FitLogDivider()
-                    if (actions.size == 2) {
-                        Row(
+            if (actions.isNotEmpty()) {
+                FitLogDivider()
+                if (actions.size == 2) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FitLogDialogActionCell(
+                            action = actions[0],
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Min),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            FitLogDialogActionCell(
-                                action = actions[0],
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                            )
-                            VerticalDivider(
-                                modifier = Modifier.fillMaxHeight(),
-                                thickness = 1.dp,
-                                color = colors.border,
-                            )
-                            FitLogDialogActionCell(
-                                action = actions[1],
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                            )
-                        }
-                    } else {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            actions.forEachIndexed { index, action ->
-                                if (index > 0) {
-                                    FitLogDivider()
-                                }
-                                FitLogDialogActionCell(
-                                    action = action,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                        VerticalDivider(
+                            modifier = Modifier.fillMaxHeight(),
+                            thickness = 1.dp,
+                            color = colors.border,
+                        )
+                        FitLogDialogActionCell(
+                            action = actions[1],
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                    }
+                } else {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        actions.forEachIndexed { index, action ->
+                            if (index > 0) {
+                                FitLogDivider()
                             }
+                            FitLogDialogActionCell(
+                                action = action,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
                 }
@@ -268,20 +285,51 @@ fun FitLogConfirmDialog(
     )
 }
 
+@Composable
+private fun FitLogDialogPreview(
+    title: String,
+    message: String,
+    actions: List<FitLogDialogAction>,
+) {
+    val colors = FitLogTokens.colors
+    val windowWidth = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp()
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.paperBg),
+        contentAlignment = Alignment.Center,
+    ) {
+        FitLogDialogCard(
+            title = title,
+            message = message,
+            actions = actions,
+            width = resolveFitLogDialogWidth(windowWidth),
+        )
+    }
+}
+
 @Preview(name = "双选项删除弹窗 - 手机", device = Devices.PHONE, showBackground = true, locale = "zh-rCN")
 @Preview(name = "双选项删除弹窗 - 折叠屏", device = Devices.FOLDABLE, showBackground = true, locale = "zh-rCN")
 @Preview(name = "双选项删除弹窗 - 平板", device = Devices.TABLET, showBackground = true, locale = "zh-rCN")
 @Composable
 private fun FitLogConfirmDialogLightPreview() {
     FitLogTheme {
-        FitLogConfirmDialog(
+        FitLogDialogPreview(
             title = "删除今日记录？",
             message = "将清空 12月10日 的 3 个动作与日常随记，且无法恢复。",
-            confirmLabel = "删除",
-            dismissLabel = "取消",
-            onConfirm = {},
-            onDismiss = {},
-            isDestructive = true,
+            actions = listOf(
+                FitLogDialogAction(
+                    label = "取消",
+                    onClick = {},
+                ),
+                FitLogDialogAction(
+                    label = "删除",
+                    onClick = {},
+                    tone = FitLogDialogActionTone.DESTRUCTIVE,
+                ),
+            ),
         )
     }
 }
@@ -290,7 +338,7 @@ private fun FitLogConfirmDialogLightPreview() {
 @Composable
 private fun FitLogDialogThreeActionsPreview() {
     FitLogTheme {
-        FitLogDialog(
+        FitLogDialogPreview(
             title = "切换今日训练部位？",
             message = "当前已记录 3 个动作，覆盖导入将替换现有动作，请选择切换「背部与二头」的方式。",
             actions = listOf(
@@ -310,7 +358,6 @@ private fun FitLogDialogThreeActionsPreview() {
                     tone = FitLogDialogActionTone.MUTED,
                 ),
             ),
-            onDismiss = {},
         )
     }
 }
@@ -324,14 +371,20 @@ private fun FitLogDialogThreeActionsPreview() {
 @Composable
 private fun FitLogConfirmDialogDarkPreview() {
     FitLogTheme(darkTheme = true) {
-        FitLogConfirmDialog(
+        FitLogDialogPreview(
             title = "删除「胸肌与三头」？",
             message = "将删除该训练部位及其 4 个模板动作，不影响已记录的历史训练日志。",
-            confirmLabel = "删除",
-            dismissLabel = "取消",
-            onConfirm = {},
-            onDismiss = {},
-            isDestructive = true,
+            actions = listOf(
+                FitLogDialogAction(
+                    label = "取消",
+                    onClick = {},
+                ),
+                FitLogDialogAction(
+                    label = "删除",
+                    onClick = {},
+                    tone = FitLogDialogActionTone.DESTRUCTIVE,
+                ),
+            ),
         )
     }
 }

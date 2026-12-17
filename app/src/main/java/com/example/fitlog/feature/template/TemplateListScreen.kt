@@ -479,6 +479,8 @@ private fun TemplateListLightPreview() {
             state = TemplateListUiState(
                 isLoading = false,
                 templates = samplePreviewTemplates(),
+                presetExerciseIds = emptySet(),
+                protectedPresetNames = emptyMap(),
             ),
             onAction = {},
         )
@@ -501,6 +503,8 @@ private fun TemplateListDarkReorderingPreview() {
                 isLoading = false,
                 templates = samplePreviewTemplates(),
                 isReordering = true,
+                presetExerciseIds = emptySet(),
+                protectedPresetNames = emptyMap(),
             ),
             onAction = {},
         )
