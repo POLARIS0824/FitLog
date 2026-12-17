@@ -31,6 +31,7 @@ fun FitLogPill(
     text: String,
     modifier: Modifier = Modifier,
     tone: FitLogPillTone = FitLogPillTone.Neutral,
+    animateNumbers: Boolean = false,
 ) {
     val colors = FitLogTokens.colors
     val containerColor = when (tone) {
@@ -55,12 +56,20 @@ fun FitLogPill(
             .padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            style = style,
-            color = contentColor,
-            maxLines = 1,
-        )
+        if (animateNumbers) {
+            FitLogRollingNumberText(
+                text = text,
+                style = style,
+                color = { contentColor },
+            )
+        } else {
+            Text(
+                text = text,
+                style = style,
+                color = contentColor,
+                maxLines = 1,
+            )
+        }
     }
 }
 

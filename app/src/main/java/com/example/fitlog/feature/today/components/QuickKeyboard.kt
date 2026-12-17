@@ -89,7 +89,9 @@ import com.example.fitlog.core.model.SetGroup
 import com.example.fitlog.core.model.WeightBasis
 import com.example.fitlog.core.model.WeightMode
 import com.example.fitlog.core.model.WeightUnit
+import com.example.fitlog.core.ui.components.FitLogRollingNumberText
 import com.example.fitlog.core.ui.components.FitLogSegmentedControl
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogShadow
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
@@ -403,23 +405,22 @@ private fun ParameterTile(
 ) {
     val colors = FitLogTokens.colors
     val scheme = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
     val haptic = LocalHapticFeedback.current
     val shape = MaterialTheme.shapes.medium
 
     val containerColor = animateColorAsState(
         targetValue = if (selected) colors.primary else colors.surface,
-        animationSpec = motion.fastEffectsSpec(),
+        animationSpec = FitLogMotion.t3EnterSpec(),
         label = "parameter_tile_bg",
     )
     val labelColor = animateColorAsState(
         targetValue = if (selected) scheme.onPrimary else colors.inkSub,
-        animationSpec = motion.fastEffectsSpec(),
+        animationSpec = FitLogMotion.t3EnterSpec(),
         label = "parameter_tile_label",
     )
     val valueColor = animateColorAsState(
         targetValue = if (selected) scheme.onPrimary else colors.ink,
-        animationSpec = motion.fastEffectsSpec(),
+        animationSpec = FitLogMotion.t3EnterSpec(),
         label = "parameter_tile_value",
     )
     val shadowLevel = if (selected) FitLogShadow.PrimaryBlue else FitLogShadow.TactileKey
@@ -453,16 +454,13 @@ private fun ParameterTile(
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
-        BasicText(
+        FitLogRollingNumberText(
             text = value,
             style = MaterialTheme.typography.titleMedium.tabular.copy(
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
             ),
             color = { valueColor.value },
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -634,12 +632,11 @@ private fun KeypadKey(
     contentDescription: String? = null,
     content: @Composable () -> Unit,
 ) {
-    val motion = MaterialTheme.motionScheme
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale = animateFloatAsState(
         targetValue = if (isPressed && enabled) 0.95f else 1f,
-        animationSpec = motion.fastSpatialSpec(),
+        animationSpec = FitLogMotion.t3EnterSpec(),
         label = "keypad_key_scale",
     )
     val shape: Shape = remember(baseCornerRadius) { RoundedCornerShape(baseCornerRadius) }

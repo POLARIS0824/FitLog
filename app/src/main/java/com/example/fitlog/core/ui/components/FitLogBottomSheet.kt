@@ -12,9 +12,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.fitlog.R
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogShadow
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
@@ -165,23 +163,20 @@ fun <S> FitLogSheetPageTransition(
     modifier: Modifier = Modifier,
     pageContent: @Composable (S) -> Unit,
 ) {
-    val motion = MaterialTheme.motionScheme
+    val reducedMotion = FitLogMotion.isReduced
+    val sizeSpec = FitLogMotion.t2SizeSpec()
 
     AnimatedContent(
         targetState = currentPage,
         modifier = modifier.fillMaxWidth(),
         transitionSpec = {
             val forward = isForwardTransition(initialState, targetState)
-            val enter = slideInHorizontally(
-                animationSpec = motion.defaultEffectsSpec(),
-                initialOffsetX = { fullWidth -> if (forward) fullWidth / 3 else -fullWidth / 3 },
-            ) + fadeIn(animationSpec = motion.fastEffectsSpec())
-            val exit = slideOutHorizontally(
-                animationSpec = motion.defaultEffectsSpec(),
-                targetOffsetX = { fullWidth -> if (forward) -fullWidth / 4 else fullWidth / 4 },
-            ) + fadeOut(animationSpec = motion.fastEffectsSpec())
-            (enter togetherWith exit).using(
-                SizeTransform(clip = true) { _, _ -> motion.defaultEffectsSpec() },
+            FitLogMotion.directionalContentTransform(
+                forward = forward,
+                reduced = reducedMotion,
+                slideFraction = 3,
+            ).using(
+                SizeTransform(clip = true) { _, _ -> sizeSpec },
             )
         },
         label = "fitlog_sheet_page",
@@ -320,21 +315,20 @@ fun FitLogSheetOptionRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = FitLogTokens.colors
-    val motion = MaterialTheme.motionScheme
     val selectedColor = MaterialTheme.colorScheme.onPrimaryContainer
     val labelColor = animateColorAsState(
         targetValue = if (selected) selectedColor else colors.ink,
-        animationSpec = motion.fastEffectsSpec(),
+        animationSpec = FitLogMotion.t3EnterSpec(),
         label = "sheet_option_label_color",
     )
     val checkAlpha = animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = motion.fastEffectsSpec(),
+        animationSpec = FitLogMotion.t3EnterSpec(),
         label = "sheet_option_check_alpha",
     )
     val checkScale = animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = motion.fastSpatialSpec(),
+        animationSpec = FitLogMotion.t3EnterSpec(),
         label = "sheet_option_check_scale",
     )
 
@@ -352,7 +346,7 @@ fun FitLogSheetOptionRow(
         if (leading != null) {
             val leadingColor by animateColorAsState(
                 targetValue = if (selected) selectedColor else colors.inkSub,
-                animationSpec = motion.fastEffectsSpec(),
+                animationSpec = FitLogMotion.t3EnterSpec(),
                 label = "sheet_option_leading_color",
             )
             CompositionLocalProvider(LocalContentColor provides leadingColor) {
@@ -408,7 +402,6 @@ fun FitLogSheetPrimaryButton(
 ) {
     val colors = FitLogTokens.colors
     val scheme = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
     val lastLeadingIcon = remember { ContentSlotHolder() }
     if (leadingIcon != null) {
         lastLeadingIcon.content = leadingIcon
@@ -435,21 +428,20 @@ fun FitLogSheetPrimaryButton(
     ) {
         AnimatedVisibility(
             visible = leadingIcon != null,
-            enter = fadeIn(motion.fastEffectsSpec()) + expandHorizontally(motion.fastEffectsSpec()),
-            exit = fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.fastEffectsSpec()),
+            enter = fadeIn(FitLogMotion.t3EnterSpec()) + expandHorizontally(FitLogMotion.t2SizeSpec()),
+            exit = fadeOut(FitLogMotion.t3ExitSpec()) + shrinkHorizontally(FitLogMotion.t2SizeSpec()),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 lastLeadingIcon.content?.invoke()
                 Spacer(modifier = Modifier.width(8.dp))
             }
         }
-        Text(
+        FitLogRollingNumberText(
             text = text,
             style = MaterialTheme.typography.titleSmall.tabular.copy(
                 fontWeight = FontWeight.SemiBold,
             ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            animateWidth = false,
         )
     }
 }
@@ -465,7 +457,6 @@ fun ColumnScope.FitLogSheetSecondaryButton(
     disabledHint: String? = null,
 ) {
     val colors = FitLogTokens.colors
-    val motion = MaterialTheme.motionScheme
     val contentColor = if (isDestructive) {
         MaterialTheme.colorScheme.error
     } else {
@@ -475,13 +466,13 @@ fun ColumnScope.FitLogSheetSecondaryButton(
     AnimatedVisibility(
         visible = visible,
         enter = expandVertically(
-            animationSpec = motion.defaultEffectsSpec(),
+            animationSpec = FitLogMotion.t2SizeSpec(),
             expandFrom = Alignment.Top,
-        ) + fadeIn(motion.fastEffectsSpec()),
+        ) + fadeIn(FitLogMotion.t2EnterSpec()),
         exit = shrinkVertically(
-            animationSpec = motion.fastEffectsSpec(),
+            animationSpec = FitLogMotion.t2SizeSpec(),
             shrinkTowards = Alignment.Top,
-        ) + fadeOut(motion.fastEffectsSpec()),
+        ) + fadeOut(FitLogMotion.t2ExitSpec()),
     ) {
         Column(
             modifier = modifier.fillMaxWidth(),
