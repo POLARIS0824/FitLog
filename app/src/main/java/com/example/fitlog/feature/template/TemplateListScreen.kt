@@ -2,6 +2,7 @@ package com.example.fitlog.feature.template
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -50,7 +51,11 @@ import com.example.fitlog.core.ui.components.FitLogPageScaffold
 import com.example.fitlog.core.ui.components.FitLogPill
 import com.example.fitlog.core.ui.components.FitLogPopoverHost
 import com.example.fitlog.core.ui.components.FitLogSegmentedControl
+import com.example.fitlog.core.ui.components.FitLogSharedKeys
+import com.example.fitlog.core.ui.components.fitLogSharedContainerBounds
+import com.example.fitlog.core.ui.components.fitLogSharedTextBounds
 import com.example.fitlog.core.ui.components.pageMargin
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.feature.template.components.AddTemplateSheet
@@ -207,59 +212,74 @@ private fun TemplateListScreen(
                             .padding(horizontal = pageMargin(), vertical = 8.dp),
                     )
 
-                    when (state.activeTab) {
-                        TemplateManagementTab.TEMPLATES -> {
-                            FitLogDocumentTitle(
-                                text = stringResource(R.string.template_section_focuses),
+                    val reducedMotion = FitLogMotion.isReduced
+                    AnimatedContent(
+                        targetState = state.activeTab,
+                        transitionSpec = {
+                            FitLogMotion.directionalContentTransform(
+                                forward = targetState.ordinal > initialState.ordinal,
+                                reduced = reducedMotion,
+                                slideFraction = 5,
                             )
-
-                            ReorderableTemplateCard(
-                                items = loadState.templates,
-                                itemKey = { it.id.value },
-                                isReordering = state.isReordering,
-                                onMove = { from, to -> onAction(TemplateListAction.MoveTemplate(from, to)) },
-                                onCommitReorder = { onAction(TemplateListAction.CommitReorder) },
-                                actionLabel = stringResource(R.string.template_create_action),
-                                onActionClick = { onAction(TemplateListAction.OpenCreateSheet) },
-                                emptyText = {
-                                    Text(
-                                        text = stringResource(R.string.template_empty_focuses),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = colors.inkSub,
+                        },
+                        label = "template_management_tab",
+                    ) { activeTab ->
+                        when (activeTab) {
+                            TemplateManagementTab.TEMPLATES -> {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    FitLogDocumentTitle(
+                                        text = stringResource(R.string.template_section_focuses),
                                     )
-                                },
-                                modifier = Modifier.padding(horizontal = pageMargin()),
-                            ) { template, reordering, dragHandle ->
-                                TemplateListRow(
-                                    template = template,
-                                    isReordering = reordering,
-                                    dragHandle = dragHandle,
-                                    onClick = { onAction(TemplateListAction.OpenTemplate(template.id)) },
+
+                                    ReorderableTemplateCard(
+                                        items = loadState.templates,
+                                        itemKey = { it.id.value },
+                                        isReordering = state.isReordering,
+                                        onMove = { from, to -> onAction(TemplateListAction.MoveTemplate(from, to)) },
+                                        onCommitReorder = { onAction(TemplateListAction.CommitReorder) },
+                                        actionLabel = stringResource(R.string.template_create_action),
+                                        onActionClick = { onAction(TemplateListAction.OpenCreateSheet) },
+                                        emptyText = {
+                                            Text(
+                                                text = stringResource(R.string.template_empty_focuses),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = colors.inkSub,
+                                            )
+                                        },
+                                        modifier = Modifier.padding(horizontal = pageMargin()),
+                                    ) { template, reordering, dragHandle ->
+                                        TemplateListRow(
+                                            template = template,
+                                            isReordering = reordering,
+                                            dragHandle = dragHandle,
+                                            onClick = { onAction(TemplateListAction.OpenTemplate(template.id)) },
+                                        )
+                                    }
+                                }
+                            }
+
+                            TemplateManagementTab.EXERCISES -> {
+                                ExerciseLibrarySection(
+                                    allExercises = state.exercises,
+                                    exercises = state.filteredLibraryExercises,
+                                    templates = state.templates,
+                                    searchQuery = state.exerciseSearchQuery,
+                                    activeFilter = state.exerciseFilter,
+                                    presetExerciseIds = state.presetExerciseIds,
+                                    onSearchQueryChange = {
+                                        onAction(TemplateListAction.UpdateExerciseSearchQuery(it))
+                                    },
+                                    onSelectFilter = {
+                                        clearSearchFocus()
+                                        onAction(TemplateListAction.SelectExerciseFilter(it))
+                                    },
+                                    onSelectExercise = {
+                                        clearSearchFocus()
+                                        onAction(TemplateListAction.OpenExerciseDetail(it))
+                                    },
+                                    modifier = Modifier.padding(horizontal = pageMargin()),
                                 )
                             }
-                        }
-
-                        TemplateManagementTab.EXERCISES -> {
-                            ExerciseLibrarySection(
-                                allExercises = state.exercises,
-                                exercises = state.filteredLibraryExercises,
-                                templates = state.templates,
-                                searchQuery = state.exerciseSearchQuery,
-                                activeFilter = state.exerciseFilter,
-                                presetExerciseIds = state.presetExerciseIds,
-                                onSearchQueryChange = {
-                                    onAction(TemplateListAction.UpdateExerciseSearchQuery(it))
-                                },
-                                onSelectFilter = {
-                                    clearSearchFocus()
-                                    onAction(TemplateListAction.SelectExerciseFilter(it))
-                                },
-                                onSelectExercise = {
-                                    clearSearchFocus()
-                                    onAction(TemplateListAction.OpenExerciseDetail(it))
-                                },
-                                modifier = Modifier.padding(horizontal = pageMargin()),
-                            )
                         }
                     }
                 }
@@ -405,6 +425,10 @@ private fun TemplateListRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .fitLogSharedContainerBounds(
+                key = FitLogSharedKeys.TemplateCard(template.id.value),
+                shape = MaterialTheme.shapes.large,
+            )
             .heightIn(min = 52.dp)
             .then(
                 if (!isReordering) {
@@ -423,7 +447,9 @@ private fun TemplateListRow(
             color = colors.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .fitLogSharedTextBounds(key = FitLogSharedKeys.TemplateTitle(template.id.value)),
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

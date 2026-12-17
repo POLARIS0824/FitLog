@@ -54,7 +54,11 @@ import com.example.fitlog.core.ui.components.FitLogErrorBannerAction
 import com.example.fitlog.core.ui.components.FitLogLoadingPage
 import com.example.fitlog.core.ui.components.FitLogPageScaffold
 import com.example.fitlog.core.ui.components.FitLogPopoverHost
+import com.example.fitlog.core.ui.components.FitLogSharedKeys
 import com.example.fitlog.core.ui.components.SwipeToDeleteRow
+import com.example.fitlog.core.ui.components.fitLogSharedContainerBounds
+import com.example.fitlog.core.ui.components.fitLogSharedSecondaryEnterExit
+import com.example.fitlog.core.ui.components.fitLogSharedTextBounds
 import com.example.fitlog.core.ui.components.pageMargin
 import com.example.fitlog.core.ui.components.rememberFitLogPopoverHostState
 import com.example.fitlog.core.ui.theme.FitLogTheme
@@ -140,11 +144,19 @@ private fun TemplateEditScreen(
         }
     }
 
+    val sharedContainerModifier = state.template?.let { template ->
+        Modifier.fitLogSharedContainerBounds(
+            key = FitLogSharedKeys.TemplateCard(template.id.value),
+            shape = MaterialTheme.shapes.large,
+        )
+    } ?: Modifier
+
     FitLogPopoverHost(
         hostState = popoverHostState,
         modifier = modifier,
     ) {
         FitLogPageScaffold(
+            modifier = sharedContainerModifier,
             isScrolled = isScrolled,
             topBar = {
                 TemplateTopBar(
@@ -153,6 +165,7 @@ private fun TemplateEditScreen(
                     showSortAction = !state.isLoading && state.exercises.size > 1,
                     onBack = { onAction(TemplateEditAction.Back) },
                     onToggleReordering = { onAction(TemplateEditAction.ToggleReordering) },
+                    modifier = Modifier.fitLogSharedSecondaryEnterExit(),
                 )
             },
             bottomOverlay = {
@@ -202,6 +215,9 @@ private fun TemplateEditScreen(
                         if (template != null) {
                             FitLogDocumentTitle(
                                 text = template.name,
+                                titleModifier = Modifier.fitLogSharedTextBounds(
+                                    FitLogSharedKeys.TemplateTitle(template.id.value),
+                                ),
                                 onClick = if (!state.isReordering) {
                                     { onAction(TemplateEditAction.OpenRenameSheet) }
                                 } else {
@@ -256,10 +272,12 @@ private fun TemplateEditScreen(
                                     text = stringResource(R.string.template_global_basis_hint),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.inkMuted,
-                                    modifier = Modifier.padding(
-                                        horizontal = pageMargin() + 4.dp,
-                                        vertical = 10.dp,
-                                    ),
+                                    modifier = Modifier
+                                        .fitLogSharedSecondaryEnterExit()
+                                        .padding(
+                                            horizontal = pageMargin() + 4.dp,
+                                            vertical = 10.dp,
+                                        ),
                                 )
                             }
                         }
