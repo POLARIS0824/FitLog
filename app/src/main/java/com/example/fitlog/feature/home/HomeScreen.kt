@@ -60,6 +60,7 @@ fun HomeRoute(
     viewModel: HomeViewModel,
     onOpenDiary: (DiaryDate) -> Unit,
     onOpenToday: () -> Unit,
+    onOpenCalendar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -68,12 +69,12 @@ fun HomeRoute(
         viewModel.refreshIfNeeded()
     }
 
-    val onAction: (HomeAction) -> Unit = remember(viewModel, onOpenDiary, onOpenToday) {
+    val onAction: (HomeAction) -> Unit = remember(viewModel, onOpenDiary, onOpenToday, onOpenCalendar) {
         { action ->
             when (action) {
                 is HomeAction.OpenDiary -> onOpenDiary(action.date)
                 HomeAction.OpenToday -> onOpenToday()
-                HomeAction.OpenCalendar -> Unit
+                HomeAction.OpenCalendar -> onOpenCalendar()
                 HomeAction.OpenSearch -> Unit
                 else -> viewModel.onAction(action)
             }

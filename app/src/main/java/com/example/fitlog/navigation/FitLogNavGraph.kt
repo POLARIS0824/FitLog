@@ -1,5 +1,6 @@
 package com.example.fitlog.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
@@ -10,7 +11,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +31,7 @@ import androidx.navigation3.runtime.metadata
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.scene.rememberNavigationEventState
 import androidx.navigation3.scene.rememberSceneState
@@ -40,10 +41,14 @@ import com.example.fitlog.FitLogApp
 import com.example.fitlog.LaunchGate
 import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.TrainingTemplateId
+import com.example.fitlog.core.ui.components.DiaryTransitionSource
 import com.example.fitlog.core.ui.components.FitLogLoadingPage
 import com.example.fitlog.core.ui.components.LocalFitLogSharedTransitionScope
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.vault.VaultStatus
+import com.example.fitlog.feature.calendar.CalendarRoute
+import com.example.fitlog.feature.calendar.CalendarViewModel
 import com.example.fitlog.feature.home.HomeRoute
 import com.example.fitlog.feature.home.HomeViewModel
 import com.example.fitlog.feature.onboarding.OnboardingRoute
@@ -118,18 +123,24 @@ fun FitLogNavGraph(
         }
     }
 
-    val motion = MaterialTheme.motionScheme
-    val fadeMetadata = remember(motion) {
+    val reducedMotion = FitLogMotion.isReduced
+    val sharedEnterSpec = FitLogMotion.t2EnterSpec<Float>()
+    val sharedExitSpec = FitLogMotion.t3ExitSpec<Float>()
+    val pageOffsetSpec = FitLogMotion.t2OffsetSpec()
+    val pageEnterFadeSpec = FitLogMotion.t2EnterSpec<Float>()
+    val pageExitFadeSpec = FitLogMotion.t2ExitSpec<Float>()
+    val predictivePopScaleSpec = FitLogMotion.t2FloatSpec()
+    val sharedFadeTransform = remember(sharedEnterSpec, sharedExitSpec) {
+        fadeIn(sharedEnterSpec) togetherWith fadeOut(sharedExitSpec)
+    }
+    val reducedFadeTransform = remember {
+        fadeIn(FitLogMotion.reducedFadeTween()) togetherWith fadeOut(FitLogMotion.reducedFadeTween())
+    }
+    val fadeMetadata = remember(sharedFadeTransform) {
         metadata {
-            put(NavDisplay.TransitionKey) {
-                fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
-            }
-            put(NavDisplay.PopTransitionKey) {
-                fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
-            }
-            put(NavDisplay.PredictivePopTransitionKey) {
-                fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
-            }
+            put(NavDisplay.TransitionKey) { sharedFadeTransform }
+            put(NavDisplay.PopTransitionKey) { sharedFadeTransform }
+            put(NavDisplay.PredictivePopTransitionKey) { sharedFadeTransform }
         }
     }
 
@@ -218,17 +229,43 @@ fun FitLogNavGraph(
                     onOpenToday = {
                         pushRoute(FitLogRoute.Today())
                     },
+                    onOpenCalendar = {
+                        pushRoute(FitLogRoute.Calendar)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            entry<FitLogRoute.Calendar>(
+                clazzContentKey = { "calendar/${readyVault?.id?.value.orEmpty()}" },
+            ) {
+                CalendarRoute(
+                    viewModel = viewModel(
+                        factory = CalendarViewModel.factory(
+                            vaults = app.vaults,
+                            diaryFileStore = app.diaryFiles,
+                            trainingTemplateStore = app.trainingTemplates,
+                            exerciseCatalogStore = app.exerciseCatalog,
+                        ),
+                    ),
+                    onBack = onBack,
+                    onOpenRecord = { date ->
+                        pushRoute(FitLogRoute.Today(date.iso, TodayOrigin.Calendar))
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
             entry<FitLogRoute.Today>(
                 clazzContentKey = { route ->
-                    "today/${readyVault?.id?.value.orEmpty()}/${route.dateIso ?: "current"}"
+                    "today/${readyVault?.id?.value.orEmpty()}/${route.dateIso ?: "current"}/${route.origin.name}"
                 },
                 metadata = fadeMetadata,
             ) { route ->
                 val targetDate = route.dateIso?.let { DiaryDate.parseOrNull(it) }
                     ?: DiaryDate(LocalDate.now().toString())
+                val sharedTransitionSource = when (route.origin) {
+                    TodayOrigin.Home -> DiaryTransitionSource.Home
+                    TodayOrigin.Calendar -> DiaryTransitionSource.Calendar
+                }
                 TodayRoute(
                     viewModel = viewModel(
                         factory = TodayViewModel.factory(
@@ -240,6 +277,8 @@ fun FitLogNavGraph(
                         ),
                     ),
                     onChangeVault = { pushRoute(FitLogRoute.VaultSetup) },
+                    sharedTransitionDate = if (route.dateIso != null) targetDate else null,
+                    sharedTransitionSource = sharedTransitionSource,
                     onManageTemplates = { pushRoute(FitLogRoute.TemplateList) },
                     onEditTemplate = { templateId ->
                         pushRoute(FitLogRoute.TemplateEdit(templateId.value))
@@ -314,44 +353,88 @@ fun FitLogNavGraph(
                 navigationEventState = sceneBackState,
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
-                    slideInHorizontally(
-                        animationSpec = motion.defaultSpatialSpec(),
-                        initialOffsetX = { directionMultiplier * it },
-                    ) togetherWith (
-                        slideOutHorizontally(
-                            animationSpec = motion.defaultSpatialSpec(),
-                            targetOffsetX = { directionMultiplier * -it / 4 },
-                        ) + fadeOut(motion.defaultEffectsSpec())
-                    )
+                    when {
+                        reducedMotion -> reducedFadeTransform
+                        isSharedElementTransition() -> sharedFadeTransform
+                        else -> slideInHorizontally(
+                            animationSpec = pageOffsetSpec,
+                            initialOffsetX = { directionMultiplier * it },
+                        ) togetherWith (
+                            slideOutHorizontally(
+                                animationSpec = pageOffsetSpec,
+                                targetOffsetX = { directionMultiplier * -it / 4 },
+                            ) + fadeOut(pageExitFadeSpec)
+                        )
+                    }
                 },
                 popTransitionSpec = {
-                    (
-                        slideInHorizontally(
-                            animationSpec = motion.defaultSpatialSpec(),
-                            initialOffsetX = { directionMultiplier * -it / 4 },
-                        ) + fadeIn(motion.defaultEffectsSpec())
-                    ) togetherWith slideOutHorizontally(
-                        animationSpec = motion.defaultSpatialSpec(),
-                        targetOffsetX = { directionMultiplier * it },
-                    )
+                    when {
+                        reducedMotion -> reducedFadeTransform
+                        isSharedElementTransition() -> sharedFadeTransform
+                        else -> (
+                            slideInHorizontally(
+                                animationSpec = pageOffsetSpec,
+                                initialOffsetX = { directionMultiplier * -it / 4 },
+                            ) + fadeIn(pageEnterFadeSpec)
+                        ) togetherWith slideOutHorizontally(
+                            animationSpec = pageOffsetSpec,
+                            targetOffsetX = { directionMultiplier * it },
+                        )
+                    }
                 },
                 predictivePopTransitionSpec = {
-                    (
-                        slideInHorizontally(
-                            animationSpec = motion.defaultSpatialSpec(),
-                            initialOffsetX = { directionMultiplier * -it / 4 },
-                        ) + fadeIn(motion.defaultEffectsSpec())
-                    ) togetherWith (
-                        slideOutHorizontally(
-                            animationSpec = motion.defaultSpatialSpec(),
-                            targetOffsetX = { directionMultiplier * it },
-                        ) + scaleOut(
-                            targetScale = 0.92f,
-                            animationSpec = motion.defaultSpatialSpec(),
+                    when {
+                        reducedMotion -> reducedFadeTransform
+                        isSharedElementTransition() -> sharedFadeTransform
+                        else -> (
+                            slideInHorizontally(
+                                animationSpec = pageOffsetSpec,
+                                initialOffsetX = { directionMultiplier * -it / 4 },
+                            ) + fadeIn(pageEnterFadeSpec)
+                        ) togetherWith (
+                            slideOutHorizontally(
+                                animationSpec = pageOffsetSpec,
+                                targetOffsetX = { directionMultiplier * it },
+                            ) + scaleOut(
+                                targetScale = 0.92f,
+                                animationSpec = predictivePopScaleSpec,
+                            )
                         )
-                    )
+                    }
                 },
             )
         }
     }
 }
+
+private fun AnimatedContentTransitionScope<Scene<NavKey>>.isSharedElementTransition(): Boolean {
+    val from = initialState.key
+    val to = targetState.key
+    val isHomeToday = (from.isHomeRoute() && to.isTodayRoute(TodayOrigin.Home)) ||
+        (from.isTodayRoute(TodayOrigin.Home) && to.isHomeRoute())
+    val isCalendarToday = (from.isCalendarRoute() && to.isTodayRoute(TodayOrigin.Calendar)) ||
+        (from.isTodayRoute(TodayOrigin.Calendar) && to.isCalendarRoute())
+    val isOnboarding = from.isOnboardingRoute() || to.isOnboardingRoute()
+    val isTemplateListEdit = (from.isTemplateListRoute() && to.isTemplateEditRoute()) ||
+        (from.isTemplateEditRoute() && to.isTemplateListRoute())
+    return isHomeToday || isCalendarToday || isOnboarding || isTemplateListEdit
+}
+
+private fun Any.isHomeRoute(): Boolean =
+    this is FitLogRoute.Home || (this is String && startsWith("home/"))
+
+private fun Any.isCalendarRoute(): Boolean =
+    this is FitLogRoute.Calendar || (this is String && startsWith("calendar/"))
+
+private fun Any.isOnboardingRoute(): Boolean =
+    this is FitLogRoute.Onboarding || (this is String && startsWith("onboarding/"))
+
+private fun Any.isTodayRoute(origin: TodayOrigin): Boolean =
+    (this is FitLogRoute.Today && this.origin == origin) ||
+        (this is String && startsWith("today/") && endsWith("/${origin.name}"))
+
+private fun Any.isTemplateListRoute(): Boolean =
+    this is FitLogRoute.TemplateList || (this is String && startsWith("template_list/"))
+
+private fun Any.isTemplateEditRoute(): Boolean =
+    this is FitLogRoute.TemplateEdit || (this is String && startsWith("template_edit/"))

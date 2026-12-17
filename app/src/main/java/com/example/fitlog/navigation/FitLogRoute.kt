@@ -16,13 +16,25 @@ sealed interface FitLogRoute : NavKey {
     data object Home : FitLogRoute
 
     @Serializable
-    data class Today(val dateIso: String? = null) : FitLogRoute
+    data object Calendar : FitLogRoute
+
+    @Serializable
+    data class Today(
+        val dateIso: String? = null,
+        val origin: TodayOrigin = TodayOrigin.Home,
+    ) : FitLogRoute
 
     @Serializable
     data object TemplateList : FitLogRoute
 
     @Serializable
     data class TemplateEdit(val templateId: String) : FitLogRoute
+}
+
+@Serializable
+enum class TodayOrigin {
+    Home,
+    Calendar,
 }
 
 internal fun VaultStatus.rootRoute(hasSavedTemplates: Boolean? = null): FitLogRoute? = when (this) {
