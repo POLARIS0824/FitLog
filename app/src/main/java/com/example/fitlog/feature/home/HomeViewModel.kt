@@ -14,60 +14,88 @@ import com.example.fitlog.core.vault.VaultRepository
 import com.example.fitlog.core.vault.VaultStatus
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     private val vaults: VaultRepository,
     private val diaryFileStore: DiaryFileStore,
     private val trainingTemplateStore: TrainingTemplateStore,
     private val todayProvider: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
+    private sealed interface SessionUpdate {
+        data object Loading : SessionUpdate
+        data object Empty : SessionUpdate
+        data class Ready(val sections: List<HomeDiarySection>) : SessionUpdate
+        data class LoadError(val error: HomeError) : SessionUpdate
+    }
+
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
-    private var activeVault: Vault? = null
-    private var latestSummaries: List<DiarySummary> = emptyList()
-    private var latestTemplates: List<TrainingTemplate> = emptyList()
-    private var hasLoadedOnce: Boolean = false
-
-    private var loadJob: Job? = null
-    private var diaryObserverJob: Job? = null
-    private var templateObserverJob: Job? = null
-    private var deleteJob: Job? = null
+    private val retryTrigger = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    private val refreshTrigger = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
 
     init {
         viewModelScope.launch {
-            vaults.status.collectLatest { status ->
-                when (status) {
-                    is VaultStatus.Ready -> {
-                        val changed = activeVault?.id != status.vault.id
-                        activeVault = status.vault
-                        if (changed || !hasLoadedOnce) {
-                            startVaultSession(status.vault)
-                        }
-                    }
-                    VaultStatus.Checking -> {
-                        _uiState.update { it.copy(loadState = HomeLoadState.Loading) }
-                    }
-                    VaultStatus.None, is VaultStatus.Unavailable -> {
-                        activeVault = null
-                        hasLoadedOnce = false
-                        latestSummaries = emptyList()
-                        latestTemplates = emptyList()
-                        cancelVaultJobs()
-                        _uiState.value = HomeUiState(
-                            loadState = HomeLoadState.Ready(emptyList()),
-                        )
+            vaults.status
+                .flatMapLatest { status ->
+                    when (status) {
+                        VaultStatus.Checking -> flowOf(SessionUpdate.Loading)
+                        VaultStatus.None, is VaultStatus.Unavailable -> flowOf(SessionUpdate.Empty)
+                        is VaultStatus.Ready -> retryTrigger
+                            .onStart { emit(Unit) }
+                            .flatMapLatest { observeVaultSession(status.vault) }
                     }
                 }
-            }
+                .collect { update ->
+                    when (update) {
+                        SessionUpdate.Loading -> {
+                            _uiState.value = HomeUiState(loadState = HomeLoadState.Loading)
+                        }
+                        SessionUpdate.Empty -> {
+                            _uiState.value = HomeUiState(
+                                loadState = HomeLoadState.Ready(emptyList()),
+                            )
+                        }
+                        is SessionUpdate.Ready -> {
+                            _uiState.update {
+                                it.copy(loadState = HomeLoadState.Ready(update.sections))
+                            }
+                        }
+                        is SessionUpdate.LoadError -> {
+                            _uiState.update {
+                                it.copy(loadState = HomeLoadState.Error(update.error))
+                            }
+                        }
+                    }
+                }
         }
     }
 
@@ -78,17 +106,8 @@ class HomeViewModel(
             HomeAction.OpenCalendar,
             HomeAction.OpenSearch,
             -> Unit
-            is HomeAction.RequestDelete -> {
-                _uiState.update {
-                    it.copy(overlay = HomeOverlay.ConfirmDelete(item = action.item))
-                }
-            }
-            HomeAction.ConfirmDelete -> confirmDelete()
-            HomeAction.DismissOverlay -> {
-                _uiState.update { it.copy(overlay = HomeOverlay.None) }
-            }
             HomeAction.RetryLoad -> {
-                activeVault?.let { startVaultSession(it) }
+                retryTrigger.tryEmit(Unit)
             }
             HomeAction.ClearError -> {
                 _uiState.update { it.copy(error = null) }
@@ -97,146 +116,70 @@ class HomeViewModel(
     }
 
     fun refreshIfNeeded() {
-        val vault = activeVault ?: return
-        if (!hasLoadedOnce) return
-        reloadSummaries(vault, showLoading = false)
+        if (_uiState.value.loadState is HomeLoadState.Ready) {
+            refreshTrigger.tryEmit(Unit)
+        }
     }
 
-    private fun startVaultSession(vault: Vault) {
-        cancelVaultJobs()
-        hasLoadedOnce = false
-        _uiState.update {
-            it.copy(
-                loadState = HomeLoadState.Loading,
-                overlay = HomeOverlay.None,
-                error = null,
+    private fun observeVaultSession(vault: Vault): Flow<SessionUpdate> =
+        combine(
+            observeSummariesSafely(vault),
+            observeTemplatesSafely(vault),
+        ) { summaries, templates ->
+            buildHomeSections(
+                summaries = summaries,
+                templates = templates,
+                today = todayProvider(),
             )
         }
-
-        loadJob = viewModelScope.launch {
-            try {
-                val templates = trainingTemplateStore.load(vault)
-                val summaries = diaryFileStore.listDiarySummaries(vault)
-                latestTemplates = templates
-                latestSummaries = summaries
-                hasLoadedOnce = true
-                publishSections()
-                observeVaultUpdates(vault)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val error = e.message?.takeIf { it.isNotBlank() }
-                    ?.let { HomeError.Message(it) }
-                    ?: HomeError.Generic
-                _uiState.update {
-                    it.copy(loadState = HomeLoadState.Error(error))
-                }
+            .flowOn(Dispatchers.Default)
+            .map<List<HomeDiarySection>, SessionUpdate> { sections ->
+                SessionUpdate.Ready(sections)
             }
-        }
-    }
-
-    private fun observeVaultUpdates(vault: Vault) {
-        diaryObserverJob?.cancel()
-        diaryObserverJob = viewModelScope.launch {
-            diaryFileStore.observeChanges(vault)
-                .catch { }
-                .collectLatest {
-                    reloadSummaries(vault, showLoading = false)
-                }
-        }
-
-        templateObserverJob?.cancel()
-        templateObserverJob = viewModelScope.launch {
-            trainingTemplateStore.observe(vault)
-                .catch { }
-                .collectLatest { templates ->
-                    latestTemplates = templates
-                    if (hasLoadedOnce) {
-                        publishSections()
-                    }
-                }
-        }
-    }
-
-    private fun reloadSummaries(vault: Vault, showLoading: Boolean) {
-        loadJob?.cancel()
-        loadJob = viewModelScope.launch {
-            if (showLoading) {
-                _uiState.update { it.copy(loadState = HomeLoadState.Loading) }
+            .onStart { emit(SessionUpdate.Loading) }
+            .catch { cause ->
+                if (cause is CancellationException || cause !is Exception) throw cause
+                emit(SessionUpdate.LoadError(cause.toHomeError()))
             }
-            try {
-                latestSummaries = diaryFileStore.listDiarySummaries(vault)
-                hasLoadedOnce = true
-                publishSections()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val error = e.message?.takeIf { it.isNotBlank() }
-                    ?.let { HomeError.Message(it) }
-                    ?: HomeError.Generic
-                if (!hasLoadedOnce) {
-                    _uiState.update { it.copy(loadState = HomeLoadState.Error(error)) }
+
+    private fun observeSummariesSafely(vault: Vault): Flow<List<DiarySummary>> {
+        var hasEmitted = false
+        return diaryFileStore.observeSummaries(vault, refreshTrigger)
+            .onEach { hasEmitted = true }
+            .retryWhen { cause, _ ->
+                if (cause is CancellationException || cause !is Exception) throw cause
+                if (!hasEmitted) {
+                    false
                 } else {
-                    _uiState.update { it.copy(error = error) }
+                    _uiState.update { it.copy(error = cause.toHomeError()) }
+                    merge(
+                        diaryFileStore.observeChanges(vault).map { Unit },
+                        refreshTrigger,
+                    ).first()
+                    true
                 }
             }
-        }
     }
 
-    private fun confirmDelete() {
-        val vault = activeVault ?: return
-        val current = _uiState.value.overlay as? HomeOverlay.ConfirmDelete ?: return
-        if (current.isSubmitting) return
-
-        _uiState.update {
-            it.copy(overlay = current.copy(isSubmitting = true))
-        }
-
-        deleteJob?.cancel()
-        deleteJob = viewModelScope.launch {
-            try {
-                diaryFileStore.deleteDiary(vault, current.item.date)
-                latestSummaries = latestSummaries.filterNot { it.date == current.item.date }
-                _uiState.update {
-                    it.copy(
-                        overlay = HomeOverlay.None,
-                        error = null,
-                    )
-                }
-                publishSections()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val error = e.message?.takeIf { it.isNotBlank() }
-                    ?.let { HomeError.Message(it) }
-                    ?: HomeError.Generic
-                _uiState.update {
-                    it.copy(
-                        overlay = HomeOverlay.None,
-                        error = error,
-                    )
+    private fun observeTemplatesSafely(vault: Vault): Flow<List<TrainingTemplate>> {
+        var hasEmitted = false
+        return trainingTemplateStore.observe(vault)
+            .onEach { hasEmitted = true }
+            .retryWhen { cause, _ ->
+                if (cause is CancellationException || cause !is Exception) throw cause
+                if (!hasEmitted) {
+                    false
+                } else {
+                    trainingTemplateStore.changes.first()
+                    true
                 }
             }
-        }
     }
 
-    private fun publishSections() {
-        val sections = buildHomeSections(
-            summaries = latestSummaries,
-            templates = latestTemplates,
-            today = todayProvider(),
-        )
-        _uiState.update {
-            it.copy(loadState = HomeLoadState.Ready(sections))
-        }
-    }
-
-    private fun cancelVaultJobs() {
-        loadJob?.cancel()
-        diaryObserverJob?.cancel()
-        templateObserverJob?.cancel()
-        deleteJob?.cancel()
-    }
+    private fun Throwable.toHomeError(): HomeError =
+        message?.takeIf { it.isNotBlank() }
+            ?.let { HomeError.Message(it) }
+            ?: HomeError.Generic
 
     companion object {
         fun factory(
