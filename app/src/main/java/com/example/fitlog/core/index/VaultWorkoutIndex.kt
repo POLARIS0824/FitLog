@@ -9,13 +9,16 @@ import com.example.fitlog.core.model.Vault
 import com.example.fitlog.core.model.VaultId
 import com.example.fitlog.core.vault.DiaryFileStore
 import com.example.fitlog.core.vault.canonicalVaultKey
-import com.example.fitlog.core.vault.writeTextAtomically
 import java.io.File
 import java.io.FileNotFoundException
+import java.nio.file.Files
 import java.nio.file.NoSuchFileException
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -35,7 +38,7 @@ data class VaultWorkoutSnapshot(
 class VaultWorkoutIndex(
     context: Context,
     private val diaryFiles: DiaryFileStore,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) {
     @Serializable
     private data class CachedFileRecord(
@@ -57,6 +60,7 @@ class VaultWorkoutIndex(
         val mutex: Mutex = Mutex(),
         var loaded: Boolean = false,
         var lastVault: Vault? = null,
+        var persistJob: Job? = null,
         val entries: MutableMap<String, CachedFileRecord> = HashMap(),
         val snapshotFlow: MutableStateFlow<VaultWorkoutSnapshot?> = MutableStateFlow(null),
     )
@@ -149,8 +153,8 @@ class VaultWorkoutIndex(
             }
             if (changed) {
                 val snapshot = buildSnapshot(vault.id, state.entries)
-                persistDiskCache(vault, state)
                 state.snapshotFlow.value = snapshot
+                scheduleDiskPersistLocked(vault, state)
             }
         }
     }
@@ -177,10 +181,10 @@ class VaultWorkoutIndex(
             state.entries.clear()
             state.loaded = true
             val snapshot = buildSnapshot(vault.id, state.entries)
-            if (hadEntries || !diskCacheValid) {
-                persistDiskCache(vault, state)
-            }
             state.snapshotFlow.value = snapshot
+            if (hadEntries || !diskCacheValid) {
+                scheduleDiskPersistLocked(vault, state)
+            }
             return snapshot
         }
 
@@ -221,10 +225,10 @@ class VaultWorkoutIndex(
 
         state.loaded = true
         val snapshot = buildSnapshot(vault.id, state.entries)
-        if (changed || !diskCacheValid) {
-            persistDiskCache(vault, state)
-        }
         state.snapshotFlow.value = snapshot
+        if (changed || !diskCacheValid) {
+            scheduleDiskPersistLocked(vault, state)
+        }
         return snapshot
     }
 
@@ -252,15 +256,49 @@ class VaultWorkoutIndex(
         }.getOrNull()
     }
 
-    private fun persistDiskCache(vault: Vault, state: VaultState) {
+    private fun scheduleDiskPersistLocked(vault: Vault, state: VaultState) {
+        state.persistJob?.cancel()
+        state.persistJob = scope.launch(Dispatchers.IO) {
+            delay(DISK_PERSIST_DEBOUNCE_MS)
+            val entriesCopy = state.mutex.withLock {
+                state.entries.values.sortedBy { it.record.date.iso }
+            }
+            persistDiskCache(vault, state.vaultKey, entriesCopy)
+        }
+    }
+
+    private fun persistDiskCache(
+        vault: Vault,
+        vaultKey: String,
+        entries: List<CachedFileRecord>,
+    ) {
         runCatching {
             val payload = DiskWorkoutIndex(
                 version = INDEX_SCHEMA_VERSION,
-                vaultKey = state.vaultKey,
-                entries = state.entries.values.sortedBy { it.record.date.iso },
+                vaultKey = vaultKey,
+                entries = entries,
             )
             val encoded = json.encodeToString(DiskWorkoutIndex.serializer(), payload)
-            writeTextAtomically(cacheFile(vault), encoded)
+            writeCacheFile(cacheFile(vault), encoded)
+        }
+    }
+
+    private fun writeCacheFile(target: File, content: String) {
+        val parent = target.parentFile ?: return
+        if (!parent.exists()) {
+            parent.mkdirs()
+        }
+        val temp = File.createTempFile(".${target.name}.", ".tmp", parent)
+        try {
+            temp.writeText(content, Charsets.UTF_8)
+            Files.move(
+                temp.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+        } catch (t: Throwable) {
+            temp.delete()
+            throw t
         }
     }
 
@@ -306,6 +344,7 @@ class VaultWorkoutIndex(
 
     private companion object {
         const val INDEX_SCHEMA_VERSION = 1
+        const val DISK_PERSIST_DEBOUNCE_MS = 1_500L
         const val MARKDOWN_SUFFIX = ".md"
         const val CACHE_FILE_PREFIX = "fitlog_workout_index_"
         const val CACHE_FILE_SUFFIX = ".json"
