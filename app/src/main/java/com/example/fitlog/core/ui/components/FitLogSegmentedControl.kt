@@ -3,8 +3,6 @@ package com.example.fitlog.core.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -30,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -52,10 +49,7 @@ import com.example.fitlog.core.ui.theme.FitLogShadow
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.ui.theme.fitLogShadow
-import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 
 @Composable
 fun <T> FitLogSegmentedControl(
@@ -81,7 +75,6 @@ fun <T> FitLogSegmentedControl(
         derivedStateOf { indicatorIndex.value.roundToInt().coerceIn(0, items.lastIndex) }
     }
     val currentSelectedIndex by rememberUpdatedState(selectedIndex)
-    val currentSelectedItem by rememberUpdatedState(selectedItem)
     val currentOnSelectItem by rememberUpdatedState(onSelectItem)
 
     LaunchedEffect(selectedIndex) {
@@ -128,65 +121,27 @@ fun <T> FitLogSegmentedControl(
                 .fillMaxSize()
                 .selectableGroup()
                 .pointerInput(items) {
-                    val slotWidth = size.width.toFloat() / items.size
-                    if (slotWidth <= 0f) return@pointerInput
-                    coroutineScope {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            launch { indicatorIndex.stop() }
-                            var isDragging = false
-                            var lastHoveredIndex = (down.position.x / slotWidth).toInt().coerceIn(0, items.lastIndex)
-                            var settledTargetIndex = currentSelectedIndex
-                            try {
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == down.id }
-                                        ?: event.changes.firstOrNull()
-                                        ?: break
-
-                                    if (!change.pressed) {
-                                        val targetIndex = (change.position.x / slotWidth).toInt().coerceIn(0, items.lastIndex)
-                                        settledTargetIndex = targetIndex
-                                        val targetItem = items[targetIndex]
-                                        if (targetItem != currentSelectedItem) {
-                                            if (!isDragging) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                            }
-                                            currentOnSelectItem(targetItem)
-                                        }
-                                        change.consume()
-                                        break
-                                    }
-
-                                    if (!isDragging && abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) {
-                                        isDragging = true
-                                        isDraggingIndicator = true
-                                    }
-
-                                    if (isDragging) {
-                                        change.consume()
-                                        val nextProgress = ((change.position.x / slotWidth) - 0.5f)
-                                            .coerceIn(0f, items.lastIndex.toFloat())
-                                        launch { indicatorIndex.snapTo(nextProgress) }
-                                        val hoveredIndex = (change.position.x / slotWidth).toInt().coerceIn(0, items.lastIndex)
-                                        settledTargetIndex = hoveredIndex
-                                        if (hoveredIndex != lastHoveredIndex) {
-                                            lastHoveredIndex = hoveredIndex
-                                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        }
-                                    }
-                                }
-                            } finally {
-                                isDraggingIndicator = false
-                                launch {
-                                    indicatorIndex.animateTo(
-                                        targetValue = settledTargetIndex.toFloat(),
-                                        animationSpec = indicatorSpec,
-                                    )
-                                }
+                    fitLogPressDragSelection(
+                        itemCount = items.size,
+                        geometry = { size ->
+                            val slotWidth = size.width.toFloat() / items.size
+                            if (slotWidth <= 0f) {
+                                null
+                            } else {
+                                FitLogDragGeometry(
+                                    firstSlotCenter = slotWidth / 2f,
+                                    slotStep = slotWidth,
+                                )
                             }
-                        }
-                    }
+                        },
+                        selectedIndex = { currentSelectedIndex },
+                        onPressStart = {},
+                        onSelectIndex = { index, _ -> currentOnSelectItem(items[index]) },
+                        indicator = indicatorIndex,
+                        animationSpec = indicatorSpec,
+                        onDraggingChange = { isDraggingIndicator = it },
+                        haptic = haptic,
+                    )
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
