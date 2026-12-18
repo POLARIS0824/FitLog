@@ -1,15 +1,17 @@
 package com.example.fitlog.feature.analysis
 
+import com.example.fitlog.core.analysis.DiagnosisTabStats
 import com.example.fitlog.core.analysis.ExerciseHistoryRange
 import com.example.fitlog.core.analysis.ExerciseHistoryStats
 import com.example.fitlog.core.analysis.ExerciseLibraryItem
-import com.example.fitlog.core.analysis.MonthlyOverviewStats
+import com.example.fitlog.core.analysis.MonthlyTonnageItem
+import com.example.fitlog.core.analysis.ProfileArchiveTabStats
 import com.example.fitlog.core.model.MuscleGroup
-import java.time.YearMonth
+import com.example.fitlog.core.vault.AnalysisPreferences
 
 enum class AnalysisTab {
-    OVERVIEW,
-    LIBRARY,
+    DIAGNOSIS,
+    PROFILE_ARCHIVE,
 }
 
 sealed interface MuscleFilter {
@@ -20,7 +22,7 @@ sealed interface MuscleFilter {
 
 sealed interface AnalysisOverlay {
     data object None : AnalysisOverlay
-    data object WeeklyGoalSheet : AnalysisOverlay
+    data object WeeklyTargetSetsSheet : AnalysisOverlay
 }
 
 sealed interface AnalysisError {
@@ -32,23 +34,44 @@ sealed interface AnalysisLoadState {
     data object Loading : AnalysisLoadState
     data class Error(val error: AnalysisError) : AnalysisLoadState
     data class Ready(
-        val overview: MonthlyOverviewStats,
-        val availableFilters: List<MuscleFilter>,
-        val filteredExercises: List<ExerciseLibraryItem>,
-        val totalExerciseCount: Int,
-        val canGoPreviousMonth: Boolean,
-        val canGoNextMonth: Boolean,
+        val diagnosis: DiagnosisTabStats,
+        val profileArchive: ProfileArchiveTabStats,
     ) : AnalysisLoadState
 }
 
 data class AnalysisUiState(
-    val selectedYearMonth: YearMonth = YearMonth.now(),
-    val selectedTab: AnalysisTab = AnalysisTab.OVERVIEW,
-    val searchQuery: String = "",
-    val selectedFilter: MuscleFilter = MuscleFilter.All,
-    val weeklyGoalDays: Int = 5,
+    val selectedTab: AnalysisTab = AnalysisTab.DIAGNOSIS,
+    val weeklyTargetSets: Int = AnalysisPreferences.DEFAULT_WEEKLY_TARGET_SETS,
     val overlay: AnalysisOverlay = AnalysisOverlay.None,
     val loadState: AnalysisLoadState = AnalysisLoadState.Loading,
+)
+
+sealed interface ExerciseLibraryLoadState {
+    data object Loading : ExerciseLibraryLoadState
+    data class Error(val error: AnalysisError) : ExerciseLibraryLoadState
+    data class Ready(
+        val availableFilters: List<MuscleFilter>,
+        val filteredExercises: List<ExerciseLibraryItem>,
+        val totalExerciseCount: Int,
+    ) : ExerciseLibraryLoadState
+}
+
+data class ExerciseLibraryUiState(
+    val searchQuery: String = "",
+    val selectedFilter: MuscleFilter = MuscleFilter.All,
+    val loadState: ExerciseLibraryLoadState = ExerciseLibraryLoadState.Loading,
+)
+
+sealed interface MonthlyArchiveLoadState {
+    data object Loading : MonthlyArchiveLoadState
+    data class Error(val error: AnalysisError) : MonthlyArchiveLoadState
+    data class Ready(
+        val months: List<MonthlyTonnageItem>,
+    ) : MonthlyArchiveLoadState
+}
+
+data class MonthlyArchiveUiState(
+    val loadState: MonthlyArchiveLoadState = MonthlyArchiveLoadState.Loading,
 )
 
 enum class ExerciseHistoryMetric {

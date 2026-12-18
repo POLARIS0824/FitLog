@@ -6,14 +6,21 @@ import androidx.compose.ui.res.stringResource
 import com.example.fitlog.R
 import com.example.fitlog.core.analysis.AnalysisMuscleCategory
 import com.example.fitlog.core.analysis.BestSetPerformance
+import com.example.fitlog.core.analysis.CoachActionAdvice
+import com.example.fitlog.core.analysis.CoachDiagnosis
+import com.example.fitlog.core.analysis.CoachHeadline
 import com.example.fitlog.core.analysis.ExerciseHistoryRange
+import com.example.fitlog.core.analysis.LiftTrendDirection
+import com.example.fitlog.core.analysis.MonthlyTonnageItem
 import com.example.fitlog.core.analysis.PushPullBalance
+import com.example.fitlog.core.analysis.SetsSummary
 import com.example.fitlog.core.model.Load
 import com.example.fitlog.core.model.MuscleGroup
 import com.example.fitlog.core.model.RepsSpec
 import com.example.fitlog.core.model.SetGroup
 import com.example.fitlog.core.model.WeightBasis
 import com.example.fitlog.core.model.WeightUnit
+import com.example.fitlog.core.ui.format.formatMonthLabel
 import java.text.DecimalFormat
 import java.util.Locale
 import kotlin.math.abs
@@ -43,6 +50,107 @@ fun formatVolumeTonsOrKg(totalKg: Double): Pair<String, Boolean> {
 
 fun formatSessionVolumeKg(volumeKg: Double): String =
     IntegerGroupingFormat.format(volumeKg.roundToInt())
+
+@Composable
+fun formatSetsSummary(summary: SetsSummary): String = when (summary) {
+    SetsSummary.Empty -> ""
+    is SetsSummary.Uniform -> "${summary.sets}×${summary.reps}"
+    is SetsSummary.PerSet -> summary.counts.joinToString("/")
+    is SetsSummary.MixedTotal -> stringResource(R.string.analysis_sets_summary_total, summary.totalSets)
+}
+
+@Composable
+fun formatDaysSinceTrained(days: Int?): String = when {
+    days == null -> stringResource(R.string.analysis_days_ago_never)
+    days <= 0 -> stringResource(R.string.analysis_days_ago_today)
+    days == 1 -> stringResource(R.string.analysis_days_ago_yesterday)
+    else -> stringResource(R.string.analysis_days_ago_n, days)
+}
+
+@Composable
+fun formatLiftTrendPill(direction: LiftTrendDirection, deltaPercent: Double?): String = when (direction) {
+    LiftTrendDirection.UP -> {
+        val pct = String.format(Locale.US, "%.1f", abs(deltaPercent ?: 0.0))
+        "↑ $pct%"
+    }
+    LiftTrendDirection.DOWN -> {
+        val pct = String.format(Locale.US, "%.1f", abs(deltaPercent ?: 0.0))
+        "↓ $pct%"
+    }
+    LiftTrendDirection.FLAT -> "→ ${stringResource(R.string.analysis_core_lifts_flat)}"
+}
+
+@Composable
+fun formatCoachDiagnosis(diagnosis: CoachDiagnosis): String {
+    val headlineText = stringResource(
+        when (diagnosis.headline) {
+            CoachHeadline.NO_RECENT_DATA -> R.string.analysis_coach_headline_no_data
+            CoachHeadline.PROGRESSION_STRONG -> R.string.analysis_coach_headline_progression_strong
+            CoachHeadline.LIFT_TRENDING_UP -> R.string.analysis_coach_headline_lift_trending_up
+            CoachHeadline.WEEKLY_VOLUME_ON_TRACK -> R.string.analysis_coach_headline_volume_on_track
+            CoachHeadline.VOLUME_LOW -> R.string.analysis_coach_headline_volume_low
+            CoachHeadline.STEADY -> R.string.analysis_coach_headline_steady
+        },
+    )
+    val advice = diagnosis.advice ?: return if (
+        diagnosis.headline == CoachHeadline.NO_RECENT_DATA ||
+        headlineText.endsWith("。") ||
+        headlineText.endsWith(".")
+    ) {
+        headlineText
+    } else {
+        "$headlineText。"
+    }
+
+    val adviceText = when (advice) {
+        is CoachActionAdvice.NeglectedMuscle -> {
+            val muscleName = stringResource(categoryLabelRes(advice.category))
+            if (advice.daysSinceLastTrained != null) {
+                stringResource(
+                    R.string.analysis_coach_advice_neglected_days,
+                    muscleName,
+                    advice.daysSinceLastTrained,
+                )
+            } else {
+                stringResource(
+                    R.string.analysis_coach_advice_neglected_none,
+                    muscleName,
+                )
+            }
+        }
+        is CoachActionAdvice.PushPullImbalance -> {
+            when (advice.balance) {
+                PushPullBalance.PUSH_HEAVY -> stringResource(R.string.analysis_coach_advice_push_heavy)
+                PushPullBalance.PULL_HEAVY -> stringResource(R.string.analysis_coach_advice_pull_heavy)
+                else -> ""
+            }
+        }
+        is CoachActionAdvice.BelowSweetSpot -> {
+            val muscleName = stringResource(categoryLabelRes(advice.category))
+            stringResource(
+                R.string.analysis_coach_advice_below_sweet_spot,
+                muscleName,
+                advice.effectiveSets,
+            )
+        }
+    }
+    return headlineText + adviceText
+}
+
+@Composable
+fun formatMonthlyTonnageSubtitle(item: MonthlyTonnageItem): String {
+    val monthTitle = stringResource(
+        R.string.calendar_month_title,
+        item.yearMonth.year,
+        formatMonthLabel(item.yearMonth.monthValue),
+    )
+    val (valueText, isTon) = formatVolumeTonsOrKg(item.totalVolumeKg)
+    return if (isTon) {
+        stringResource(R.string.analysis_archive_tonnage_subtitle_ton, monthTitle, valueText)
+    } else {
+        stringResource(R.string.analysis_archive_tonnage_subtitle_kg, monthTitle, valueText)
+    }
+}
 
 @Composable
 fun formatBestSetPill(bestSet: BestSetPerformance): String {
@@ -134,10 +242,10 @@ fun rangeLabelRes(range: ExerciseHistoryRange): Int = when (range) {
 @Composable
 fun formatMuscleFilterLabel(filter: MuscleFilter): String = when (filter) {
     MuscleFilter.All -> stringResource(R.string.analysis_library_filter_all)
-    is MuscleFilter.Specific -> filter.muscle.displayNameZh
+    is MuscleFilter.Specific -> stringResource(categoryLabelRes(AnalysisMuscleCategory.fromMuscleGroup(filter.muscle)))
     MuscleFilter.Other -> stringResource(R.string.analysis_library_filter_other)
 }
 
 @Composable
 fun formatMuscleDisplayName(muscle: MuscleGroup?): String =
-    muscle?.displayNameZh ?: stringResource(R.string.analysis_library_filter_other)
+    stringResource(categoryLabelRes(AnalysisMuscleCategory.fromMuscleGroup(muscle)))

@@ -5,16 +5,20 @@ import com.example.fitlog.core.model.DiaryDate
 
 sealed interface AnalysisAction {
     data class SelectTab(val tab: AnalysisTab) : AnalysisAction
-    data object PreviousMonth : AnalysisAction
-    data object NextMonth : AnalysisAction
-    data object ResetToCurrentMonth : AnalysisAction
-    data class UpdateSearchQuery(val query: String) : AnalysisAction
-    data class SelectMuscleFilter(val filter: MuscleFilter) : AnalysisAction
-    data object OpenWeeklyGoalSheet : AnalysisAction
+    data object OpenWeeklyTargetSetsSheet : AnalysisAction
     data object DismissOverlay : AnalysisAction
-    data class SaveWeeklyGoalDays(val days: Int) : AnalysisAction
+    data class SaveWeeklyTargetSets(val sets: Int) : AnalysisAction
     data class OpenExerciseHistory(val exerciseKey: String) : AnalysisAction
+    data object OpenExerciseLibrary : AnalysisAction
+    data object OpenMonthlyTonnageArchive : AnalysisAction
     data object RetryLoad : AnalysisAction
+}
+
+sealed interface ExerciseLibraryAction {
+    data class UpdateSearchQuery(val query: String) : ExerciseLibraryAction
+    data class SelectMuscleFilter(val filter: MuscleFilter) : ExerciseLibraryAction
+    data class OpenExerciseHistory(val exerciseKey: String) : ExerciseLibraryAction
+    data object RetryLoad : ExerciseLibraryAction
 }
 
 sealed interface ExerciseHistoryAction {

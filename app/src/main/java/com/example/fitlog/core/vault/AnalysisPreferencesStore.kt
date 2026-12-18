@@ -13,12 +13,12 @@ import kotlinx.coroutines.flow.map
 private val Context.analysisPreferencesDataStore by preferencesDataStore(name = "fitlog_analysis_preferences")
 
 data class AnalysisPreferences(
-    val weeklyGoalDays: Int = DEFAULT_WEEKLY_GOAL_DAYS,
+    val weeklyTargetSets: Int = DEFAULT_WEEKLY_TARGET_SETS,
 ) {
     companion object {
-        const val DEFAULT_WEEKLY_GOAL_DAYS = 5
-        const val MIN_WEEKLY_GOAL_DAYS = 1
-        const val MAX_WEEKLY_GOAL_DAYS = 7
+        const val DEFAULT_WEEKLY_TARGET_SETS = 50
+        const val MIN_WEEKLY_TARGET_SETS = 10
+        const val MAX_WEEKLY_TARGET_SETS = 200
     }
 }
 
@@ -34,26 +34,26 @@ class AnalysisPreferencesStore(
             }
         }
         .map { prefs ->
-            val rawDays = prefs[KEY_WEEKLY_GOAL_DAYS] ?: AnalysisPreferences.DEFAULT_WEEKLY_GOAL_DAYS
+            val rawSets = prefs[KEY_WEEKLY_TARGET_SETS] ?: AnalysisPreferences.DEFAULT_WEEKLY_TARGET_SETS
             AnalysisPreferences(
-                weeklyGoalDays = rawDays.coerceIn(
-                    AnalysisPreferences.MIN_WEEKLY_GOAL_DAYS,
-                    AnalysisPreferences.MAX_WEEKLY_GOAL_DAYS,
+                weeklyTargetSets = rawSets.coerceIn(
+                    AnalysisPreferences.MIN_WEEKLY_TARGET_SETS,
+                    AnalysisPreferences.MAX_WEEKLY_TARGET_SETS,
                 ),
             )
         }
 
-    suspend fun setWeeklyGoalDays(days: Int) {
-        val coerced = days.coerceIn(
-            AnalysisPreferences.MIN_WEEKLY_GOAL_DAYS,
-            AnalysisPreferences.MAX_WEEKLY_GOAL_DAYS,
+    suspend fun setWeeklyTargetSets(sets: Int) {
+        val coerced = sets.coerceIn(
+            AnalysisPreferences.MIN_WEEKLY_TARGET_SETS,
+            AnalysisPreferences.MAX_WEEKLY_TARGET_SETS,
         )
         context.analysisPreferencesDataStore.edit { prefs ->
-            prefs[KEY_WEEKLY_GOAL_DAYS] = coerced
+            prefs[KEY_WEEKLY_TARGET_SETS] = coerced
         }
     }
 
     companion object {
-        private val KEY_WEEKLY_GOAL_DAYS = intPreferencesKey("weekly_goal_days")
+        private val KEY_WEEKLY_TARGET_SETS = intPreferencesKey("weekly_target_sets")
     }
 }

@@ -38,6 +38,7 @@ import com.example.fitlog.feature.analysis.MuscleFilter
 import com.example.fitlog.feature.analysis.formatBestSetPill
 import com.example.fitlog.feature.analysis.formatKgValue
 import com.example.fitlog.feature.analysis.formatMuscleFilterLabel
+import com.example.fitlog.feature.analysis.formatSetsSummary
 
 fun LazyListScope.exerciseLibraryItems(
     searchQuery: String,
@@ -220,12 +221,13 @@ private fun ExerciseLibraryRow(
 @Composable
 private fun formatExerciseLibrarySubtitle(item: ExerciseLibraryItem): String {
     val weightKg = item.lastDisplayWeightKg
+    val setsText = formatSetsSummary(item.lastSetsSummary)
     return when (item.lastBasis) {
         WeightBasis.TOTAL -> {
             val value = if (weightKg != null && weightKg > 0.0) {
                 formatKgValue(weightKg)
             } else {
-                item.lastSetsSummary
+                setsText
             }
             val lastPart = stringResource(R.string.analysis_library_last_prefix, value)
             val datePart = formatMonthDay(item.lastDate)
@@ -236,20 +238,20 @@ private fun formatExerciseLibrarySubtitle(item: ExerciseLibraryItem): String {
             val value = if (weightKg != null && weightKg > 0.0) {
                 formatKgValue(weightKg)
             } else {
-                item.lastSetsSummary
+                setsText
             }
             "$basis · ${stringResource(R.string.analysis_library_last_prefix, value)}"
         }
         WeightBasis.BODYWEIGHT -> {
             val basis = stringResource(R.string.analysis_basis_bodyweight)
-            "$basis · ${stringResource(R.string.analysis_library_last_prefix, item.lastSetsSummary)}"
+            "$basis · ${stringResource(R.string.analysis_library_last_prefix, setsText)}"
         }
         WeightBasis.ADDED -> {
             val basis = stringResource(R.string.analysis_basis_bodyweight)
             val value = if (weightKg != null && weightKg > 0.0) {
                 "+${formatKgValue(weightKg)}"
             } else {
-                item.lastSetsSummary
+                setsText
             }
             "$basis · ${stringResource(R.string.analysis_library_last_prefix, value)}"
         }
@@ -258,7 +260,7 @@ private fun formatExerciseLibrarySubtitle(item: ExerciseLibraryItem): String {
             val value = if (weightKg != null && weightKg > 0.0) {
                 "-${formatKgValue(weightKg)}"
             } else {
-                item.lastSetsSummary
+                setsText
             }
             "$basis · ${stringResource(R.string.analysis_library_last_prefix, value)}"
         }

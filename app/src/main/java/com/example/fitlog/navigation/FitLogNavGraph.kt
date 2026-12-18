@@ -52,6 +52,10 @@ import com.example.fitlog.feature.analysis.AnalysisRoute
 import com.example.fitlog.feature.analysis.AnalysisViewModel
 import com.example.fitlog.feature.analysis.ExerciseHistoryRoute
 import com.example.fitlog.feature.analysis.ExerciseHistoryViewModel
+import com.example.fitlog.feature.analysis.ExerciseLibraryRoute
+import com.example.fitlog.feature.analysis.ExerciseLibraryViewModel
+import com.example.fitlog.feature.analysis.MonthlyArchiveRoute
+import com.example.fitlog.feature.analysis.MonthlyArchiveViewModel
 import com.example.fitlog.feature.calendar.CalendarRoute
 import com.example.fitlog.feature.calendar.CalendarViewModel
 import com.example.fitlog.feature.home.HomeRoute
@@ -277,6 +281,45 @@ fun FitLogNavGraph(
                     onOpenExerciseHistory = { exerciseKey ->
                         pushRoute(FitLogRoute.ExerciseHistory(exerciseKey))
                     },
+                    onOpenExerciseLibrary = {
+                        pushRoute(FitLogRoute.ExerciseLibrary)
+                    },
+                    onOpenMonthlyTonnageArchive = {
+                        pushRoute(FitLogRoute.MonthlyTonnageArchive)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            entry<FitLogRoute.ExerciseLibrary>(
+                clazzContentKey = { "exercise_library/${readyVault?.id?.value.orEmpty()}" },
+            ) {
+                ExerciseLibraryRoute(
+                    viewModel = viewModel(
+                        factory = ExerciseLibraryViewModel.factory(
+                            vaults = app.vaults,
+                            workoutIndex = app.workoutIndex,
+                            exerciseCatalog = app.exerciseCatalog,
+                        ),
+                    ),
+                    onBack = onBack,
+                    onOpenExerciseHistory = { exerciseKey ->
+                        pushRoute(FitLogRoute.ExerciseHistory(exerciseKey))
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            entry<FitLogRoute.MonthlyTonnageArchive>(
+                clazzContentKey = { "monthly_archive/${readyVault?.id?.value.orEmpty()}" },
+            ) {
+                MonthlyArchiveRoute(
+                    viewModel = viewModel(
+                        factory = MonthlyArchiveViewModel.factory(
+                            vaults = app.vaults,
+                            workoutIndex = app.workoutIndex,
+                            exerciseCatalog = app.exerciseCatalog,
+                        ),
+                    ),
+                    onBack = onBack,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

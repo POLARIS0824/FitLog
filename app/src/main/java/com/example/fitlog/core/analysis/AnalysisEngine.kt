@@ -16,8 +16,10 @@ import com.example.fitlog.core.model.normalizeLookupKey
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import kotlin.math.abs
+import kotlin.math.floor
 
 object AnalysisEngine {
 
@@ -25,8 +27,23 @@ object AnalysisEngine {
     private const val WEIGHT_EPSILON = 1e-6
     private const val PUSH_PULL_MIN_RATIO = 0.75
     private const val PUSH_PULL_MAX_RATIO = 1.33
-    private const val MIN_WEEKLY_GOAL_DAYS = 1
-    private const val MAX_WEEKLY_GOAL_DAYS = 7
+    private const val MIN_WEEKLY_TARGET_SETS = 10
+    private const val MAX_WEEKLY_TARGET_SETS = 200
+    private const val SWEET_SPOT_MIN_SETS = 10
+    private const val SWEET_SPOT_MAX_SETS = 18
+    private const val NEGLECTED_DAYS_THRESHOLD = 5
+    private const val CORE_LIFT_MAX_COUNT = 4
+    private const val CORE_LIFT_WINDOW_DAYS = 60L
+    private const val MUSCLE_WINDOW_DAYS = 7L
+    private const val REP_RANGE_WINDOW_DAYS = 30L
+    private const val WEEKLY_WAVE_COUNT = 8
+    private const val TREND_FLAT_THRESHOLD_PERCENT = 1.0
+
+    private val PRIORITY_CORE_LIFT_IDS = listOf(
+        "barbell_bench_press",
+        "barbell_squat",
+        "barbell_deadlift",
+    )
 
     private data class ResolvedExercise(
         val exerciseKey: String,
@@ -44,6 +61,7 @@ object AnalysisEngine {
         val note: String,
         val groups: List<SetGroup>,
         val volumeKg: Double,
+        val effectiveSets: Int,
     )
 
     private data class CandidateSet(
@@ -76,117 +94,192 @@ object AnalysisEngine {
         val bestEstimated1RmByAxis: Map<PrAxis, Double>,
     )
 
-    fun resolveWeekStart(
-        selectedYearMonth: YearMonth,
-        today: LocalDate = LocalDate.now(),
-        weekStartOverride: LocalDate? = null,
-    ): LocalDate {
-        if (weekStartOverride != null) {
-            return weekStartOverride.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        }
-        val anchorDate = if (selectedYearMonth == YearMonth.from(today)) {
-            today
-        } else {
-            selectedYearMonth.atEndOfMonth()
-        }
-        return anchorDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    }
+    private data class MonthlyAccumulator(
+        var totalVolumeKg: Double = 0.0,
+        val trainingDates: MutableSet<LocalDate> = HashSet(),
+        var totalEffectiveSets: Int = 0,
+    )
 
-    fun computeOverview(
+    fun computeDashboard(
         records: List<ParsedDiaryRecord>,
         catalog: List<ExerciseDefinition>,
-        selectedYearMonth: YearMonth,
-        weeklyGoalDays: Int,
+        weeklyTargetSets: Int,
         today: LocalDate = LocalDate.now(),
-        weekStartOverride: LocalDate? = null,
-    ): MonthlyOverviewStats {
+        pinnedCoreLiftKeys: List<String> = emptyList(),
+    ): AnalysisDashboardStats {
         val lookup = buildCatalogLookup(catalog)
         val trainingRecords = records
             .filter { isTrainingRecord(it) }
             .sortedBy { it.date }
 
-        val trainingDates = HashSet<LocalDate>(trainingRecords.size)
-        var monthlyVolumeKg = 0.0
+        val coercedTargetSets = weeklyTargetSets.coerceIn(MIN_WEEKLY_TARGET_SETS, MAX_WEEKLY_TARGET_SETS)
+        val currentMonth = YearMonth.from(today)
+        val muscleWindowStart = today.minusDays(MUSCLE_WINDOW_DAYS - 1)
+        val repRangeWindowStart = today.minusDays(REP_RANGE_WINDOW_DAYS - 1)
+        val currentWeekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val waveStart = currentWeekStart.minusWeeks((WEEKLY_WAVE_COUNT - 1).toLong())
 
-        val weekStart = resolveWeekStart(selectedYearMonth, today, weekStartOverride)
-        val weekEnd = weekStart.plusDays(6)
+        val recent7DayCategorySets = HashMap<AnalysisMuscleCategory, Int>()
+        val lastTrainedDateByCategory = HashMap<AnalysisMuscleCategory, LocalDate>()
+        var recent7DayPushSets = 0
+        var recent7DayPullSets = 0
 
-        val weeklyCategorySets = LinkedHashMap<AnalysisMuscleCategory, Int>()
-        var weeklyPushSets = 0
-        var weeklyPullSets = 0
+        val weeklySetsByWeekStart = HashMap<LocalDate, Int>()
+        var strengthSets = 0
+        var hypertrophySets = 0
+        var enduranceSets = 0
+
+        val monthlyAccumulators = HashMap<YearMonth, MonthlyAccumulator>()
 
         for (record in trainingRecords) {
             val localDate = LocalDate.parse(record.date.iso)
-            trainingDates.add(localDate)
+            val yearMonth = YearMonth.from(localDate)
+            val monthAcc = monthlyAccumulators.getOrPut(yearMonth) { MonthlyAccumulator() }
+            monthAcc.trainingDates.add(localDate)
 
-            val inSelectedMonth = YearMonth.from(localDate) == selectedYearMonth
-            val inSelectedWeek = !localDate.isBefore(weekStart) && !localDate.isAfter(weekEnd)
+            val inMuscleWindow = !localDate.isBefore(muscleWindowStart) && !localDate.isAfter(today)
+            val inRepRangeWindow = !localDate.isBefore(repRangeWindowStart) && !localDate.isAfter(today)
+            val weekStart = localDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            val inWeeklyWave = !weekStart.isBefore(waveStart) && !weekStart.isAfter(currentWeekStart)
 
-            if (inSelectedMonth || inSelectedWeek) {
-                for (exercise in record.exercises) {
-                    val resolved = resolveExercise(exercise.rawName, lookup) ?: continue
-                    if (inSelectedMonth) {
-                        monthlyVolumeKg += exercise.groups.sumOf { groupVolumeKg(it) }
-                    }
-                    if (inSelectedWeek) {
-                        val sets = exercise.groups.sumOf { effectiveSetCount(it) }
-                        if (sets > 0) {
-                            val category = AnalysisMuscleCategory.fromMuscleGroup(resolved.primaryMuscle)
-                            weeklyCategorySets[category] = (weeklyCategorySets[category] ?: 0) + sets
-                            when (resolved.primaryMuscle) {
-                                MuscleGroup.CHEST,
-                                MuscleGroup.SHOULDERS,
-                                MuscleGroup.TRICEPS,
-                                -> weeklyPushSets += sets
+            for (exercise in record.exercises) {
+                val resolved = resolveExercise(exercise.rawName, lookup) ?: continue
+                var exerciseSets = 0
+                var exerciseVolumeKg = 0.0
 
-                                MuscleGroup.BACK,
-                                MuscleGroup.BICEPS,
-                                -> weeklyPullSets += sets
+                for (group in exercise.groups) {
+                    val setsCount = effectiveSetCount(group)
+                    if (setsCount <= 0) continue
+                    exerciseSets += setsCount
+                    exerciseVolumeKg += groupVolumeKg(group)
 
-                                else -> Unit
+                    if (inRepRangeWindow) {
+                        when (val reps = group.reps) {
+                            is RepsSpec.Uniform -> {
+                                when {
+                                    reps.reps in 1..5 -> strengthSets += setsCount
+                                    reps.reps in 6..12 -> hypertrophySets += setsCount
+                                    reps.reps > 12 -> enduranceSets += setsCount
+                                }
+                            }
+                            is RepsSpec.PerSet -> {
+                                for (count in reps.counts) {
+                                    when {
+                                        count in 1..5 -> strengthSets += 1
+                                        count in 6..12 -> hypertrophySets += 1
+                                        count > 12 -> enduranceSets += 1
+                                    }
+                                }
                             }
                         }
+                    }
+                }
+
+                if (exerciseSets <= 0) continue
+
+                monthAcc.totalVolumeKg += exerciseVolumeKg
+                monthAcc.totalEffectiveSets += exerciseSets
+
+                if (inWeeklyWave) {
+                    weeklySetsByWeekStart[weekStart] = (weeklySetsByWeekStart[weekStart] ?: 0) + exerciseSets
+                }
+
+                val category = AnalysisMuscleCategory.fromMuscleGroup(resolved.primaryMuscle)
+                if (!localDate.isAfter(today)) {
+                    val previousLast = lastTrainedDateByCategory[category]
+                    if (previousLast == null || localDate.isAfter(previousLast)) {
+                        lastTrainedDateByCategory[category] = localDate
+                    }
+                }
+
+                if (inMuscleWindow) {
+                    recent7DayCategorySets[category] = (recent7DayCategorySets[category] ?: 0) + exerciseSets
+                    when (resolved.primaryMuscle) {
+                        MuscleGroup.CHEST,
+                        MuscleGroup.SHOULDERS,
+                        MuscleGroup.TRICEPS,
+                        -> recent7DayPushSets += exerciseSets
+
+                        MuscleGroup.BACK,
+                        MuscleGroup.BICEPS,
+                        -> recent7DayPullSets += exerciseSets
+
+                        else -> Unit
                     }
                 }
             }
         }
 
-        val weekDates = (0L..6L).map { weekStart.plusDays(it) }
-        val dayTrained = weekDates.map { it in trainingDates }
-        val weeklyRhythm = WeeklyRhythmStats(
-            weekStart = weekStart,
-            completedDays = dayTrained.count { it },
-            targetDays = weeklyGoalDays.coerceIn(MIN_WEEKLY_GOAL_DAYS, MAX_WEEKLY_GOAL_DAYS),
-            dayTrained = dayTrained,
-            todayIndex = weekDates.indexOf(today).takeIf { it >= 0 },
+        val timelines = buildExerciseTimelines(trainingRecords, lookup)
+
+        val coreLifts = computeCoreLifts(
+            timelines = timelines,
+            today = today,
+            pinnedCoreLiftKeys = pinnedCoreLiftKeys,
         )
 
-        val maxWeeklySets = weeklyCategorySets.values.maxOrNull() ?: 0
-        val weeklyMuscleSets = weeklyCategorySets.entries
-            .filter { it.value > 0 }
-            .sortedWith(
-                compareByDescending<Map.Entry<AnalysisMuscleCategory, Int>> { it.value }
-                    .thenBy { it.key.ordinal },
-            )
-            .map { (category, sets) ->
-                MuscleGroupSetStat(
+        val muscleStimulus = AnalysisMuscleCategory.CORE_FIVE
+            .map { category ->
+                val sets = recent7DayCategorySets[category] ?: 0
+                val lastDate = lastTrainedDateByCategory[category]
+                val daysSince = lastDate?.let {
+                    ChronoUnit.DAYS.between(it, today).toInt().coerceAtLeast(0)
+                }
+                val zone = when {
+                    sets < SWEET_SPOT_MIN_SETS -> MuscleVolumeZone.LOW
+                    sets <= SWEET_SPOT_MAX_SETS -> MuscleVolumeZone.SWEET_SPOT
+                    else -> MuscleVolumeZone.HIGH
+                }
+                val isOverdue = daysSince != null && daysSince >= NEGLECTED_DAYS_THRESHOLD
+                MuscleStimulusItem(
                     category = category,
                     effectiveSets = sets,
-                    ratio = if (maxWeeklySets > 0) {
-                        (sets.toFloat() / maxWeeklySets.toFloat()).coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    },
+                    daysSinceLastTrained = daysSince,
+                    zone = zone,
+                    isOverdue = isOverdue,
                 )
             }
+            .sortedWith(
+                compareByDescending<MuscleStimulusItem> { it.effectiveSets }
+                    .thenBy { AnalysisMuscleCategory.CORE_FIVE.indexOf(it.category) },
+            )
 
-        val pushPullBalance = computePushPullBalance(weeklyPushSets, weeklyPullSets)
+        val pushPullBalance = computePushPullBalance(recent7DayPushSets, recent7DayPullSets)
 
-        val timelines = buildExerciseTimelines(trainingRecords, lookup)
+        val weeklyLoadWave = computeWeeklyLoadWave(
+            currentWeekStart = currentWeekStart,
+            weeklySetsByWeekStart = weeklySetsByWeekStart,
+            targetSets = coercedTargetSets,
+        )
+
+        val coachDiagnosis = computeCoachDiagnosis(
+            coreLifts = coreLifts,
+            muscleStimulus = muscleStimulus,
+            pushPullBalance = pushPullBalance,
+            weeklyLoadWave = weeklyLoadWave,
+            today = today,
+        )
+
+        val repRangeProfile = computeRepRangeProfile(
+            strengthSets = strengthSets,
+            hypertrophySets = hypertrophySets,
+            enduranceSets = enduranceSets,
+        )
+
+        val prCountByMonth = HashMap<YearMonth, Int>()
+        for (timeline in timelines.values) {
+            val monthsWithBreakthrough = timeline.breakthroughs
+                .map { YearMonth.from(LocalDate.parse(it.date.iso)) }
+                .distinct()
+            for (ym in monthsWithBreakthrough) {
+                prCountByMonth[ym] = (prCountByMonth[ym] ?: 0) + 1
+            }
+        }
+
         val recentPrs = timelines.values
             .mapNotNull { timeline ->
                 timeline.breakthroughs
-                    .filter { YearMonth.from(LocalDate.parse(it.date.iso)) == selectedYearMonth }
+                    .filter { YearMonth.from(LocalDate.parse(it.date.iso)) == currentMonth }
                     .maxWithOrNull(
                         compareBy<PrBreakthroughItem> { it.date }
                             .thenBy { if (it.bestSet.axis == basisToAxis(timeline.dominantBasis)) 1 else 0 },
@@ -197,82 +290,63 @@ object AnalysisEngine {
                     .thenBy { it.exerciseName },
             )
 
-        val monthlyTrainingDays = trainingDates.count { YearMonth.from(it) == selectedYearMonth }
+        val monthlyArchive = monthlyAccumulators.entries
+            .map { (ym, acc) ->
+                MonthlyTonnageItem(
+                    yearMonth = ym,
+                    totalVolumeKg = acc.totalVolumeKg,
+                    trainingDays = acc.trainingDates.size,
+                    totalEffectiveSets = acc.totalEffectiveSets,
+                    prBreakthroughCount = prCountByMonth[ym] ?: 0,
+                )
+            }
+            .sortedByDescending { it.yearMonth }
 
-        return MonthlyOverviewStats(
-            yearMonth = selectedYearMonth,
-            totalVolumeKg = monthlyVolumeKg,
-            trainingDays = monthlyTrainingDays,
-            prBreakthroughCount = recentPrs.size,
-            weeklyRhythm = weeklyRhythm,
-            weeklyMuscleSets = weeklyMuscleSets,
-            pushPullBalance = pushPullBalance,
-            recentPrs = recentPrs,
+        val currentMonthTonnage = monthlyArchive.firstOrNull { it.yearMonth == currentMonth }
+            ?: MonthlyTonnageItem(
+                yearMonth = currentMonth,
+                totalVolumeKg = 0.0,
+                trainingDays = 0,
+                totalEffectiveSets = 0,
+                prBreakthroughCount = recentPrs.size,
+            )
+
+        val exerciseLibrary = buildExerciseLibraryStats(
+            timelines = timelines,
+            recentPrMonth = currentMonth,
+        )
+
+        return AnalysisDashboardStats(
+            diagnosis = DiagnosisTabStats(
+                coachDiagnosis = coachDiagnosis,
+                coreLifts = coreLifts,
+                muscleStimulus = muscleStimulus,
+                pushPullBalance = pushPullBalance,
+                weeklyLoadWave = weeklyLoadWave,
+            ),
+            profileArchive = ProfileArchiveTabStats(
+                repRangeProfile = repRangeProfile,
+                currentMonth = currentMonth,
+                recentPrs = recentPrs,
+                totalExerciseCount = exerciseLibrary.items.size,
+                currentMonthTonnage = currentMonthTonnage,
+                monthlyArchive = monthlyArchive,
+            ),
+            exerciseLibrary = exerciseLibrary,
         )
     }
 
     fun computeExerciseLibrary(
         records: List<ParsedDiaryRecord>,
         catalog: List<ExerciseDefinition>,
-        selectedYearMonth: YearMonth,
+        recentPrMonth: YearMonth = YearMonth.now(),
     ): ExerciseLibraryStats {
         val lookup = buildCatalogLookup(catalog)
         val trainingRecords = records
             .filter { isTrainingRecord(it) }
             .sortedBy { it.date }
-
         val timelines = buildExerciseTimelines(trainingRecords, lookup)
-
-        val items = timelines.values.mapNotNull { timeline ->
-            val lastSession = timeline.sessions.lastOrNull() ?: return@mapNotNull null
-            val dominantAxis = basisToAxis(timeline.dominantBasis)
-            val bestPr = selectBestPr(timeline.bestByAxis, dominantAxis)
-
-            val lastDayBest = selectDayBest(
-                dayAxes = timeline.dayBestByDate[lastSession.date].orEmpty(),
-                preferredAxis = dominantAxis,
-            )
-            val lastBasis = lastDayBest?.originalBasis
-                ?: lastSession.groups.firstOrNull()?.let { loadToBasis(it.load) }
-                ?: timeline.resolved.defaultBasis
-            val lastDisplayWeightKg = lastDayBest?.displayWeightKg
-            val lastSetsSummary = formatSetsSummary(lastSession.groups)
-
-            val isRecentPr = timeline.breakthroughs.any {
-                YearMonth.from(LocalDate.parse(it.date.iso)) == selectedYearMonth
-            }
-
-            ExerciseLibraryItem(
-                exerciseKey = timeline.resolved.exerciseKey,
-                exerciseId = timeline.resolved.exerciseId,
-                name = timeline.resolved.name,
-                aliases = timeline.resolved.aliases,
-                primaryMuscle = timeline.resolved.primaryMuscle,
-                category = AnalysisMuscleCategory.fromMuscleGroup(timeline.resolved.primaryMuscle),
-                lastDate = lastSession.date,
-                lastBasis = lastBasis,
-                lastDisplayWeightKg = lastDisplayWeightKg,
-                lastSetsSummary = lastSetsSummary,
-                bestPr = bestPr,
-                isRecentPr = isRecentPr,
-            )
-        }.sortedWith(
-            compareByDescending<ExerciseLibraryItem> { it.lastDate }
-                .thenBy { it.name },
-        )
-
-        val presentMuscles = items.mapNotNull { it.primaryMuscle }.distinct().sortedBy { it.ordinal }
-        val hasUnclassified = items.any { it.primaryMuscle == null }
-        val availableMuscles: List<MuscleGroup?> = if (hasUnclassified) {
-            presentMuscles + null
-        } else {
-            presentMuscles
-        }
-
-        return ExerciseLibraryStats(
-            availableMuscles = availableMuscles,
-            items = items,
-        )
+        return buildExerciseLibraryStats(timelines, recentPrMonth)
     }
 
     fun computeExerciseHistory(
@@ -368,6 +442,296 @@ object AnalysisEngine {
         )
     }
 
+    private fun computeCoreLifts(
+        timelines: Map<String, ExerciseTimeline>,
+        today: LocalDate,
+        pinnedCoreLiftKeys: List<String>,
+    ): List<CoreLiftTrendCard> {
+        val windowStart = today.minusDays(CORE_LIFT_WINDOW_DAYS - 1)
+
+        data class EligibleLift(
+            val timeline: ExerciseTimeline,
+            val points: List<CoreLiftPoint>,
+            val recentSets: Int,
+            val lastDate: LocalDate,
+            val pinnedRank: Int,
+            val priorityRank: Int,
+        )
+
+        val pinnedIndex = pinnedCoreLiftKeys.withIndex().associate { it.value to it.index }
+        val priorityIndex = PRIORITY_CORE_LIFT_IDS.withIndex().associate { it.value to it.index }
+
+        val eligible = timelines.values.mapNotNull { timeline ->
+            if (timeline.dominantBasis != WeightBasis.TOTAL && timeline.dominantBasis != WeightBasis.PER_SIDE) {
+                return@mapNotNull null
+            }
+            val dominantAxis = basisToAxis(timeline.dominantBasis)
+            val points = ArrayList<CoreLiftPoint>()
+            var recentSets = 0
+            var lastDate: LocalDate? = null
+
+            for (session in timeline.sessions) {
+                if (session.localDate.isBefore(windowStart) || session.localDate.isAfter(today)) continue
+                val dayBest = timeline.dayBestByDate[session.date]?.get(dominantAxis)
+                val e1rm = dayBest?.estimated1RmKg ?: continue
+                points.add(CoreLiftPoint(date = session.date, estimated1RmKg = e1rm))
+                recentSets += session.effectiveSets
+                lastDate = session.localDate
+            }
+
+            if (points.isEmpty() || lastDate == null) return@mapNotNull null
+
+            val pinnedRank = pinnedIndex[timeline.resolved.exerciseKey] ?: Int.MAX_VALUE
+            val priorityRank = timeline.resolved.exerciseId?.value?.let { priorityIndex[it] } ?: Int.MAX_VALUE
+
+            EligibleLift(
+                timeline = timeline,
+                points = points,
+                recentSets = recentSets,
+                lastDate = lastDate,
+                pinnedRank = pinnedRank,
+                priorityRank = priorityRank,
+            )
+        }
+
+        return eligible
+            .sortedWith(
+                compareBy<EligibleLift> { it.pinnedRank }
+                    .thenBy { it.priorityRank }
+                    .thenByDescending { it.points.size }
+                    .thenByDescending { it.recentSets }
+                    .thenByDescending { it.lastDate }
+                    .thenBy { it.timeline.resolved.name },
+            )
+            .take(CORE_LIFT_MAX_COUNT)
+            .map { lift ->
+                val latest = lift.points.last().estimated1RmKg
+                val deltaPercent = if (lift.points.size >= 2) {
+                    val first = lift.points.first().estimated1RmKg
+                    if (first > WEIGHT_EPSILON) ((latest - first) / first) * 100.0 else null
+                } else {
+                    null
+                }
+                val direction = when {
+                    deltaPercent == null -> LiftTrendDirection.FLAT
+                    deltaPercent >= TREND_FLAT_THRESHOLD_PERCENT -> LiftTrendDirection.UP
+                    deltaPercent <= -TREND_FLAT_THRESHOLD_PERCENT -> LiftTrendDirection.DOWN
+                    else -> LiftTrendDirection.FLAT
+                }
+                CoreLiftTrendCard(
+                    exerciseKey = lift.timeline.resolved.exerciseKey,
+                    exerciseId = lift.timeline.resolved.exerciseId,
+                    name = lift.timeline.resolved.name,
+                    latestEstimated1RmKg = latest,
+                    deltaPercent = deltaPercent,
+                    trendDirection = direction,
+                    points = lift.points,
+                )
+            }
+    }
+
+    private fun computeWeeklyLoadWave(
+        currentWeekStart: LocalDate,
+        weeklySetsByWeekStart: Map<LocalDate, Int>,
+        targetSets: Int,
+    ): WeeklyLoadWaveStats {
+        val weeks = (WEEKLY_WAVE_COUNT - 1 downTo 0).map { offset ->
+            val start = currentWeekStart.minusWeeks(offset.toLong())
+            val sets = weeklySetsByWeekStart[start] ?: 0
+            WeeklyLoadBar(
+                weekStart = start,
+                effectiveSets = sets,
+                isCurrentWeek = offset == 0,
+                meetsTarget = sets >= targetSets,
+            )
+        }
+
+        var streak = 0
+        val startIndex = if (weeks.last().meetsTarget) weeks.lastIndex else weeks.lastIndex - 1
+        for (i in startIndex downTo 0) {
+            if (weeks[i].meetsTarget) {
+                streak += 1
+            } else {
+                break
+            }
+        }
+
+        return WeeklyLoadWaveStats(
+            targetSets = targetSets,
+            consecutiveTargetWeeks = streak,
+            weeks = weeks,
+        )
+    }
+
+    private fun computeCoachDiagnosis(
+        coreLifts: List<CoreLiftTrendCard>,
+        muscleStimulus: List<MuscleStimulusItem>,
+        pushPullBalance: PushPullBalance,
+        weeklyLoadWave: WeeklyLoadWaveStats,
+        today: LocalDate,
+    ): CoachDiagnosis {
+        val totalRecent7DaySets = muscleStimulus.sumOf { it.effectiveSets }
+        if (totalRecent7DaySets == 0 && coreLifts.isEmpty()) {
+            return CoachDiagnosis(
+                headline = CoachHeadline.NO_RECENT_DATA,
+                advice = null,
+            )
+        }
+
+        val upCount = coreLifts.count { it.trendDirection == LiftTrendDirection.UP }
+        val downCount = coreLifts.count { it.trendDirection == LiftTrendDirection.DOWN }
+        val currentWeek = weeklyLoadWave.weeks.lastOrNull()
+        val currentWeekSets = currentWeek?.effectiveSets ?: 0
+        val dayOfWeekIndex = today.dayOfWeek.value
+        val expectedSetsByToday = (weeklyLoadWave.targetSets * dayOfWeekIndex) / 7.0
+        val weeklyOnTrack = currentWeek?.meetsTarget == true ||
+            weeklyLoadWave.consecutiveTargetWeeks >= 2 ||
+            currentWeekSets >= expectedSetsByToday * 0.85
+
+        val headline = when {
+            weeklyOnTrack && upCount >= 2 && downCount == 0 -> CoachHeadline.PROGRESSION_STRONG
+            upCount >= 2 && downCount == 0 -> CoachHeadline.LIFT_TRENDING_UP
+            weeklyOnTrack -> CoachHeadline.WEEKLY_VOLUME_ON_TRACK
+            dayOfWeekIndex >= 4 && currentWeekSets < expectedSetsByToday * 0.6 -> CoachHeadline.VOLUME_LOW
+            else -> CoachHeadline.STEADY
+        }
+
+        val neglectedMuscle = muscleStimulus
+            .filter { it.isOverdue || (it.effectiveSets == 0 && it.daysSinceLastTrained != null) }
+            .maxWithOrNull(
+                compareBy<MuscleStimulusItem> { it.daysSinceLastTrained ?: -1 }
+                    .thenBy { -it.effectiveSets },
+            )
+
+        val advice: CoachActionAdvice? = when {
+            neglectedMuscle != null -> CoachActionAdvice.NeglectedMuscle(
+                category = neglectedMuscle.category,
+                daysSinceLastTrained = neglectedMuscle.daysSinceLastTrained,
+            )
+            pushPullBalance == PushPullBalance.PUSH_HEAVY || pushPullBalance == PushPullBalance.PULL_HEAVY -> {
+                CoachActionAdvice.PushPullImbalance(balance = pushPullBalance)
+            }
+            else -> {
+                val lowestBelowSweetSpot = muscleStimulus
+                    .filter { it.zone == MuscleVolumeZone.LOW }
+                    .minWithOrNull(
+                        compareBy<MuscleStimulusItem> { it.effectiveSets }
+                            .thenBy { AnalysisMuscleCategory.CORE_FIVE.indexOf(it.category) },
+                    )
+                lowestBelowSweetSpot?.let {
+                    CoachActionAdvice.BelowSweetSpot(
+                        category = it.category,
+                        effectiveSets = it.effectiveSets,
+                    )
+                }
+            }
+        }
+
+        return CoachDiagnosis(
+            headline = headline,
+            advice = advice,
+        )
+    }
+
+    private fun computeRepRangeProfile(
+        strengthSets: Int,
+        hypertrophySets: Int,
+        enduranceSets: Int,
+    ): RepRangeProfileStats {
+        val total = strengthSets + hypertrophySets + enduranceSets
+        if (total <= 0) {
+            return RepRangeProfileStats(
+                totalSets = 0,
+                strengthSets = 0,
+                hypertrophySets = 0,
+                enduranceSets = 0,
+                strengthPercent = 0,
+                hypertrophyPercent = 0,
+                endurancePercent = 0,
+            )
+        }
+
+        val rawPercents = doubleArrayOf(
+            strengthSets * 100.0 / total,
+            hypertrophySets * 100.0 / total,
+            enduranceSets * 100.0 / total,
+        )
+        val floored = IntArray(3) { floor(rawPercents[it]).toInt() }
+        var remainder = 100 - floored.sum()
+        val order = (0..2).sortedByDescending { rawPercents[it] - floored[it] }
+        for (idx in order) {
+            if (remainder <= 0) break
+            floored[idx] += 1
+            remainder -= 1
+        }
+
+        return RepRangeProfileStats(
+            totalSets = total,
+            strengthSets = strengthSets,
+            hypertrophySets = hypertrophySets,
+            enduranceSets = enduranceSets,
+            strengthPercent = floored[0],
+            hypertrophyPercent = floored[1],
+            endurancePercent = floored[2],
+        )
+    }
+
+    private fun buildExerciseLibraryStats(
+        timelines: Map<String, ExerciseTimeline>,
+        recentPrMonth: YearMonth,
+    ): ExerciseLibraryStats {
+        val items = timelines.values.mapNotNull { timeline ->
+            val lastSession = timeline.sessions.lastOrNull() ?: return@mapNotNull null
+            val dominantAxis = basisToAxis(timeline.dominantBasis)
+            val bestPr = selectBestPr(timeline.bestByAxis, dominantAxis)
+
+            val lastDayBest = selectDayBest(
+                dayAxes = timeline.dayBestByDate[lastSession.date].orEmpty(),
+                preferredAxis = dominantAxis,
+            )
+            val lastBasis = lastDayBest?.originalBasis
+                ?: lastSession.groups.firstOrNull()?.let { loadToBasis(it.load) }
+                ?: timeline.resolved.defaultBasis
+            val lastDisplayWeightKg = lastDayBest?.displayWeightKg
+            val lastSetsSummary = buildSetsSummary(lastSession.groups)
+
+            val isRecentPr = timeline.breakthroughs.any {
+                YearMonth.from(LocalDate.parse(it.date.iso)) == recentPrMonth
+            }
+
+            ExerciseLibraryItem(
+                exerciseKey = timeline.resolved.exerciseKey,
+                exerciseId = timeline.resolved.exerciseId,
+                name = timeline.resolved.name,
+                aliases = timeline.resolved.aliases,
+                primaryMuscle = timeline.resolved.primaryMuscle,
+                category = AnalysisMuscleCategory.fromMuscleGroup(timeline.resolved.primaryMuscle),
+                lastDate = lastSession.date,
+                lastBasis = lastBasis,
+                lastDisplayWeightKg = lastDisplayWeightKg,
+                lastSetsSummary = lastSetsSummary,
+                bestPr = bestPr,
+                isRecentPr = isRecentPr,
+            )
+        }.sortedWith(
+            compareByDescending<ExerciseLibraryItem> { it.lastDate }
+                .thenBy { it.name },
+        )
+
+        val presentMuscles = items.mapNotNull { it.primaryMuscle }.distinct().sortedBy { it.ordinal }
+        val hasUnclassified = items.any { it.primaryMuscle == null }
+        val availableMuscles: List<MuscleGroup?> = if (hasUnclassified) {
+            presentMuscles + null
+        } else {
+            presentMuscles
+        }
+
+        return ExerciseLibraryStats(
+            availableMuscles = availableMuscles,
+            items = items,
+        )
+    }
+
     private fun buildCatalogLookup(catalog: List<ExerciseDefinition>): Map<String, ExerciseDefinition> {
         val map = LinkedHashMap<String, ExerciseDefinition>(catalog.size * 2)
         for (def in catalog) {
@@ -454,6 +818,7 @@ object AnalysisEngine {
                 val record = recordMetaByDate[date]
                 val localDate = LocalDate.parse(date.iso)
                 val volumeKg = groups.sumOf { groupVolumeKg(it) }
+                val effectiveSets = groups.sumOf { effectiveSetCount(it) }
 
                 sessions.add(
                     ExerciseSession(
@@ -463,6 +828,7 @@ object AnalysisEngine {
                         note = record?.note.orEmpty(),
                         groups = groups,
                         volumeKg = volumeKg,
+                        effectiveSets = effectiveSets,
                     ),
                 )
 
@@ -698,14 +1064,14 @@ object AnalysisEngine {
         WeightBasis.ASSISTED -> PrAxis.ASSISTED
     }
 
-    private fun formatSetsSummary(groups: List<SetGroup>): String {
+    private fun buildSetsSummary(groups: List<SetGroup>): SetsSummary {
         val activeGroups = groups.filter { effectiveSetCount(it) > 0 }
-        if (activeGroups.isEmpty()) return ""
+        if (activeGroups.isEmpty()) return SetsSummary.Empty
         if (activeGroups.size == 1) {
             val single = activeGroups.first()
             return when (val reps = single.reps) {
-                is RepsSpec.Uniform -> "${effectiveSetCount(single)}×${reps.reps}"
-                is RepsSpec.PerSet -> reps.counts.joinToString("/")
+                is RepsSpec.Uniform -> SetsSummary.Uniform(effectiveSetCount(single), reps.reps)
+                is RepsSpec.PerSet -> SetsSummary.PerSet(reps.counts)
             }
         }
         val uniformReps = activeGroups.mapNotNull { group ->
@@ -713,8 +1079,8 @@ object AnalysisEngine {
         }
         val totalSets = activeGroups.sumOf { effectiveSetCount(it) }
         if (uniformReps.size == activeGroups.size && uniformReps.distinct().size == 1) {
-            return "${totalSets}×${uniformReps.first()}"
+            return SetsSummary.Uniform(totalSets, uniformReps.first())
         }
-        return "${totalSets}组"
+        return SetsSummary.MixedTotal(totalSets)
     }
 }

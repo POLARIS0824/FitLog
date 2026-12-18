@@ -20,6 +20,14 @@ enum class AnalysisMuscleCategory {
     ;
 
     companion object {
+        val CORE_FIVE: List<AnalysisMuscleCategory> = listOf(
+            BACK,
+            CHEST,
+            SHOULDERS,
+            ARMS,
+            LEGS,
+        )
+
         fun fromMuscleGroup(muscle: MuscleGroup?): AnalysisMuscleCategory = when (muscle) {
             MuscleGroup.BACK -> BACK
             MuscleGroup.CHEST -> CHEST
@@ -47,6 +55,13 @@ enum class PushPullBalance {
     INSUFFICIENT_DATA,
 }
 
+sealed interface SetsSummary {
+    data object Empty : SetsSummary
+    data class Uniform(val sets: Int, val reps: Int) : SetsSummary
+    data class PerSet(val counts: List<Int>) : SetsSummary
+    data class MixedTotal(val totalSets: Int) : SetsSummary
+}
+
 data class BestSetPerformance(
     val date: DiaryDate,
     val axis: PrAxis,
@@ -54,20 +69,6 @@ data class BestSetPerformance(
     val displayWeightKg: Double?,
     val reps: Int,
     val estimated1RmKg: Double?,
-)
-
-data class WeeklyRhythmStats(
-    val weekStart: LocalDate,
-    val completedDays: Int,
-    val targetDays: Int,
-    val dayTrained: List<Boolean>,
-    val todayIndex: Int?,
-)
-
-data class MuscleGroupSetStat(
-    val category: AnalysisMuscleCategory,
-    val effectiveSets: Int,
-    val ratio: Float,
 )
 
 data class PrBreakthroughItem(
@@ -78,15 +79,123 @@ data class PrBreakthroughItem(
     val bestSet: BestSetPerformance,
 )
 
-data class MonthlyOverviewStats(
+enum class CoachHeadline {
+    NO_RECENT_DATA,
+    PROGRESSION_STRONG,
+    LIFT_TRENDING_UP,
+    WEEKLY_VOLUME_ON_TRACK,
+    VOLUME_LOW,
+    STEADY,
+}
+
+sealed interface CoachActionAdvice {
+    data class NeglectedMuscle(
+        val category: AnalysisMuscleCategory,
+        val daysSinceLastTrained: Int?,
+    ) : CoachActionAdvice
+
+    data class PushPullImbalance(
+        val balance: PushPullBalance,
+    ) : CoachActionAdvice
+
+    data class BelowSweetSpot(
+        val category: AnalysisMuscleCategory,
+        val effectiveSets: Int,
+    ) : CoachActionAdvice
+}
+
+data class CoachDiagnosis(
+    val headline: CoachHeadline,
+    val advice: CoachActionAdvice?,
+)
+
+enum class LiftTrendDirection {
+    UP,
+    DOWN,
+    FLAT,
+}
+
+data class CoreLiftPoint(
+    val date: DiaryDate,
+    val estimated1RmKg: Double,
+)
+
+data class CoreLiftTrendCard(
+    val exerciseKey: String,
+    val exerciseId: ExerciseId?,
+    val name: String,
+    val latestEstimated1RmKg: Double,
+    val deltaPercent: Double?,
+    val trendDirection: LiftTrendDirection,
+    val points: List<CoreLiftPoint>,
+)
+
+enum class MuscleVolumeZone {
+    LOW,
+    SWEET_SPOT,
+    HIGH,
+}
+
+data class MuscleStimulusItem(
+    val category: AnalysisMuscleCategory,
+    val effectiveSets: Int,
+    val daysSinceLastTrained: Int?,
+    val zone: MuscleVolumeZone,
+    val isOverdue: Boolean,
+)
+
+data class WeeklyLoadBar(
+    val weekStart: LocalDate,
+    val effectiveSets: Int,
+    val isCurrentWeek: Boolean,
+    val meetsTarget: Boolean,
+)
+
+data class WeeklyLoadWaveStats(
+    val targetSets: Int,
+    val consecutiveTargetWeeks: Int,
+    val weeks: List<WeeklyLoadBar>,
+)
+
+data class DiagnosisTabStats(
+    val coachDiagnosis: CoachDiagnosis,
+    val coreLifts: List<CoreLiftTrendCard>,
+    val muscleStimulus: List<MuscleStimulusItem>,
+    val pushPullBalance: PushPullBalance,
+    val weeklyLoadWave: WeeklyLoadWaveStats,
+)
+
+data class RepRangeProfileStats(
+    val totalSets: Int,
+    val strengthSets: Int,
+    val hypertrophySets: Int,
+    val enduranceSets: Int,
+    val strengthPercent: Int,
+    val hypertrophyPercent: Int,
+    val endurancePercent: Int,
+)
+
+data class MonthlyTonnageItem(
     val yearMonth: YearMonth,
     val totalVolumeKg: Double,
     val trainingDays: Int,
+    val totalEffectiveSets: Int,
     val prBreakthroughCount: Int,
-    val weeklyRhythm: WeeklyRhythmStats,
-    val weeklyMuscleSets: List<MuscleGroupSetStat>,
-    val pushPullBalance: PushPullBalance,
+)
+
+data class ProfileArchiveTabStats(
+    val repRangeProfile: RepRangeProfileStats,
+    val currentMonth: YearMonth,
     val recentPrs: List<PrBreakthroughItem>,
+    val totalExerciseCount: Int,
+    val currentMonthTonnage: MonthlyTonnageItem,
+    val monthlyArchive: List<MonthlyTonnageItem>,
+)
+
+data class AnalysisDashboardStats(
+    val diagnosis: DiagnosisTabStats,
+    val profileArchive: ProfileArchiveTabStats,
+    val exerciseLibrary: ExerciseLibraryStats,
 )
 
 data class ExerciseLibraryItem(
@@ -99,7 +208,7 @@ data class ExerciseLibraryItem(
     val lastDate: DiaryDate,
     val lastBasis: WeightBasis,
     val lastDisplayWeightKg: Double?,
-    val lastSetsSummary: String,
+    val lastSetsSummary: SetsSummary,
     val bestPr: BestSetPerformance?,
     val isRecentPr: Boolean,
 )
