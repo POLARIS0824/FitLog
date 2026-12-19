@@ -117,7 +117,10 @@ class TemplateListViewModel(
             TemplateListAction.ToggleReordering -> toggleReordering()
             is TemplateListAction.MoveTemplate -> moveTemplate(action.fromIndex, action.toIndex)
             TemplateListAction.CommitReorder -> commitReorder()
-            TemplateListAction.OpenCreateSheet -> openCreateSheet()
+            TemplateListAction.OpenCreateSheet -> {
+                if (reorderDirty) commitReorder()
+                openCreateSheet()
+            }
             TemplateListAction.DismissOverlay -> {
                 overlayGeneration++
                 _uiState.update {
@@ -134,6 +137,7 @@ class TemplateListViewModel(
             is TemplateListAction.UpdateExerciseSearchQuery -> updateExerciseSearchQuery(action.query)
             is TemplateListAction.SelectExerciseFilter -> selectExerciseFilter(action.filter)
             TemplateListAction.OpenCreateExerciseSheet -> {
+                if (reorderDirty) commitReorder()
                 overlayGeneration++
                 _uiState.update {
                     it.copy(
@@ -144,6 +148,7 @@ class TemplateListViewModel(
             }
             is TemplateListAction.CreateExercise -> createExercise(action.name)
             is TemplateListAction.OpenExerciseDetail -> {
+                if (reorderDirty) commitReorder()
                 overlayGeneration++
                 _uiState.update {
                     it.copy(
@@ -940,6 +945,7 @@ class TemplateListViewModel(
     }
 
     private fun scanUnmatchedVaultItems(openOverlay: Boolean) {
+        if (_uiState.value.isLoading) return
         val store = diaryFileStore ?: return
         val vault = currentVault() ?: return
         unmatchedScanJob?.cancel()

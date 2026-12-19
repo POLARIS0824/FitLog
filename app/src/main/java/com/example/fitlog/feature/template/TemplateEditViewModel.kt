@@ -90,15 +90,21 @@ class TemplateEditViewModel(
             TemplateEditAction.ToggleReordering -> toggleReordering()
             is TemplateEditAction.MoveExercise -> moveExercise(action.fromIndex, action.toIndex)
             TemplateEditAction.CommitReorder -> commitReorder()
-            TemplateEditAction.OpenRenameSheet -> _uiState.update {
-                it.copy(
-                    isReordering = false,
-                    overlay = TemplateEditOverlay.RenameTemplate(),
-                    searchQuery = "",
-                    filteredExercises = filterExercises(it.availableExercises, it.template, ""),
-                )
+            TemplateEditAction.OpenRenameSheet -> {
+                if (reorderDirty) commitReorder()
+                _uiState.update {
+                    it.copy(
+                        isReordering = false,
+                        overlay = TemplateEditOverlay.RenameTemplate(),
+                        searchQuery = "",
+                        filteredExercises = filterExercises(it.availableExercises, it.template, ""),
+                    )
+                }
             }
-            TemplateEditAction.OpenAddExerciseSheet -> openAddExerciseSheet()
+            TemplateEditAction.OpenAddExerciseSheet -> {
+                if (reorderDirty) commitReorder()
+                openAddExerciseSheet()
+            }
             TemplateEditAction.DismissOverlay -> _uiState.update {
                 it.copy(
                     overlay = TemplateEditOverlay.None,
