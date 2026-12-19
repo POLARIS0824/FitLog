@@ -7,10 +7,13 @@ import com.example.fitlog.core.model.ExerciseDefinition
 import com.example.fitlog.core.model.ExerciseEntry
 import com.example.fitlog.core.model.Vault
 import com.example.fitlog.core.vault.DiaryFileStore
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -62,13 +65,18 @@ internal class TodayDraftSyncCoordinator(
     private var saveJob: Job? = null
     private var refreshJob: Job? = null
     private val writeMutex = Mutex()
+    private val sessionToken = AtomicLong(0L)
     @Volatile
     private var lastSavedMarkdown: String? = null
+    @Volatile
+    private var hasUnsavedDraft: Boolean = false
 
     fun reset() {
+        sessionToken.incrementAndGet()
         refreshJob?.cancel()
         saveJob?.cancel()
         lastSavedMarkdown = null
+        hasUnsavedDraft = false
     }
 
     fun cancelRefresh() {
@@ -76,13 +84,39 @@ internal class TodayDraftSyncCoordinator(
     }
 
     fun markLoaded(raw: String?) {
+        sessionToken.incrementAndGet()
         lastSavedMarkdown = raw
+        hasUnsavedDraft = false
     }
 
     fun hasPendingSave(): Boolean = saveJob?.isActive == true
 
     suspend fun awaitPendingSave() {
         saveJob?.join()
+    }
+
+    fun flushDetachedIfPending(
+        vault: Vault,
+        draft: DiaryDraft,
+    ) {
+        if (!hasUnsavedDraft && !hasPendingSave()) return
+        hasUnsavedDraft = false
+        saveJob?.cancel()
+        val expected = lastSavedMarkdown
+        detachedFlushScope.launch {
+            writeMutex.withLock {
+                withContext(NonCancellable) {
+                    runCatching {
+                        diaryFileStore.saveOrClearDraftChecked(
+                            vault = vault,
+                            draft = draft,
+                            expectedExistingContent = expected,
+                            forceOverwrite = false,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun scheduleSave(
@@ -95,10 +129,13 @@ internal class TodayDraftSyncCoordinator(
         onConflict: () -> Unit = {},
         onError: (Throwable) -> Unit,
     ) {
+        val token = sessionToken.get()
+        hasUnsavedDraft = true
         saveJob?.cancel()
         saveJob = scope.launch {
             if (debounceMs > 0L) delay(debounceMs)
             writeMutex.withLock {
+                if (token != sessionToken.get()) return@withLock
                 withContext(NonCancellable) {
                     try {
                         val result = diaryFileStore.saveOrClearDraftChecked(
@@ -107,25 +144,33 @@ internal class TodayDraftSyncCoordinator(
                             expectedExistingContent = lastSavedMarkdown,
                             forceOverwrite = forceOverwrite,
                             onBeforeEmit = { saved ->
-                                if (saved.conflictExternalContent == null) {
+                                if (token == sessionToken.get() && saved.conflictExternalContent == null) {
                                     lastSavedMarkdown = saved.content
                                 }
                             },
                         )
+                        if (token == sessionToken.get()) {
+                            hasUnsavedDraft = false
+                        }
+                        if (token != sessionToken.get()) return@withContext
                         if (result.conflictExternalContent != null) {
                             onConflict()
                         } else if (result.mergedExternalChange && result.content != null) {
+                            val catalog = resolveCatalog()
+                            if (token != sessionToken.get()) return@withContext
                             val hydrated = DiaryMarkdownParser.parse(
                                 draft.date,
                                 result.content,
-                                resolveCatalog(),
+                                catalog,
                             )
                             onMerged(hydrated)
                         }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        onError(e)
+                        if (token == sessionToken.get()) {
+                            onError(e)
+                        }
                     }
                 }
             }
@@ -190,9 +235,16 @@ internal class TodayDraftSyncCoordinator(
         val diskRaw = runCatching { diaryFileStore.readRaw(vault, date) }
             .onFailure { if (it is CancellationException) throw it }
             .getOrNull()
-        if (diskRaw == null || diskRaw == lastSavedMarkdown) return null
-        val hydrated = DiaryMarkdownParser.parse(date, diskRaw, catalog)
+        if (diskRaw.orEmpty() == lastSavedMarkdown.orEmpty()) return null
         lastSavedMarkdown = diskRaw
-        return hydrated
+        return if (diskRaw != null) {
+            DiaryMarkdownParser.parse(date, diskRaw, catalog)
+        } else {
+            DiaryDraft(date = date)
+        }
+    }
+
+    companion object {
+        private val detachedFlushScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }

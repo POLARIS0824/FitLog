@@ -978,11 +978,37 @@ class TodayViewModel(
                 .getOrDefault(ExerciseCatalogStore.DEFAULT_EXERCISES)
         }
 
+    override fun onCleared() {
+        val state = _uiState.value
+        val vault = currentVault()
+        if (state.hasLoaded && vault != null) {
+            syncCoordinator.flushDetachedIfPending(vault, state.draft)
+        }
+        super.onCleared()
+    }
+
     private fun applyHydratedDraft(hydrated: DiaryDraft) {
         _uiState.update { state ->
+            val usedOldIds = HashSet<String>()
+            val stabilizedExercises = hydrated.exercises.mapIndexed { index, incoming ->
+                val matched = state.draft.exercises.firstOrNull { old ->
+                    old.localId !in usedOldIds &&
+                        ((incoming.sourceLineIndex != null && old.sourceLineIndex == incoming.sourceLineIndex) ||
+                            (old.exerciseId == incoming.exerciseId && state.draft.exercises.getOrNull(index)?.localId == old.localId))
+                } ?: state.draft.exercises.firstOrNull { old ->
+                    old.localId !in usedOldIds && old.exerciseId == incoming.exerciseId
+                }
+                if (matched != null) {
+                    usedOldIds += matched.localId
+                    incoming.copy(localId = matched.localId)
+                } else {
+                    incoming
+                }
+            }
+            val stabilizedDraft = hydrated.copy(exercises = stabilizedExercises)
             val currentEditor = state.activeEditor
             val activeEntry = currentEditor?.let { editor ->
-                hydrated.exercises.firstOrNull { it.localId == editor.exerciseId }
+                stabilizedDraft.exercises.firstOrNull { it.localId == editor.exerciseId }
             }
             val nextEditor = if (
                 currentEditor != null &&
@@ -993,7 +1019,7 @@ class TodayViewModel(
                 state.quickEditor
             }
             state.copy(
-                draft = hydrated,
+                draft = stabilizedDraft,
                 quickEditor = nextEditor,
                 pendingDeletion = null,
                 hasExternalConflict = false,
