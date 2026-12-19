@@ -401,14 +401,32 @@ class ExerciseCatalogStore {
             lastModified = file.lastModified(),
             sizeBytes = file.length(),
         )
+        runCatching {
+            writeTextAtomically(backupFile(file), json.encodeToString(listSerializer, items))
+        }
     }
 
     private fun decodeOrNull(file: File): List<ExerciseDefinition>? {
         if (!file.isFile) return null
-        val raw = file.readText(Charsets.UTF_8)
-        if (raw.isBlank()) return null
-        return json.decodeFromString(listSerializer, raw)
+        val decoded = runCatching {
+            val raw = file.readText(Charsets.UTF_8)
+            if (raw.isBlank()) null else json.decodeFromString(listSerializer, raw)
+        }.getOrNull()
+        if (decoded != null) return decoded
+        val backup = backupFile(file)
+        if (!backup.isFile) return null
+        val recovered = runCatching {
+            val raw = backup.readText(Charsets.UTF_8)
+            if (raw.isBlank()) null else json.decodeFromString(listSerializer, raw)
+        }.getOrNull() ?: return null
+        runCatching {
+            writeTextAtomically(file, json.encodeToString(listSerializer, recovered))
+        }
+        return recovered
     }
+
+    private fun backupFile(file: File): File =
+        File(file.parentFile, "${file.name}.bak")
 
     private fun catalogFile(vault: Vault): File =
         File(File(vault.rootPath, METADATA_DIR), EXERCISES_FILE_NAME)

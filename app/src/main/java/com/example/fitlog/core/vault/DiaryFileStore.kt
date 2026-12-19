@@ -12,6 +12,7 @@ import com.example.fitlog.core.model.Vault
 import com.example.fitlog.core.model.normalizeLookupKey
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.nio.file.NoSuchFileException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +78,11 @@ class DiaryFileStore {
             .filter { it.isFile && it.length() > 0L }
             .mapNotNull { file ->
                 val date = DiaryDate.fromFileName(file.name) ?: return@mapNotNull null
-                val raw = file.readText(Charsets.UTF_8)
+                val raw = try {
+                    file.readText(Charsets.UTF_8)
+                } catch (_: IOException) {
+                    return@mapNotNull null
+                }
                 if (raw.isBlank()) return@mapNotNull null
                 DiaryFileEntry(
                     date = date,
@@ -267,8 +272,16 @@ class DiaryFileStore {
         val result = VaultWriteCoordinator.write(vault) {
             val file = diaryFile(vault, draft.date)
             val existing = if (file.isFile) file.readText(Charsets.UTF_8) else null
-            val hasExternalChange = existing != null && existing != expectedExistingContent
-            if (hasExternalChange) {
+            val externalDeleted = existing == null && expectedExistingContent != null
+            val hasExternalChange = (existing != null && existing != expectedExistingContent) || externalDeleted
+            if (externalDeleted && !forceOverwrite) {
+                DiarySaveResult(
+                    file = file,
+                    content = expectedExistingContent,
+                    mergedExternalChange = false,
+                    conflictExternalContent = "",
+                )
+            } else if (hasExternalChange && existing != null) {
                 val diskDraft = DiaryMarkdownParser.parse(draft.date, existing)
                 val hasManagedConflict = if (forceOverwrite) {
                     false
@@ -290,29 +303,57 @@ class DiaryFileStore {
                         exercises = rebaseExerciseSourceLines(draft.exercises, diskDraft.exercises),
                         extraTags = diskDraft.extraTags,
                         extraFrontmatterLines = diskDraft.extraFrontmatterLines,
-                        preservedExternalLines = diskDraft.preservedExternalLines,
-                        sourceMarkdown = existing,
+                        preservedExternalLines = if (forceOverwrite && draft.isEffectivelyEmpty) {
+                            emptyList()
+                        } else {
+                            diskDraft.preservedExternalLines
+                        },
+                        sourceMarkdown = if (forceOverwrite && draft.isEffectivelyEmpty) {
+                            null
+                        } else {
+                            existing
+                        },
                     )
-                    val patched = DiaryMarkdownFormatter.patchIntoExisting(existing, rebasedDraft)
-                    val finalContent = if (patched.isNotBlank() && patched != existing) {
-                        changed = true
-                        writeTextAtomically(file, patched)
-                        patched
+                    val patched = if (forceOverwrite && draft.isEffectivelyEmpty) {
+                        ""
                     } else {
-                        existing
+                        DiaryMarkdownFormatter.patchIntoExisting(existing, rebasedDraft)
                     }
-                    DiarySaveResult(
-                        file = file,
-                        content = finalContent,
-                        mergedExternalChange = true,
-                        conflictExternalContent = null,
-                    )
+                    if (patched.isBlank()) {
+                        if (file.isFile) {
+                            file.delete()
+                            invalidateSummaryCache(file)
+                            changed = true
+                        }
+                        DiarySaveResult(
+                            file = null,
+                            content = null,
+                            mergedExternalChange = true,
+                            conflictExternalContent = null,
+                        )
+                    } else {
+                        val finalContent = if (patched != existing) {
+                            changed = true
+                            writeTextAtomically(file, patched)
+                            invalidateSummaryCache(file)
+                            patched
+                        } else {
+                            existing
+                        }
+                        DiarySaveResult(
+                            file = file,
+                            content = finalContent,
+                            mergedExternalChange = true,
+                            conflictExternalContent = null,
+                        )
+                    }
                 }
             } else {
                 val formatted = DiaryMarkdownFormatter.formatDraft(draft)
                 if (formatted.isBlank()) {
                     if (file.isFile) {
                         file.delete()
+                        invalidateSummaryCache(file)
                         changed = true
                     }
                     DiarySaveResult(
@@ -324,6 +365,7 @@ class DiaryFileStore {
                     if (existing != formatted) {
                         changed = true
                         writeTextAtomically(file, formatted)
+                        invalidateSummaryCache(file)
                     }
                     DiarySaveResult(
                         file = file,
@@ -351,11 +393,11 @@ class DiaryFileStore {
             val file = diaryFile(vault, targetDate)
             val existing = if (file.isFile) file.readText(Charsets.UTF_8) else ""
             val updated = DiaryMarkdownFormatter.appendReview(existing, reviewDate, text)
-            if (file.isFile && updated == existing) {
+            if (updated == existing) {
                 file
             } else {
                 changed = true
-                writeTextAtomically(file, updated)
+                writeTextAtomically(file, updated).also { invalidateSummaryCache(file) }
             }
         }
         if (changed) {
@@ -440,6 +482,11 @@ class DiaryFileStore {
         return draftExercises.mapIndexed { index, entry ->
             entry.copy(sourceLineIndex = alignedLineIndices[index])
         }
+    }
+
+    private fun invalidateSummaryCache(file: File) {
+        val cacheKey = runCatching { file.canonicalPath }.getOrElse { file.absolutePath }
+        summaryCache.remove(cacheKey)
     }
 
     private fun extractPreview(raw: String): String {
