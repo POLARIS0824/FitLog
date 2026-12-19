@@ -88,6 +88,7 @@ object AnalysisEngine {
         val sessions: List<ExerciseSession>,
         val bestByAxis: Map<PrAxis, CandidateSet>,
         val dayBestByDate: Map<DiaryDate, Map<PrAxis, CandidateSet>>,
+        val dayBestEstimated1RmByDate: Map<DiaryDate, Map<PrAxis, Double>>,
         val breakthroughsByDate: Map<DiaryDate, List<CandidateSet>>,
         val breakthroughs: List<PrBreakthroughItem>,
         val dominantBasis: WeightBasis,
@@ -472,8 +473,7 @@ object AnalysisEngine {
 
             for (session in timeline.sessions) {
                 if (session.localDate.isBefore(windowStart) || session.localDate.isAfter(today)) continue
-                val dayBest = timeline.dayBestByDate[session.date]?.get(dominantAxis)
-                val e1rm = dayBest?.estimated1RmKg ?: continue
+                val e1rm = timeline.dayBestEstimated1RmByDate[session.date]?.get(dominantAxis) ?: continue
                 points.add(CoreLiftPoint(date = session.date, estimated1RmKg = e1rm))
                 recentSets += session.effectiveSets
                 lastDate = session.localDate
@@ -718,8 +718,12 @@ object AnalysisEngine {
                 .thenBy { it.name },
         )
 
-        val presentMuscles = items.mapNotNull { it.primaryMuscle }.distinct().sortedBy { it.ordinal }
-        val hasUnclassified = items.any { it.primaryMuscle == null }
+        val presentMuscles = items
+            .mapNotNull { it.primaryMuscle }
+            .sortedBy { it.ordinal }
+            .distinctBy { AnalysisMuscleCategory.fromMuscleGroup(it) }
+            .filter { AnalysisMuscleCategory.fromMuscleGroup(it) != AnalysisMuscleCategory.OTHER }
+        val hasUnclassified = items.any { it.category == AnalysisMuscleCategory.OTHER }
         val availableMuscles: List<MuscleGroup?> = if (hasUnclassified) {
             presentMuscles + null
         } else {
@@ -806,6 +810,7 @@ object AnalysisEngine {
             val sessions = ArrayList<ExerciseSession>(byDate.size)
             val bestByAxis = LinkedHashMap<PrAxis, CandidateSet>()
             val dayBestByDate = LinkedHashMap<DiaryDate, Map<PrAxis, CandidateSet>>()
+            val dayBestEstimated1RmByDate = LinkedHashMap<DiaryDate, Map<PrAxis, Double>>()
             val breakthroughsByDate = LinkedHashMap<DiaryDate, List<CandidateSet>>()
             val breakthroughs = mutableListOf<PrBreakthroughItem>()
             val basisCounts = LinkedHashMap<WeightBasis, Int>()
@@ -833,6 +838,7 @@ object AnalysisEngine {
                 )
 
                 val dayBestMap = LinkedHashMap<PrAxis, CandidateSet>()
+                val dayBestE1RmMap = LinkedHashMap<PrAxis, Double>()
                 for (group in groups) {
                     val setsCount = effectiveSetCount(group)
                     if (setsCount > 0) {
@@ -847,6 +853,10 @@ object AnalysisEngine {
                             if (currentMax == null || candidate1Rm > currentMax) {
                                 bestEstimated1RmByAxis[candidate.axis] = candidate1Rm
                             }
+                            val dayMax = dayBestE1RmMap[candidate.axis]
+                            if (dayMax == null || candidate1Rm > dayMax) {
+                                dayBestE1RmMap[candidate.axis] = candidate1Rm
+                            }
                         }
                         val existing = dayBestMap[candidate.axis]
                         if (existing == null || isStrictlyBetter(candidate, existing)) {
@@ -855,6 +865,7 @@ object AnalysisEngine {
                     }
                 }
                 dayBestByDate[date] = dayBestMap
+                dayBestEstimated1RmByDate[date] = dayBestE1RmMap
 
                 val dayBreakthroughs = mutableListOf<CandidateSet>()
                 for ((axis, dayBest) in dayBestMap) {
@@ -893,6 +904,7 @@ object AnalysisEngine {
                 sessions = sessions,
                 bestByAxis = bestByAxis,
                 dayBestByDate = dayBestByDate,
+                dayBestEstimated1RmByDate = dayBestEstimated1RmByDate,
                 breakthroughsByDate = breakthroughsByDate,
                 breakthroughs = breakthroughs,
                 dominantBasis = dominantBasis,

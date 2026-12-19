@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.fitlog.core.analysis.AnalysisEngine
+import com.example.fitlog.core.analysis.AnalysisMuscleCategory
 import com.example.fitlog.core.analysis.ExerciseLibraryItem
 import com.example.fitlog.core.analysis.ExerciseLibraryStats
 import com.example.fitlog.core.index.VaultWorkoutIndex
@@ -178,8 +179,8 @@ class ExerciseLibraryViewModel(
 
     private fun matchesFilter(item: ExerciseLibraryItem, filter: MuscleFilter): Boolean = when (filter) {
         MuscleFilter.All -> true
-        is MuscleFilter.Specific -> item.primaryMuscle == filter.muscle
-        MuscleFilter.Other -> item.primaryMuscle == null
+        is MuscleFilter.Specific -> item.category == AnalysisMuscleCategory.fromMuscleGroup(filter.muscle)
+        MuscleFilter.Other -> item.category == AnalysisMuscleCategory.OTHER
     }
 
     private fun matchesSearch(item: ExerciseLibraryItem, rawQuery: String): Boolean {
