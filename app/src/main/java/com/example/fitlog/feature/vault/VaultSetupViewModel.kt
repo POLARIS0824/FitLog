@@ -44,6 +44,21 @@ class VaultSetupViewModel(private val vaults: VaultRepository) : ViewModel() {
         toUiState(vaults.status.value, local.value),
     )
 
+    init {
+        viewModelScope.launch {
+            vaults.status.collect { status ->
+                val readyPath = (status as? VaultStatus.Ready)?.vault?.rootPath
+                local.update { state ->
+                    if (state.connectedPath != null && readyPath != state.connectedPath) {
+                        state.copy(connectedPath = null)
+                    } else {
+                        state
+                    }
+                }
+            }
+        }
+    }
+
     fun onFolderPicked(directory: File) {
         local.update {
             if (it.locked) it else it.copy(selection = Selection.Pending(directory), error = null)
