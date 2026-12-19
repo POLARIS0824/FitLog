@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.metadata
@@ -35,6 +36,7 @@ import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.scene.rememberNavigationEventState
 import androidx.navigation3.scene.rememberSceneState
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.compose.NavigationBackHandler
 import com.example.fitlog.FitLogApp
@@ -43,6 +45,7 @@ import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.TrainingTemplateId
 import com.example.fitlog.core.ui.components.DiaryTransitionSource
 import com.example.fitlog.core.ui.components.FitLogDockTab
+import com.example.fitlog.core.ui.components.LocalFitLogNavAnimatedContentScope
 import com.example.fitlog.core.ui.components.FitLogLoadingPage
 import com.example.fitlog.core.ui.components.LocalFitLogSharedTransitionScope
 import com.example.fitlog.core.ui.theme.FitLogMotion
@@ -168,8 +171,18 @@ fun FitLogNavGraph(
 
     val saveableStateHolderDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
     val viewModelStoreDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
-    val entryDecorators = remember(saveableStateHolderDecorator, viewModelStoreDecorator) {
-        listOf(saveableStateHolderDecorator, viewModelStoreDecorator)
+    val sharedTransitionScopeDecorator = remember {
+        NavEntryDecorator<NavKey>(
+            decorate = { entry ->
+                val animatedScope = LocalNavAnimatedContentScope.current
+                CompositionLocalProvider(LocalFitLogNavAnimatedContentScope provides animatedScope) {
+                    entry.Content()
+                }
+            },
+        )
+    }
+    val entryDecorators = remember(saveableStateHolderDecorator, viewModelStoreDecorator, sharedTransitionScopeDecorator) {
+        listOf(saveableStateHolderDecorator, viewModelStoreDecorator, sharedTransitionScopeDecorator)
     }
 
     val entries = rememberDecoratedNavEntries(

@@ -74,6 +74,8 @@ object FitLogSharedKeys {
     )
 }
 
+val LocalFitLogNavAnimatedContentScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 fun Modifier.fitLogSharedContainerBounds(
     key: Any,
@@ -81,7 +83,7 @@ fun Modifier.fitLogSharedContainerBounds(
     tier: SharedBoundsTier = SharedBoundsTier.T1CrossPage,
 ): Modifier = composed {
     val sharedScope = LocalFitLogSharedTransitionScope.current ?: return@composed this
-    val animatedScope = LocalNavAnimatedContentScope.current
+    val animatedScope = LocalFitLogNavAnimatedContentScope.current ?: return@composed this
     sharedScope.sharedContainerBounds(
         modifier = this@composed,
         key = key,
@@ -114,7 +116,7 @@ fun Modifier.fitLogSharedTextBounds(
     tier: SharedBoundsTier = SharedBoundsTier.T1CrossPage,
 ): Modifier = composed {
     val sharedScope = LocalFitLogSharedTransitionScope.current ?: return@composed this
-    val animatedScope = LocalNavAnimatedContentScope.current
+    val animatedScope = LocalFitLogNavAnimatedContentScope.current ?: return@composed this
     sharedScope.sharedTextBounds(
         modifier = this@composed,
         key = key,
@@ -143,7 +145,7 @@ fun Modifier.fitLogSharedSecondaryEnterExit(
     delayMillis: Int = FitLogMotion.T1SecondaryDelayMillis,
 ): Modifier = composed {
     LocalFitLogSharedTransitionScope.current ?: return@composed this
-    val animatedScope = LocalNavAnimatedContentScope.current
+    val animatedScope = LocalFitLogNavAnimatedContentScope.current ?: return@composed this
     val reduced = FitLogMotion.isReduced
     with(animatedScope) {
         this@composed.animateEnterExit(

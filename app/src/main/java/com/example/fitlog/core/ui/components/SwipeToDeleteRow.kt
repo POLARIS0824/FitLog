@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,7 @@ import androidx.compose.ui.util.lerp
 import com.example.fitlog.R
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 private val SwipeRevealDistance = 80.dp
 private const val SwipeDismissThresholdFraction = 0.35f
@@ -61,6 +63,7 @@ fun SwipeToDeleteRow(
     val dismissState = rememberSwipeToDismissBoxState(
         positionalThreshold = { totalDistance -> totalDistance * SwipeDismissThresholdFraction },
     )
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(dismissState) {
         snapshotFlow {
@@ -73,6 +76,12 @@ fun SwipeToDeleteRow(
                     haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                 }
             }
+    }
+
+    LaunchedEffect(dismissState.settledValue) {
+        if (dismissState.settledValue == SwipeToDismissBoxValue.EndToStart) {
+            dismissState.reset()
+        }
     }
 
     val isSwiping by remember(dismissState) {
@@ -95,6 +104,7 @@ fun SwipeToDeleteRow(
         onDismiss = { direction ->
             if (direction == SwipeToDismissBoxValue.EndToStart) {
                 onDelete()
+                scope.launch { dismissState.reset() }
             }
         },
         modifier = modifier

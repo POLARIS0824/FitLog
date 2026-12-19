@@ -1,5 +1,6 @@
 package com.example.fitlog.core.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -114,6 +115,9 @@ fun FitLogPopoverHost(
     hostState: FitLogPopoverHostState = rememberFitLogPopoverHostState(),
     content: @Composable BoxScope.() -> Unit,
 ) {
+    BackHandler(enabled = hostState.isOpen) {
+        hostState.dismiss()
+    }
     CompositionLocalProvider(LocalFitLogPopoverHost provides hostState) {
         Box(
             modifier = modifier
