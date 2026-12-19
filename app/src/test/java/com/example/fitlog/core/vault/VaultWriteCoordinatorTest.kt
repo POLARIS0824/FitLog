@@ -5,6 +5,7 @@ import com.example.fitlog.core.model.VaultId
 import java.io.File
 import java.util.Collections
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -24,15 +25,17 @@ class VaultWriteCoordinatorTest {
         val vaultA = Vault(id = VaultId("vault-a"), rootPath = vaultDir.absolutePath)
         val vaultB = Vault(id = VaultId("vault-b"), rootPath = aliasDir)
         val events = Collections.synchronizedList(mutableListOf<String>())
+        val firstEntered = CompletableDeferred<Unit>()
 
         val first = async {
             VaultWriteCoordinator.write(vaultA) {
                 events += "A-start"
+                firstEntered.complete(Unit)
                 delay(120.milliseconds)
                 events += "A-end"
             }
         }
-        delay(20.milliseconds)
+        firstEntered.await()
         val second = async {
             VaultWriteCoordinator.write(vaultB) {
                 events += "B-start"

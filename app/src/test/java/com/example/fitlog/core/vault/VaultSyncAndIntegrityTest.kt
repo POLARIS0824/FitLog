@@ -3,6 +3,9 @@ package com.example.fitlog.core.vault
 import android.Manifest
 import android.app.Application
 import android.os.Environment
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.DiaryDraft
 import com.example.fitlog.core.model.TrainingFocus
@@ -39,6 +42,7 @@ class VaultSyncAndIntegrityTest {
     private lateinit var vaults: VaultRepository
     private lateinit var diaryFiles: DiaryFileStore
     private lateinit var exerciseCatalog: ExerciseCatalogStore
+    private lateinit var viewModelStore: ViewModelStore
 
     @Before
     fun setUp() {
@@ -55,6 +59,7 @@ class VaultSyncAndIntegrityTest {
         vaults = VaultRepository(app, storage, scope)
         diaryFiles = DiaryFileStore()
         exerciseCatalog = ExerciseCatalogStore()
+        viewModelStore = ViewModelStore()
         runBlocking {
             val problem = vaults.connect(vaultDir)
             assertEquals(null, problem)
@@ -64,13 +69,29 @@ class VaultSyncAndIntegrityTest {
 
     @After
     fun tearDown() {
+        viewModelStore.clear()
         scope.cancel()
         vaultDir.deleteRecursively()
     }
 
+    private fun createTodayViewModel(targetDate: DiaryDate? = null): TodayViewModel {
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return TodayViewModel(
+                    vaults = vaults,
+                    diaryFileStore = diaryFiles,
+                    exerciseCatalogStore = exerciseCatalog,
+                    targetDate = targetDate ?: DiaryDate(LocalDate.now().toString()),
+                ) as T
+            }
+        }
+        return ViewModelProvider(viewModelStore, factory)[TodayViewModel::class.java]
+    }
+
     @Test
     fun catalogUpdates_propagateToTodayViewModel() = runBlocking {
-        val todayVm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        val todayVm = createTodayViewModel()
         waitUntil { !todayVm.uiState.value.isLoading && todayVm.uiState.value.catalog.isNotEmpty() }
 
         val vault = vaults.requireCurrentVault()
@@ -83,7 +104,7 @@ class VaultSyncAndIntegrityTest {
     @Test
     fun externalDiaryWrites_preserveExternalLinesInTodayViewModel() = runBlocking {
         val todayDate = DiaryDate(LocalDate.now().toString())
-        val todayVm = TodayViewModel(vaults, diaryFiles, exerciseCatalog)
+        val todayVm = createTodayViewModel(targetDate = todayDate)
         waitUntil { !todayVm.uiState.value.isLoading }
 
         val vault = vaults.requireCurrentVault()
@@ -112,5 +133,6 @@ class VaultSyncAndIntegrityTest {
             delay(20.milliseconds)
         }
         ShadowLooper.idleMainLooper()
+        assertTrue("Timed out after ${timeoutMs}ms waiting for condition", predicate())
     }
 }

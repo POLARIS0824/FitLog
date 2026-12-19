@@ -132,14 +132,17 @@ class TemplateListViewModelTest {
         vm.onAction(TemplateListAction.MoveTemplate(0, 2))
         assertEquals(expectedIds, vm.uiState.value.templates.map { it.id })
 
-        val changeDeferred = launch(Dispatchers.Unconfined) {
-            withTimeout(3_000L) {
-                templateStore.changes.first()
-            }
+        val changeReceived = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val changeJob = launch(Dispatchers.Unconfined) {
+            templateStore.changes.first()
+            changeReceived.complete(Unit)
         }
-        vm.onAction(TemplateListAction.CommitReorder)
-        waitUntil { changeDeferred.isCompleted }
-        changeDeferred.join()
+        try {
+            vm.onAction(TemplateListAction.CommitReorder)
+            waitUntil { changeReceived.isCompleted }
+        } finally {
+            changeJob.cancel()
+        }
 
         assertNull(vm.uiState.value.error)
         val persisted = templateStore.load(vault).map { it.id }
@@ -308,17 +311,20 @@ class TemplateListViewModelTest {
         vm.onAction(TemplateListAction.MoveTemplate(0, 2))
         assertEquals(expectedIds, vm.uiState.value.templates.map { it.id })
 
-        val changeDeferred = launch(Dispatchers.Unconfined) {
-            withTimeout(3_000L) {
-                templateStore.changes.first()
-            }
+        val changeReceived = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val changeJob = launch(Dispatchers.Unconfined) {
+            templateStore.changes.first()
+            changeReceived.complete(Unit)
         }
-        vm.onAction(TemplateListAction.SelectTab(TemplateManagementTab.EXERCISES))
-        assertEquals(TemplateManagementTab.EXERCISES, vm.uiState.value.activeTab)
-        assertFalse(vm.uiState.value.isReordering)
+        try {
+            vm.onAction(TemplateListAction.SelectTab(TemplateManagementTab.EXERCISES))
+            assertEquals(TemplateManagementTab.EXERCISES, vm.uiState.value.activeTab)
+            assertFalse(vm.uiState.value.isReordering)
 
-        waitUntil { changeDeferred.isCompleted }
-        changeDeferred.join()
+            waitUntil { changeReceived.isCompleted }
+        } finally {
+            changeJob.cancel()
+        }
 
         assertEquals(expectedIds, templateStore.load(vault).map { it.id })
     }
@@ -808,14 +814,17 @@ class TemplateListViewModelTest {
 
         val navEvents = mutableListOf<TemplateListNavEvent>()
         val collector = launch { vm.navEvents.collect { navEvents += it } }
-        vm.onAction(TemplateListAction.ImportPresetTemplate(unaddedPreset.id))
+        try {
+            vm.onAction(TemplateListAction.ImportPresetTemplate(unaddedPreset.id))
 
-        waitUntil {
-            vm.uiState.value.overlay == TemplateListOverlay.None &&
-                vm.uiState.value.templates.any { it.id == unaddedPreset.id } &&
-                navEvents.isNotEmpty()
+            waitUntil {
+                vm.uiState.value.overlay == TemplateListOverlay.None &&
+                    vm.uiState.value.templates.any { it.id == unaddedPreset.id } &&
+                    navEvents.isNotEmpty()
+            }
+        } finally {
+            collector.cancel()
         }
-        collector.cancel()
 
         assertEquals(
             listOf(TemplateListNavEvent.OpenTemplate(unaddedPreset.id)),
@@ -831,5 +840,6 @@ class TemplateListViewModelTest {
             delay(20.milliseconds)
         }
         ShadowLooper.idleMainLooper()
+        assertTrue("Timed out after ${timeoutMs}ms waiting for condition", predicate())
     }
 }

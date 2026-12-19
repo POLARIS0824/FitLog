@@ -155,5 +155,6 @@ class OnboardingViewModelTest {
             delay(20.milliseconds)
         }
         ShadowLooper.idleMainLooper()
+        assertTrue("Timed out after ${timeoutMs}ms waiting for condition", predicate())
     }
 }
