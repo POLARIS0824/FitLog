@@ -566,51 +566,17 @@ private fun WeeklyLoadWaveCard(
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(132.dp),
+            Column(
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                val dashColor = colors.inkMuted.copy(alpha = 0.45f)
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(84.dp)
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 24.dp),
-                ) {
-                    val y = size.height * (1f - targetFraction)
-                    drawLine(
-                        color = dashColor,
-                        start = Offset(0f, y),
-                        end = Offset(size.width, y),
-                        strokeWidth = 1.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f),
-                    )
-                }
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Bottom,
                 ) {
-                    stats.weeks.forEachIndexed { index, week ->
-                        val heightFraction = (week.effectiveSets.toFloat() / chartMax).coerceIn(0f, 1f)
-                        val barColor = when {
-                            week.isCurrentWeek -> colors.primary
-                            week.meetsTarget -> colors.primary.copy(alpha = 0.6f)
-                            else -> colors.keyMuted
-                        }
-                        val label = if (week.isCurrentWeek) {
-                            stringResource(R.string.analysis_weekly_wave_current_week)
-                        } else {
-                            "W${index + 1}"
-                        }
-
-                        Column(
+                    stats.weeks.forEach { week ->
+                        Box(
                             modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Bottom,
+                            contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = week.effectiveSets.toString(),
@@ -620,27 +586,73 @@ private fun WeeklyLoadWaveCard(
                                 color = if (week.isCurrentWeek) colors.primary else colors.inkSub,
                                 maxLines = 1,
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(78.dp),
+                ) {
+                    val dashColor = colors.inkMuted.copy(alpha = 0.45f)
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val y = size.height * (1f - targetFraction)
+                        drawLine(
+                            color = dashColor,
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = 1.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.matchParentSize(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        stats.weeks.forEach { week ->
+                            val heightFraction = (week.effectiveSets.toFloat() / chartMax).coerceIn(0f, 1f)
+                            val barColor = when {
+                                week.isCurrentWeek -> colors.primary
+                                week.meetsTarget -> colors.primary.copy(alpha = 0.6f)
+                                else -> colors.keyMuted
+                            }
+                            val barHeight = if (week.effectiveSets > 0) {
+                                (78f * heightFraction).coerceAtLeast(8f).dp
+                            } else {
+                                4.dp
+                            }
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(78.dp),
-                                contentAlignment = Alignment.BottomCenter,
-                            ) {
-                                val barHeight = if (week.effectiveSets > 0) {
-                                    (78f * heightFraction).coerceAtLeast(8f).dp
-                                } else {
-                                    4.dp
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(barHeight)
-                                        .clip(MaterialTheme.shapes.small)
-                                        .background(barColor),
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
+                                    .weight(1f)
+                                    .height(barHeight)
+                                    .clip(MaterialTheme.shapes.small)
+                                    .background(barColor),
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    stats.weeks.forEachIndexed { index, week ->
+                        val label = if (week.isCurrentWeek) {
+                            stringResource(R.string.analysis_weekly_wave_current_week)
+                        } else {
+                            "W${index + 1}"
+                        }
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall.tabular.copy(

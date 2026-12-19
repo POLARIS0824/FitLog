@@ -138,6 +138,7 @@ fun ExerciseTrendChart(
             )
         }
 
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
         val maxYLabelWidth = yTickLayouts.maxOfOrNull { it.size.width }?.toFloat() ?: 0f
         val xLabelHeight = xLabelLayouts.values.maxOfOrNull { it.size.height }?.toFloat() ?: 0f
         val peakLabelHeight = peakValueLayout.size.height.toFloat()
@@ -161,11 +162,12 @@ fun ExerciseTrendChart(
                 strokeWidth = gridStrokePx,
             )
             val tickLayout = yTickLayouts[index]
+            val maxTickY = (size.height - tickLayout.size.height).coerceAtLeast(0f)
             drawText(
                 textLayoutResult = tickLayout,
                 topLeft = Offset(
                     x = (maxYLabelWidth - tickLayout.size.width).coerceAtLeast(0f),
-                    y = (gridY - tickLayout.size.height / 2f).coerceIn(0f, size.height - tickLayout.size.height),
+                    y = (gridY - tickLayout.size.height / 2f).coerceIn(0f, maxTickY),
                 ),
             )
         }
@@ -263,19 +265,22 @@ fun ExerciseTrendChart(
             topLeft = Offset(peakLabelX, peakLabelY),
         )
 
-        val xLabelY = (plotBottom + 8.dp.toPx()).coerceAtMost(size.height - xLabelHeight)
+        val xLabelY = (plotBottom + 8.dp.toPx()).coerceAtMost((size.height - xLabelHeight).coerceAtLeast(0f))
         val minGapPx = 6.dp.toPx()
+        val minLabelX = (plotLeft - 4.dp.toPx()).coerceAtLeast(0f)
         val peakDateLayout = xLabelLayouts[peakIndex]
         val peakDateLeft = peakDateLayout?.let {
-            (coords[peakIndex].x - it.size.width / 2f)
-                .coerceIn(plotLeft - 4.dp.toPx(), (size.width - it.size.width).coerceAtLeast(0f))
+            val maxX = (size.width - it.size.width).coerceAtLeast(0f)
+            val clampedMinX = minLabelX.coerceAtMost(maxX)
+            (coords[peakIndex].x - it.size.width / 2f).coerceIn(clampedMinX, maxX)
         }
         val peakDateRight = peakDateLeft?.let { it + peakDateLayout.size.width }
         var lastRightEdge = Float.NEGATIVE_INFINITY
         visibleXIndices.forEach { index ->
             val layout = xLabelLayouts[index] ?: return@forEach
-            val targetX = (coords[index].x - layout.size.width / 2f)
-                .coerceIn(plotLeft - 4.dp.toPx(), (size.width - layout.size.width).coerceAtLeast(0f))
+            val maxX = (size.width - layout.size.width).coerceAtLeast(0f)
+            val clampedMinX = minLabelX.coerceAtMost(maxX)
+            val targetX = (coords[index].x - layout.size.width / 2f).coerceIn(clampedMinX, maxX)
             val targetRight = targetX + layout.size.width
             val overlapsPeak = index != peakIndex &&
                 peakDateLeft != null &&
