@@ -110,7 +110,7 @@ object DiaryMarkdownParser {
                 }
 
                 if (!seenHeading && isManagedNoteLine(line)) {
-                    noteLines += trimmed.removePrefix("- ").trim()
+                    noteLines += trimmed.removePrefix("- ").trim().removePrefix("\u200B")
                     continue
                 }
 
@@ -144,7 +144,7 @@ object DiaryMarkdownParser {
                 }
 
                 if (!seenHeading && isManagedNoteLine(line)) {
-                    noteLines += trimmed.removePrefix("- ").trim()
+                    noteLines += trimmed.removePrefix("- ").trim().removePrefix("\u200B")
                     continue
                 }
 

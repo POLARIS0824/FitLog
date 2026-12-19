@@ -81,13 +81,40 @@ object DiaryMarkdownFormatter {
         patchSourceMarkdown(draft, existingContent)
 
     fun mergeIntoExisting(existingContent: String, draft: DiaryDraft): String {
-        val newBodyLines = buildManagedBodyLines(draft)
-        if (newBodyLines.isEmpty()) return existingContent
-
         val existingLineSet = existingContent
             .lineSequence()
             .map { it.trimEnd('\r') }
             .toSet()
+
+        val normalizedExisting = existingContent.replace("\r\n", "\n").replace("\r", "\n")
+        val existingLines = normalizedExisting.split('\n').let { list ->
+            if (list.isNotEmpty() && list.last().isEmpty()) list.dropLast(1) else list
+        }
+        val sentinelStart = existingLines.indexOfFirst { it.trim() == WORKOUT_START_MARKER }
+        val sentinelEnd = if (sentinelStart >= 0) {
+            existingLines.indexOfFirst { it.trim() == WORKOUT_END_MARKER }.takeIf { it > sentinelStart }
+        } else {
+            null
+        }
+
+        if (sentinelEnd != null) {
+            val newExerciseLines = draft.exercises
+                .map { formatExerciseLine(it) }
+                .filter { it !in existingLineSet }
+            val newNoteLines = formatNoteLines(draft.note).filter { it !in existingLineSet }
+            if (newExerciseLines.isEmpty() && newNoteLines.isEmpty()) return existingContent
+
+            val merged = buildList {
+                addAll(existingLines.subList(0, sentinelEnd))
+                addAll(newExerciseLines)
+                addAll(existingLines.subList(sentinelEnd, existingLines.size))
+                addAll(newNoteLines)
+            }
+            return merged.joinToString("\n") + "\n"
+        }
+
+        val newBodyLines = buildManagedBodyLines(draft)
+        if (newBodyLines.isEmpty()) return existingContent
 
         val linesToAppend = newBodyLines.filter { it !in existingLineSet }
         if (linesToAppend.isEmpty()) return existingContent
@@ -218,7 +245,7 @@ object DiaryMarkdownFormatter {
             return bodyLines
         }
 
-        val formattedNotes = desiredNoteTexts.map { "- $it" }
+        val formattedNotes = formatNoteLines(note)
         if (existingNoteIndices.isNotEmpty()) {
             val firstNoteIdx = existingNoteIndices.first()
             val noteIndexSet = existingNoteIndices.toSet()
@@ -257,43 +284,57 @@ object DiaryMarkdownFormatter {
 
         val originalExerciseIndices = innerIndices
             .filter { idx -> DiaryMarkdownParser.isValidExerciseLine(bodyLines[idx].trim()) }
-            .toSet()
-
+        val originalExerciseIndexSet = originalExerciseIndices.toSet()
+        val matchedSourceIndices = exercises.mapNotNull { entry ->
+            entry.sourceLineIndex?.minus(bodyStartIndex)?.takeIf { it in originalExerciseIndexSet }
+        }
+        val isReordered = matchedSourceIndices.zipWithNext().any { (a, b) -> a > b }
         val replacements = mutableMapOf<Int, String>()
-        val addedLines = mutableListOf<String>()
+        val extraLines = mutableListOf<String>()
 
-        for (entry in exercises) {
-            val bodyIdx = entry.sourceLineIndex?.minus(bodyStartIndex)
-            if (bodyIdx != null && bodyIdx in originalExerciseIndices && bodyIdx !in replacements) {
-                replacements[bodyIdx] = formatExerciseLine(entry)
-            } else {
-                addedLines += formatExerciseLine(entry)
+        if (isReordered) {
+            val desiredLines = exercises.map { formatExerciseLine(it) }
+            for ((slotIdx, line) in desiredLines.withIndex()) {
+                if (slotIdx < originalExerciseIndices.size) {
+                    replacements[originalExerciseIndices[slotIdx]] = line
+                } else {
+                    extraLines += line
+                }
+            }
+        } else {
+            for (entry in exercises) {
+                val bodyIdx = entry.sourceLineIndex?.minus(bodyStartIndex)
+                if (bodyIdx != null && bodyIdx in originalExerciseIndexSet && bodyIdx !in replacements) {
+                    replacements[bodyIdx] = formatExerciseLine(entry)
+                } else {
+                    extraLines += formatExerciseLine(entry)
+                }
             }
         }
 
-        val lastOriginalExerciseIdx = originalExerciseIndices.maxOrNull()
+        val lastOriginalExerciseIdx = originalExerciseIndices.lastOrNull()
         val patchedInner = mutableListOf<String>()
 
         for (idx in innerIndices) {
-            if (idx in originalExerciseIndices) {
+            if (idx in originalExerciseIndexSet) {
                 val replacement = replacements[idx]
                 if (replacement != null) {
                     patchedInner += replacement
                 }
-                if (idx == lastOriginalExerciseIdx && addedLines.isNotEmpty()) {
-                    patchedInner += addedLines
+                if (idx == lastOriginalExerciseIdx && extraLines.isNotEmpty()) {
+                    patchedInner += extraLines
                 }
             } else {
                 val line = bodyLines[idx]
-                if (line.isBlank() && patchedInner.lastOrNull()?.isBlank() == true && idx > sentinelStart + 1 && (idx - 1) in originalExerciseIndices && (idx - 1) !in replacements) {
+                if (line.isBlank() && patchedInner.lastOrNull()?.isBlank() == true && idx > sentinelStart + 1 && (idx - 1) in originalExerciseIndexSet && (idx - 1) !in replacements) {
                     continue
                 }
                 patchedInner += line
             }
         }
 
-        if (lastOriginalExerciseIdx == null && addedLines.isNotEmpty()) {
-            patchedInner += addedLines
+        if (lastOriginalExerciseIdx == null && extraLines.isNotEmpty()) {
+            patchedInner += extraLines
         }
 
         if (exercises.isEmpty() && patchedInner.none { it.isNotBlank() }) {
@@ -321,48 +362,61 @@ object DiaryMarkdownFormatter {
     ): List<String> {
         val originalExerciseIndices = bodyLines.indices
             .filter { idx -> DiaryMarkdownParser.isValidExerciseLine(bodyLines[idx].trim()) }
-            .toSet()
-
+        val originalExerciseIndexSet = originalExerciseIndices.toSet()
+        val matchedSourceIndices = exercises.mapNotNull { entry ->
+            entry.sourceLineIndex?.minus(bodyStartIndex)?.takeIf { it in originalExerciseIndexSet }
+        }
+        val isReordered = matchedSourceIndices.zipWithNext().any { (a, b) -> a > b }
         val replacements = mutableMapOf<Int, String>()
-        val addedLines = mutableListOf<String>()
+        val extraLines = mutableListOf<String>()
 
-        for (entry in exercises) {
-            val bodyIdx = entry.sourceLineIndex?.minus(bodyStartIndex)
-            if (bodyIdx != null && bodyIdx in originalExerciseIndices && bodyIdx !in replacements) {
-                replacements[bodyIdx] = formatExerciseLine(entry)
-            } else {
-                addedLines += formatExerciseLine(entry)
+        if (isReordered) {
+            val desiredLines = exercises.map { formatExerciseLine(it) }
+            for ((slotIdx, line) in desiredLines.withIndex()) {
+                if (slotIdx < originalExerciseIndices.size) {
+                    replacements[originalExerciseIndices[slotIdx]] = line
+                } else {
+                    extraLines += line
+                }
+            }
+        } else {
+            for (entry in exercises) {
+                val bodyIdx = entry.sourceLineIndex?.minus(bodyStartIndex)
+                if (bodyIdx != null && bodyIdx in originalExerciseIndexSet && bodyIdx !in replacements) {
+                    replacements[bodyIdx] = formatExerciseLine(entry)
+                } else {
+                    extraLines += formatExerciseLine(entry)
+                }
             }
         }
 
-        val lastOriginalExerciseIdx = originalExerciseIndices.maxOrNull()
+        val lastOriginalExerciseIdx = originalExerciseIndices.lastOrNull()
         val result = mutableListOf<String>()
 
         for (idx in bodyLines.indices) {
-            if (idx in originalExerciseIndices) {
+            if (idx in originalExerciseIndexSet) {
                 val replacement = replacements[idx]
                 if (replacement != null) {
                     result += replacement
                 }
-                if (idx == lastOriginalExerciseIdx && addedLines.isNotEmpty()) {
-                    result += addedLines
+                if (idx == lastOriginalExerciseIdx && extraLines.isNotEmpty()) {
+                    result += extraLines
                 }
             } else {
                 val line = bodyLines[idx]
-                // Avoid collapsing into double blank lines right after a deleted exercise line
-                if (line.isBlank() && result.lastOrNull()?.isBlank() == true && idx > 0 && (idx - 1) in originalExerciseIndices && (idx - 1) !in replacements) {
+                if (line.isBlank() && result.lastOrNull()?.isBlank() == true && idx > 0 && (idx - 1) in originalExerciseIndexSet && (idx - 1) !in replacements) {
                     continue
                 }
                 result += line
             }
         }
 
-        if (lastOriginalExerciseIdx == null && addedLines.isNotEmpty()) {
+        if (lastOriginalExerciseIdx == null && extraLines.isNotEmpty()) {
             if (result.isNotEmpty() && result.last().isNotBlank()) {
                 result += ""
             }
             result += WORKOUT_START_MARKER
-            result += addedLines
+            result += extraLines
             result += WORKOUT_END_MARKER
         }
 
@@ -450,15 +504,7 @@ object DiaryMarkdownFormatter {
     }
 
     private fun MutableList<String>.appendNoteLines(note: String) {
-        note
-            .replace("\r\n", "\n")
-            .replace("\r", "\n")
-            .lineSequence()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .forEach { line ->
-                add(if (line.startsWith("- ")) line else "- $line")
-            }
+        addAll(formatNoteLines(note))
     }
 
     fun formatLoadPrefix(load: Load): String = when (load) {
@@ -482,6 +528,28 @@ object DiaryMarkdownFormatter {
 
     private fun formatReps(sets: Int, reps: RepsSpec): String = when (reps) {
         is RepsSpec.Uniform -> "${sets}×${reps.reps}"
-        is RepsSpec.PerSet -> reps.counts.joinToString("/")
+        is RepsSpec.PerSet -> if (reps.counts.size == 1) {
+            "1×${reps.counts[0]}"
+        } else {
+            reps.counts.joinToString("/")
+        }
     }
+
+    private fun formatNoteLines(note: String): List<String> = note
+        .replace("\r\n", "\n")
+        .replace("\r", "\n")
+        .lineSequence()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .map { if (it.startsWith("- ")) it.removePrefix("- ").trim() else it }
+        .filter { it.isNotEmpty() }
+        .map { line ->
+            val candidate = "- $line"
+            if (DiaryMarkdownParser.isManagedNoteLine(candidate)) {
+                candidate
+            } else {
+                "- \u200B$line"
+            }
+        }
+        .toList()
 }
