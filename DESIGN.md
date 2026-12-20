@@ -35,6 +35,7 @@ description: "Jetpack Compose 设计速查：明确颜色、阴影、圆角、�
 | `colors.primary` | `#0075DE` / `#1E73CA` | 仅用于全屏最高优先级结构锚点：当前编辑行左侧 `3.dp` 竖条、键盘当前选中参数键、键盘右下角完成按钮、抽屉主 CTA、选中圆点。其上文字/图标固定用 `colorScheme.onPrimary`。 |
 | `colors.primarySoft` | `#EBF4FC` / `#173654` | 柔和强调与选中底色：编辑态选中组胶囊、`+N组` 溢出徽标、顶部切换按钮选中态、休息日图标圆底（单选列表与弹出菜单选中项不整行染此色）。 |
 | `colorScheme.onPrimaryContainer` | `#005BAB` / `#B5D8FF` | 专配 `primarySoft` 背景上的文字与图标（如编辑态选中组胶囊、`+N组` 徽标），以及白底/暖石底上的文字动作与图标（如“+ 添加动作”、弹出菜单与单选抽屉已选定项对勾、模板排序确认 `check` 图标），保证浅暗双色达到 4.5:1 对比度。**禁止在 `primarySoft` 上直接用 `colors.primary` 文字/图标。** |
+| `colors.aiGlowBase` / `aiGlowLow` / `aiGlowMid` / `aiGlowHigh` | 全部由 `colors.primary` 通过 OKLCH 自动推导（`core/ui/theme/AiGlowPalette.kt`，当前 primary 下浅色约 `#FCFDFF` / `#90C2F9` / `#B2D9FF` / `#D5EBFF`，暗色约 `#010204` / `#002449` / `#004181` / `#2B62AE`） | 仅用于 `FitLogIridescentGlow()` 的 AGSL 流动背景（当前为教练诊断卡）；浅色为高明度低彩度的通透同色系淡光，深色为压低亮度与强度的单一色系柔光晕；禁止在业务组件另写流光色值，换 primary 时自动跟随；不得用于正文、图标或按钮。 |
 
 ### 3. 文字三阶墨色
 

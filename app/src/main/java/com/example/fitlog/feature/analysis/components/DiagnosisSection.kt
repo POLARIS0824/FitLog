@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,20 +24,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.fitlog.R
-import com.example.fitlog.core.analysis.CoachDiagnosis
 import com.example.fitlog.core.analysis.CoreLiftPoint
 import com.example.fitlog.core.analysis.CoreLiftTrendCard
 import com.example.fitlog.core.analysis.DiagnosisTabStats
@@ -55,7 +51,6 @@ import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.ui.theme.tabular
 import com.example.fitlog.feature.analysis.balanceLabelRes
 import com.example.fitlog.feature.analysis.categoryLabelRes
-import com.example.fitlog.feature.analysis.formatCoachDiagnosis
 import com.example.fitlog.feature.analysis.formatCompactNumber
 import com.example.fitlog.feature.analysis.formatDaysSinceTrained
 import com.example.fitlog.feature.analysis.formatLiftTrendPill
@@ -95,54 +90,6 @@ fun LazyListScope.diagnosisSectionItems(
             onClickTarget = onOpenWeeklyTargetSetsSheet,
             modifier = Modifier.padding(horizontal = pageMargin()),
         )
-    }
-}
-
-@Composable
-private fun CoachDiagnosisCard(
-    diagnosis: CoachDiagnosis,
-    modifier: Modifier = Modifier,
-) {
-    val colors = FitLogTokens.colors
-    val onPrimaryContainer = MaterialTheme.colorScheme.onPrimaryContainer
-
-    FitLogCard(modifier = modifier) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            colors.primarySoft.copy(alpha = 0.45f),
-                            colors.surface,
-                        ),
-                    ),
-                )
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.auto_awesome_filled_24px),
-                    contentDescription = null,
-                    tint = onPrimaryContainer,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = stringResource(R.string.analysis_coach_label),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = onPrimaryContainer,
-                )
-            }
-            Text(
-                text = formatCoachDiagnosis(diagnosis),
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                color = colors.ink,
-            )
-        }
     }
 }
 

@@ -108,12 +108,19 @@ data class FitLogColors(
     val keyMuted: Color,
     val primary: Color,
     val primarySoft: Color,
+    val aiGlowBase: Color,
+    val aiGlowLow: Color,
+    val aiGlowMid: Color,
+    val aiGlowHigh: Color,
     val ink: Color,
     val inkSub: Color,
     val inkMuted: Color,
     val border: Color,
     val shadow: Color,
 )
+
+private val lightAiGlow = fitLogAiGlowPalette(primaryLight, dark = false)
+private val darkAiGlow = fitLogAiGlowPalette(primaryDark, dark = true)
 
 private val lightCustomColors = FitLogColors(
     paperBg = paperBgLight,
@@ -123,6 +130,10 @@ private val lightCustomColors = FitLogColors(
     keyMuted = keyMutedLight,
     primary = primaryLight,
     primarySoft = primarySoftLight,
+    aiGlowBase = lightAiGlow.base,
+    aiGlowLow = lightAiGlow.low,
+    aiGlowMid = lightAiGlow.mid,
+    aiGlowHigh = lightAiGlow.high,
     ink = inkLight,
     inkSub = inkSubLight,
     inkMuted = inkMutedLight,
@@ -138,6 +149,10 @@ private val darkCustomColors = FitLogColors(
     keyMuted = keyMutedDark,
     primary = primaryDark,
     primarySoft = primarySoftDark,
+    aiGlowBase = darkAiGlow.base,
+    aiGlowLow = darkAiGlow.low,
+    aiGlowMid = darkAiGlow.mid,
+    aiGlowHigh = darkAiGlow.high,
     ink = inkDark,
     inkSub = inkSubDark,
     inkMuted = inkMutedDark,
