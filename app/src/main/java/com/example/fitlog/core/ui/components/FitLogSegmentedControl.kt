@@ -2,6 +2,7 @@ package com.example.fitlog.core.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -54,7 +56,7 @@ import kotlin.math.roundToInt
 @Composable
 fun <T> FitLogSegmentedControl(
     items: List<T>,
-    selectedItem: T,
+    selectedItem: T?,
     onSelectItem: (T) -> Unit,
     label: @Composable (T) -> String,
     modifier: Modifier = Modifier,
@@ -68,22 +70,41 @@ fun <T> FitLogSegmentedControl(
     val colors = FitLogTokens.colors
     val indicatorSpec by rememberUpdatedState(FitLogMotion.t2FloatSpec())
     val haptic = LocalHapticFeedback.current
-    val selectedIndex = items.indexOf(selectedItem).coerceAtLeast(0)
-    val indicatorIndex = remember { Animatable(selectedIndex.toFloat()) }
+    val rawSelectedIndex = if (selectedItem == null) -1 else items.indexOf(selectedItem)
+    val hasSelection = rawSelectedIndex >= 0
+    val indicatorIndex = remember { Animatable(rawSelectedIndex.coerceAtLeast(0).toFloat()) }
     var isDraggingIndicator by remember { mutableStateOf(false) }
-    val activeVisualIndex by remember(items.size) {
-        derivedStateOf { indicatorIndex.value.roundToInt().coerceIn(0, items.lastIndex) }
+    var hadSelection by remember { mutableStateOf(hasSelection) }
+    val showIndicator = hasSelection || isDraggingIndicator
+    val indicatorAlpha by animateFloatAsState(
+        targetValue = if (showIndicator) 1f else 0f,
+        animationSpec = FitLogMotion.t3EnterSpec(),
+        label = "segmented_control_indicator_alpha",
+    )
+    val activeVisualIndex by remember(items.size, showIndicator) {
+        derivedStateOf {
+            if (!showIndicator) {
+                -1
+            } else {
+                indicatorIndex.value.roundToInt().coerceIn(0, items.lastIndex)
+            }
+        }
     }
-    val currentSelectedIndex by rememberUpdatedState(selectedIndex)
+    val currentSelectedIndex by rememberUpdatedState(rawSelectedIndex)
     val currentOnSelectItem by rememberUpdatedState(onSelectItem)
 
-    LaunchedEffect(selectedIndex) {
-        if (!isDraggingIndicator) {
-            indicatorIndex.animateTo(
-                targetValue = selectedIndex.toFloat(),
-                animationSpec = indicatorSpec,
-            )
+    LaunchedEffect(rawSelectedIndex, isDraggingIndicator) {
+        if (rawSelectedIndex >= 0 && !isDraggingIndicator) {
+            if (hadSelection) {
+                indicatorIndex.animateTo(
+                    targetValue = rawSelectedIndex.toFloat(),
+                    animationSpec = indicatorSpec,
+                )
+            } else {
+                indicatorIndex.snapTo(rawSelectedIndex.toFloat())
+            }
         }
+        hadSelection = rawSelectedIndex >= 0
     }
 
     Box(
@@ -112,6 +133,7 @@ fun <T> FitLogSegmentedControl(
                         placeable.placeRelative(offsetX, 0)
                     }
                 }
+                .graphicsLayer { alpha = indicatorAlpha }
                 .fitLogShadow(level = FitLogShadow.TactileKey, shape = CircleShape)
                 .background(colors.surface, CircleShape),
         )
