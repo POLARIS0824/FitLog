@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.fitlog.R
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -132,7 +133,9 @@ fun FitLogPopoverHost(
 
 @Composable
 private fun FitLogPopoverOverlayLayer(hostState: FitLogPopoverHostState) {
-    val motion = MaterialTheme.motionScheme
+    val reducedMotion = FitLogMotion.isReduced
+    val enterSpec = FitLogMotion.t3EnterSpec<Float>()
+    val exitSpec = FitLogMotion.t3ExitSpec<Float>()
     val currentEntry = hostState.activeEntry
     val lastEntryHolder = remember { PopoverEntryHolder() }
     if (currentEntry != null) {
@@ -146,8 +149,8 @@ private fun FitLogPopoverOverlayLayer(hostState: FitLogPopoverHostState) {
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = isVisible,
-            enter = fadeIn(motion.fastEffectsSpec()),
-            exit = fadeOut(motion.fastEffectsSpec()),
+            enter = fadeIn(enterSpec),
+            exit = fadeOut(exitSpec),
         ) {
             Scrim(
                 contentDescription = stringResource(R.string.common_close),
@@ -168,18 +171,29 @@ private fun FitLogPopoverOverlayLayer(hostState: FitLogPopoverHostState) {
             }
         }
 
-        AnimatedVisibility(
-            visible = showContent,
-            enter = fadeIn(motion.fastEffectsSpec()) + scaleIn(
-                animationSpec = motion.fastSpatialSpec(),
+        val menuEnter = if (reducedMotion) {
+            fadeIn(enterSpec)
+        } else {
+            fadeIn(enterSpec) + scaleIn(
+                animationSpec = enterSpec,
                 initialScale = if (placement is FitLogPopoverPlacement.MorphOverEnd) 0.86f else 0.92f,
                 transformOrigin = transformOrigin,
-            ),
-            exit = fadeOut(motion.fastEffectsSpec()) + scaleOut(
-                animationSpec = motion.fastSpatialSpec(),
+            )
+        }
+        val menuExit = if (reducedMotion) {
+            fadeOut(exitSpec)
+        } else {
+            fadeOut(exitSpec) + scaleOut(
+                animationSpec = exitSpec,
                 targetScale = if (placement is FitLogPopoverPlacement.MorphOverEnd) 0.9f else 0.95f,
                 transformOrigin = transformOrigin,
-            ),
+            )
+        }
+
+        AnimatedVisibility(
+            visible = showContent,
+            enter = menuEnter,
+            exit = menuExit,
             modifier = Modifier.layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                 val triggerBounds = renderEntry?.getTriggerBounds?.invoke() ?: Rect.Zero

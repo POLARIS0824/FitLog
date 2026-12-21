@@ -1,7 +1,9 @@
 package com.example.fitlog.core.ui.components
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
@@ -24,7 +26,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.fitlog.R
+import com.example.fitlog.core.ui.theme.FitLogShadow
 import com.example.fitlog.core.ui.theme.FitLogTheme
+import com.example.fitlog.core.ui.theme.FitLogTokens
+import com.example.fitlog.core.ui.theme.fitLogShadow
+import com.example.fitlog.core.ui.theme.fitLogSurfaceBorder
 
 @Composable
 fun DeletionUndoSnackbar(
@@ -45,6 +51,8 @@ fun DeletionUndoSnackbar(
             }
         }
 
+        val colors = FitLogTokens.colors
+        val border = fitLogSurfaceBorder()
         SwipeToDismissBox(
             state = dismissState,
             modifier = modifier,
@@ -52,9 +60,12 @@ fun DeletionUndoSnackbar(
         ) {
             Snackbar(
                 snackbarData = snackbarData,
-                shape = MaterialTheme.shapes.large,
-                containerColor = scheme.surfaceContainer,
-                contentColor = scheme.onSurface,
+                modifier = Modifier
+                    .fitLogShadow(FitLogShadow.Popover, CircleShape)
+                    .then(if (border != null) Modifier.border(border, CircleShape) else Modifier),
+                shape = CircleShape,
+                containerColor = colors.surface,
+                contentColor = colors.ink,
                 actionColor = scheme.onPrimaryContainer,
                 actionContentColor = scheme.onPrimaryContainer,
             )

@@ -78,7 +78,7 @@ fun <T> FitLogSegmentedControl(
     val showIndicator = hasSelection || isDraggingIndicator
     val indicatorAlpha by animateFloatAsState(
         targetValue = if (showIndicator) 1f else 0f,
-        animationSpec = FitLogMotion.t3EnterSpec(),
+        animationSpec = if (showIndicator) FitLogMotion.t3EnterSpec() else FitLogMotion.t3ExitSpec(),
         label = "segmented_control_indicator_alpha",
     )
     val activeVisualIndex by remember(items.size, showIndicator) {
@@ -135,7 +135,7 @@ fun <T> FitLogSegmentedControl(
                 }
                 .graphicsLayer { alpha = indicatorAlpha }
                 .fitLogShadow(level = FitLogShadow.TactileKey, shape = CircleShape)
-                .background(colors.surface, CircleShape),
+                .background(colors.surfaceElevated, CircleShape),
         )
 
         Row(

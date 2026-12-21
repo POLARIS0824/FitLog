@@ -1,6 +1,7 @@
 package com.example.fitlog.core.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -153,6 +154,7 @@ fun FitLogFloatingIconButton(
     ),
     content: @Composable () -> Unit,
 ) {
+    val border = fitLogSurfaceBorder()
     Box(
         modifier = modifier.minimumInteractiveComponentSize(),
         contentAlignment = Alignment.Center,
@@ -165,7 +167,8 @@ fun FitLogFloatingIconButton(
                 colors = colors,
                 modifier = Modifier
                     .size(IconButtonDefaults.smallContainerSize())
-                    .fitLogShadow(level = shadow, shape = CircleShape),
+                    .fitLogShadow(level = shadow, shape = CircleShape)
+                    .then(if (border != null) Modifier.border(border, CircleShape) else Modifier),
                 content = content,
             )
         }

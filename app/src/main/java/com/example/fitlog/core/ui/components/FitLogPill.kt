@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -34,7 +35,8 @@ fun FitLogPill(
     modifier: Modifier = Modifier,
     tone: FitLogPillTone = FitLogPillTone.Neutral,
     animateNumbers: Boolean = false,
-    horizontalPadding: Dp = 10.dp,
+    compact: Boolean = false,
+    horizontalPadding: Dp = if (compact) 6.dp else 10.dp,
 ) {
     val colors = FitLogTokens.colors
     val containerColor = when (tone) {
@@ -47,18 +49,24 @@ fun FitLogPill(
         FitLogPillTone.Accent -> MaterialTheme.colorScheme.onPrimaryContainer
         FitLogPillTone.Caution -> colors.onCautionSoft
     }
+    val baseStyle = if (compact) {
+        MaterialTheme.typography.labelSmall.tabular
+    } else {
+        MaterialTheme.typography.labelMedium.tabular
+    }
     val style = when (tone) {
-        FitLogPillTone.Neutral -> MaterialTheme.typography.labelMedium.tabular
-        FitLogPillTone.Accent, FitLogPillTone.Caution -> MaterialTheme.typography.labelMedium.tabular.copy(
+        FitLogPillTone.Neutral -> baseStyle
+        FitLogPillTone.Accent, FitLogPillTone.Caution -> baseStyle.copy(
             fontWeight = FontWeight.SemiBold,
         )
     }
+    val verticalPadding = if (compact) 3.dp else 4.dp
 
     Box(
         modifier = modifier
             .clip(CircleShape)
             .background(containerColor)
-            .padding(horizontal = horizontalPadding, vertical = 4.dp),
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         contentAlignment = Alignment.Center,
     ) {
         if (animateNumbers) {
@@ -73,6 +81,8 @@ fun FitLogPill(
                 style = style,
                 color = contentColor,
                 maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -108,6 +118,8 @@ fun FitLogPill(
             style = MaterialTheme.typography.labelMedium.tabular,
             color = contentColor,
             maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

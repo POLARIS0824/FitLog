@@ -14,11 +14,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 
 private val lightPrimaryPalette = fitLogPrimaryPalette(primaryLight, surfaceLight, dark = false)
 private val darkPrimaryPalette = fitLogPrimaryPalette(primaryDark, surfaceDark, dark = true)
@@ -64,7 +69,7 @@ private val lightScheme: ColorScheme = lightColorScheme(
 
 private val darkScheme: ColorScheme = darkColorScheme(
     primary = primaryDark,
-    onPrimary = Color.White,
+    onPrimary = onPrimaryDark,
     primaryContainer = darkPrimaryPalette.primarySoft,
     onPrimaryContainer = darkPrimaryPalette.onPrimarySoft,
     inversePrimary = primaryLight,
@@ -73,7 +78,7 @@ private val darkScheme: ColorScheme = darkColorScheme(
     secondaryContainer = stoneDark,
     onSecondaryContainer = inkDark,
     tertiary = primaryDark,
-    onTertiary = Color.White,
+    onTertiary = onPrimaryDark,
     tertiaryContainer = darkPrimaryPalette.primarySoft,
     onTertiaryContainer = darkPrimaryPalette.onPrimarySoft,
     background = paperBgDark,
@@ -86,16 +91,16 @@ private val darkScheme: ColorScheme = darkColorScheme(
     inverseSurface = inkDark,
     inverseOnSurface = paperBgDark,
     error = errorDark,
-    onError = paperBgDark,
+    onError = Color.White,
     errorContainer = errorContainerDark,
     onErrorContainer = onErrorContainerDark,
     outline = inkMutedDark,
     outlineVariant = borderDark,
     scrim = Color.Black,
     surfaceBright = keyMutedDark,
-    surfaceContainerLowest = paperBgDark,
+    surfaceContainerLowest = surfaceDark,
     surfaceDim = paperBgDark,
-    surfaceContainerLow = surfaceDark,
+    surfaceContainerLow = dockDark,
     surfaceContainer = stoneDark,
     surfaceContainerHigh = keyMutedDark,
     surfaceContainerHighest = keyMutedDark,
@@ -105,6 +110,7 @@ private val darkScheme: ColorScheme = darkColorScheme(
 data class FitLogColors(
     val paperBg: Color,
     val surface: Color,
+    val surfaceElevated: Color,
     val dock: Color,
     val stone: Color,
     val keyMuted: Color,
@@ -132,6 +138,7 @@ private val darkAiGlow = fitLogAiGlowPalette(primaryDark, dark = true)
 private val lightCustomColors = FitLogColors(
     paperBg = paperBgLight,
     surface = surfaceLight,
+    surfaceElevated = surfaceLight,
     dock = dockLight,
     stone = stoneLight,
     keyMuted = keyMutedLight,
@@ -156,6 +163,7 @@ private val lightCustomColors = FitLogColors(
 private val darkCustomColors = FitLogColors(
     paperBg = paperBgDark,
     surface = surfaceDark,
+    surfaceElevated = surfaceElevatedDark,
     dock = dockDark,
     stone = stoneDark,
     keyMuted = keyMutedDark,
@@ -205,7 +213,11 @@ object FitLogTokens {
         @Composable @ReadOnlyComposable get() = LocalFitLogDarkTheme.current
 
     val scrim: Color
-        @Composable @ReadOnlyComposable get() = colors.ink.copy(alpha = ScrimStrength)
+        @Composable @ReadOnlyComposable get() = if (isDark) {
+            scrimDark
+        } else {
+            colors.ink.copy(alpha = ScrimStrength)
+        }
 }
 
 @Composable
@@ -218,7 +230,10 @@ fun FitLogTheme(
     val colors = if (darkTheme) darkCustomColors else lightCustomColors
     val shadows = remember(darkTheme, colors.primary) { fitLogShadowsFor(darkTheme, colors.primary) }
     val context = LocalContext.current
-    val reducedMotion = remember(context) { isSystemAnimationDisabled(context) }
+    var reducedMotion by remember(context) { mutableStateOf(isSystemAnimationDisabled(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        reducedMotion = isSystemAnimationDisabled(context)
+    }
 
     CompositionLocalProvider(
         LocalFitLogColors provides colors,

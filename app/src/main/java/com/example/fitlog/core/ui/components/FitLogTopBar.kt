@@ -84,7 +84,7 @@ fun rememberTopBarBlurRadius(
     maxRadius: Dp = FitLogTopBarDefaults.ProgressiveBlurRadius,
 ): State<Dp> = animateDpAsState(
     targetValue = if (isScrolled) maxRadius else 0.dp,
-    animationSpec = FitLogMotion.t3EnterSpec(),
+    animationSpec = if (isScrolled) FitLogMotion.t3EnterSpec() else FitLogMotion.t3ExitSpec(),
     label = "top_bar_progressive_blur_radius",
 )
 

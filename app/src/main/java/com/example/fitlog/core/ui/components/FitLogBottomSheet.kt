@@ -318,17 +318,17 @@ fun FitLogSheetOptionRow(
     val selectedColor = MaterialTheme.colorScheme.onPrimaryContainer
     val labelColor = animateColorAsState(
         targetValue = if (selected) selectedColor else colors.ink,
-        animationSpec = FitLogMotion.t3EnterSpec(),
+        animationSpec = if (selected) FitLogMotion.t3EnterSpec() else FitLogMotion.t3ExitSpec(),
         label = "sheet_option_label_color",
     )
     val checkAlpha = animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = FitLogMotion.t3EnterSpec(),
+        animationSpec = if (selected) FitLogMotion.t3EnterSpec() else FitLogMotion.t3ExitSpec(),
         label = "sheet_option_check_alpha",
     )
     val checkScale = animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = FitLogMotion.t3EnterSpec(),
+        animationSpec = if (selected) FitLogMotion.t3EnterSpec() else FitLogMotion.t3ExitSpec(),
         label = "sheet_option_check_scale",
     )
 

@@ -54,10 +54,12 @@ fun FitLogLoadingIndicator(
     modifier: Modifier = Modifier,
     size: Dp = LoadingIndicatorDefaults.ContainerHeight,
     color: Color = LoadingIndicatorDefaults.indicatorColor,
+    delayMillis: Long = DelayedFeedbackMillis,
 ) {
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        val visible = if (delayMillis <= 0L) loading else rememberDelayedVisibility(loading, delayMillis)
         AnimatedVisibility(
-            visible = rememberDelayedVisibility(loading),
+            visible = visible,
             enter = fadeIn(FitLogMotion.t2EnterSpec()),
             exit = fadeOut(FitLogMotion.t3ExitSpec()),
         ) {

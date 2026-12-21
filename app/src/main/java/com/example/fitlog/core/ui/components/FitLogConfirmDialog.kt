@@ -49,7 +49,8 @@ private val DialogExpandedBreakpoint = 600.dp
 private val DialogPreferredHorizontalMargin = 40.dp
 private val DialogMinSafetyMargin = 16.dp
 private val DialogActionMinHeight = 48.dp
-private const val DialogScrimAlpha = 0.16f
+private const val DialogScrimAlphaLight = 0.16f
+private const val DialogScrimAlphaDark = 0.48f
 private const val DisabledActionAlpha = 0.38f
 
 internal fun resolveFitLogDialogWidth(windowWidth: Dp): Dp {
@@ -94,6 +95,7 @@ fun FitLogDialog(
     }
     val dialogWidth = resolveFitLogDialogWidth(windowWidth)
 
+    val isDark = FitLogTokens.isDark
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -104,7 +106,7 @@ fun FitLogDialog(
     ) {
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
-            dialogWindow?.setDimAmount(DialogScrimAlpha)
+            dialogWindow?.setDimAmount(if (isDark) DialogScrimAlphaDark else DialogScrimAlphaLight)
         }
         FitLogDialogCard(
             title = title,

@@ -115,7 +115,9 @@ fun FitLogRollingNumberText(
     }
 
     Row(
-        modifier = modifier.then(widthModifier),
+        modifier = modifier
+            .then(widthModifier)
+            .clipToBounds(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         var digitGroupIndex = 0
