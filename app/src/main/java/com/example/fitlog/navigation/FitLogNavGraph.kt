@@ -1,15 +1,19 @@
 package com.example.fitlog.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -44,9 +49,10 @@ import com.example.fitlog.LaunchGate
 import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.TrainingTemplateId
 import com.example.fitlog.core.ui.components.DiaryTransitionSource
+import com.example.fitlog.core.ui.components.FitLogBottomDock
 import com.example.fitlog.core.ui.components.FitLogDockTab
-import com.example.fitlog.core.ui.components.LocalFitLogNavAnimatedContentScope
 import com.example.fitlog.core.ui.components.FitLogLoadingPage
+import com.example.fitlog.core.ui.components.LocalFitLogNavAnimatedContentScope
 import com.example.fitlog.core.ui.components.LocalFitLogSharedTransitionScope
 import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTokens
@@ -65,6 +71,8 @@ import com.example.fitlog.feature.home.HomeRoute
 import com.example.fitlog.feature.home.HomeViewModel
 import com.example.fitlog.feature.onboarding.OnboardingRoute
 import com.example.fitlog.feature.onboarding.OnboardingViewModel
+import com.example.fitlog.feature.settings.SettingsRoute
+import com.example.fitlog.feature.settings.SettingsViewModel
 import com.example.fitlog.feature.template.TemplateEditRoute
 import com.example.fitlog.feature.template.TemplateEditViewModel
 import com.example.fitlog.feature.template.TemplateListRoute
@@ -98,13 +106,18 @@ fun FitLogNavGraph(
         null
     }
     val root = status.rootRoute(hasSavedTemplates)
+    var initializedRoot by remember { mutableStateOf<FitLogRoute?>(null) }
+    if (initializedRoot == null && root != null) {
+        initializedRoot = root
+    }
 
     if (root != null) {
         SideEffect(launchGate) {
             launchGate.release()
         }
     }
-    if (root == null) {
+    val startRoute = initializedRoot
+    if (startRoute == null) {
         FitLogLoadingPage(
             modifier = modifier.background(FitLogTokens.colors.paperBg),
             loading = launchGate.isReleased,
@@ -112,9 +125,9 @@ fun FitLogNavGraph(
         return
     }
 
-    val backStack = rememberNavBackStack(root)
+    val backStack = rememberNavBackStack(startRoute)
 
-    SideEffect(root) {
+    LaunchedEffect(root) {
         when {
             root == FitLogRoute.VaultSetup &&
                 (backStack.size != 1 || backStack.lastOrNull() != FitLogRoute.VaultSetup) -> {
@@ -135,30 +148,87 @@ fun FitLogNavGraph(
         }
     }
 
+    val vaultKey = readyVault?.id?.value.orEmpty()
+    val homeViewModel: HomeViewModel = viewModel(
+        key = "top_home/$vaultKey",
+        factory = HomeViewModel.factory(
+            app.vaults,
+            app.diaryFiles,
+            app.trainingTemplates,
+        ),
+    )
+    val analysisViewModel: AnalysisViewModel = viewModel(
+        key = "top_analysis/$vaultKey",
+        factory = AnalysisViewModel.factory(
+            vaults = app.vaults,
+            workoutIndex = app.workoutIndex,
+            exerciseCatalog = app.exerciseCatalog,
+            analysisPreferences = app.analysisPreferences,
+        ),
+    )
+    val settingsViewModel: SettingsViewModel = viewModel(
+        key = "top_settings/$vaultKey",
+        factory = SettingsViewModel.factory(
+            vaults = app.vaults,
+            templateStore = app.trainingTemplates,
+            catalogStore = app.exerciseCatalog,
+            unmatchedCache = app.unmatchedCache,
+            appPreferences = app.appPreferences,
+            analysisPreferences = app.analysisPreferences,
+        ),
+    )
+
     val reducedMotion = FitLogMotion.isReduced
-    val sharedEnterSpec = FitLogMotion.t2EnterSpec<Float>()
-    val sharedExitSpec = FitLogMotion.t3ExitSpec<Float>()
+    val sharedFadeSpec = FitLogMotion.t2EnterSpec<Float>()
+    val tabFadeSpec = FitLogMotion.t3EnterSpec<Float>()
     val pageOffsetSpec = FitLogMotion.t2OffsetSpec()
     val pageEnterFadeSpec = FitLogMotion.t2EnterSpec<Float>()
     val pageExitFadeSpec = FitLogMotion.t2ExitSpec<Float>()
     val predictivePopScaleSpec = FitLogMotion.t2FloatSpec()
-    val sharedFadeTransform = remember(sharedEnterSpec, sharedExitSpec) {
-        fadeIn(sharedEnterSpec) togetherWith fadeOut(sharedExitSpec)
+    val sharedFadeTransform = remember(sharedFadeSpec) {
+        fadeIn(sharedFadeSpec) togetherWith fadeOut(sharedFadeSpec)
+    }
+    val tabFadeTransform = remember(tabFadeSpec) {
+        fadeIn(tabFadeSpec) togetherWith fadeOut(tabFadeSpec)
     }
     val reducedFadeTransform = remember {
         fadeIn(FitLogMotion.reducedFadeTween()) togetherWith fadeOut(FitLogMotion.reducedFadeTween())
     }
-    val fadeMetadata = remember(sharedFadeTransform) {
+    val tabMetadata = remember(tabFadeTransform, reducedMotion) {
+        val transform = if (reducedMotion) reducedFadeTransform else tabFadeTransform
         metadata {
-            put(NavDisplay.TransitionKey) { sharedFadeTransform }
-            put(NavDisplay.PopTransitionKey) { sharedFadeTransform }
-            put(NavDisplay.PredictivePopTransitionKey) { sharedFadeTransform }
+            put(NavDisplay.TransitionKey) { transform }
+            put(NavDisplay.PopTransitionKey) { transform }
+            put(NavDisplay.PredictivePopTransitionKey) { transform }
+        }
+    }
+    val fadeMetadata = remember(sharedFadeTransform, reducedMotion) {
+        val transform = if (reducedMotion) reducedFadeTransform else sharedFadeTransform
+        metadata {
+            put(NavDisplay.TransitionKey) { transform }
+            put(NavDisplay.PopTransitionKey) { transform }
+            put(NavDisplay.PredictivePopTransitionKey) { transform }
         }
     }
 
     val pushRoute: (FitLogRoute) -> Unit = { target ->
         if (backStack.lastOrNull() != target) {
             backStack.add(target)
+        }
+    }
+
+    val selectDockTab: (FitLogDockTab) -> Unit = { tab ->
+        val target = when (tab) {
+            FitLogDockTab.DIARY -> FitLogRoute.Home
+            FitLogDockTab.ANALYSIS -> FitLogRoute.Analysis
+            FitLogDockTab.SETTINGS -> FitLogRoute.Settings
+        }
+        if (backStack.lastOrNull() != target) {
+            backStack.clear()
+            backStack.add(FitLogRoute.Home)
+            if (target != FitLogRoute.Home) {
+                backStack.add(target)
+            }
         }
     }
 
@@ -201,7 +271,7 @@ fun FitLogNavGraph(
                                 backStack.clear()
                                 backStack.add(FitLogRoute.Onboarding)
                             }
-                            backStack.size > 1 && backStack.firstOrNull() == FitLogRoute.Home -> {
+                            backStack.size > 1 -> {
                                 backStack.removeLastOrNull()
                             }
                             backStack.lastOrNull() != FitLogRoute.Home -> {
@@ -210,11 +280,12 @@ fun FitLogNavGraph(
                             }
                         }
                     },
+                    onBack = if (backStack.size > 1) onBack else null,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
             entry<FitLogRoute.Onboarding>(
-                clazzContentKey = { "onboarding/${readyVault?.id?.value.orEmpty()}" },
+                clazzContentKey = { "onboarding/$vaultKey" },
                 metadata = fadeMetadata,
             ) {
                 OnboardingRoute(
@@ -234,63 +305,29 @@ fun FitLogNavGraph(
                 )
             }
             entry<FitLogRoute.Home>(
-                clazzContentKey = { "home/${readyVault?.id?.value.orEmpty()}" },
-                metadata = fadeMetadata,
+                clazzContentKey = { "home/$vaultKey" },
+                metadata = tabMetadata,
             ) {
                 HomeRoute(
-                    viewModel = viewModel(
-                        factory = HomeViewModel.factory(
-                            app.vaults,
-                            app.diaryFiles,
-                            app.trainingTemplates,
-                        ),
-                    ),
+                    viewModel = homeViewModel,
                     onOpenDiary = { date ->
-                        pushRoute(FitLogRoute.Today(date.iso))
+                        pushRoute(FitLogRoute.Today(date.iso, TodayOrigin.Home))
                     },
                     onOpenToday = {
-                        pushRoute(FitLogRoute.Today())
+                        pushRoute(FitLogRoute.Today(origin = TodayOrigin.Other))
                     },
                     onOpenCalendar = {
                         pushRoute(FitLogRoute.Calendar)
-                    },
-                    onSelectDockTab = { tab ->
-                        when (tab) {
-                            FitLogDockTab.DIARY -> Unit
-                            FitLogDockTab.ANALYSIS -> pushRoute(FitLogRoute.Analysis)
-                            FitLogDockTab.TEMPLATES -> pushRoute(FitLogRoute.TemplateList)
-                        }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
             entry<FitLogRoute.Analysis>(
-                clazzContentKey = { "analysis/${readyVault?.id?.value.orEmpty()}" },
-                metadata = fadeMetadata,
+                clazzContentKey = { "analysis/$vaultKey" },
+                metadata = tabMetadata,
             ) {
                 AnalysisRoute(
-                    viewModel = viewModel(
-                        factory = AnalysisViewModel.factory(
-                            vaults = app.vaults,
-                            workoutIndex = app.workoutIndex,
-                            exerciseCatalog = app.exerciseCatalog,
-                            analysisPreferences = app.analysisPreferences,
-                        ),
-                    ),
-                    onBack = onBack,
-                    onSelectDockTab = { tab ->
-                        when (tab) {
-                            FitLogDockTab.DIARY -> {
-                                backStack.clear()
-                                backStack.add(FitLogRoute.Home)
-                            }
-                            FitLogDockTab.ANALYSIS -> Unit
-                            FitLogDockTab.TEMPLATES -> pushRoute(FitLogRoute.TemplateList)
-                        }
-                    },
-                    onNewLog = {
-                        pushRoute(FitLogRoute.Today())
-                    },
+                    viewModel = analysisViewModel,
                     onOpenExerciseHistory = { exerciseKey ->
                         pushRoute(FitLogRoute.ExerciseHistory(exerciseKey))
                     },
@@ -303,8 +340,23 @@ fun FitLogNavGraph(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            entry<FitLogRoute.Settings>(
+                clazzContentKey = { "settings/$vaultKey" },
+                metadata = tabMetadata,
+            ) {
+                SettingsRoute(
+                    viewModel = settingsViewModel,
+                    onOpenTemplates = {
+                        pushRoute(FitLogRoute.TemplateList)
+                    },
+                    onOpenVaultSetup = {
+                        pushRoute(FitLogRoute.VaultSetup)
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             entry<FitLogRoute.ExerciseLibrary>(
-                clazzContentKey = { "exercise_library/${readyVault?.id?.value.orEmpty()}" },
+                clazzContentKey = { "exercise_library/$vaultKey" },
             ) {
                 ExerciseLibraryRoute(
                     viewModel = viewModel(
@@ -322,7 +374,7 @@ fun FitLogNavGraph(
                 )
             }
             entry<FitLogRoute.MonthlyTonnageArchive>(
-                clazzContentKey = { "monthly_archive/${readyVault?.id?.value.orEmpty()}" },
+                clazzContentKey = { "monthly_archive/$vaultKey" },
             ) {
                 MonthlyArchiveRoute(
                     viewModel = viewModel(
@@ -338,7 +390,7 @@ fun FitLogNavGraph(
             }
             entry<FitLogRoute.ExerciseHistory>(
                 clazzContentKey = { route ->
-                    "exercise_history/${readyVault?.id?.value.orEmpty()}/${route.exerciseKey}"
+                    "exercise_history/$vaultKey/${route.exerciseKey}"
                 },
             ) { route ->
                 ExerciseHistoryRoute(
@@ -353,13 +405,13 @@ fun FitLogNavGraph(
                     ),
                     onBack = onBack,
                     onOpenDiaryDate = { date ->
-                        pushRoute(FitLogRoute.Today(date.iso))
+                        pushRoute(FitLogRoute.Today(date.iso, TodayOrigin.Other))
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
             entry<FitLogRoute.Calendar>(
-                clazzContentKey = { "calendar/${readyVault?.id?.value.orEmpty()}" },
+                clazzContentKey = { "calendar/$vaultKey" },
             ) {
                 CalendarRoute(
                     viewModel = viewModel(
@@ -379,16 +431,17 @@ fun FitLogNavGraph(
             }
             entry<FitLogRoute.Today>(
                 clazzContentKey = { route ->
-                    "today/${readyVault?.id?.value.orEmpty()}/${route.dateIso ?: "current"}/${route.origin.name}"
+                    "today/$vaultKey/${route.dateIso ?: "current"}/${route.origin.name}"
                 },
-                metadata = fadeMetadata,
             ) { route ->
                 val targetDate = route.dateIso?.let { DiaryDate.parseOrNull(it) }
                     ?: DiaryDate(LocalDate.now().toString())
                 val sharedTransitionSource = when (route.origin) {
                     TodayOrigin.Home -> DiaryTransitionSource.Home
                     TodayOrigin.Calendar -> DiaryTransitionSource.Calendar
+                    TodayOrigin.Other -> DiaryTransitionSource.Home
                 }
+                val enableShared = route.dateIso != null && route.origin != TodayOrigin.Other
                 TodayRoute(
                     viewModel = viewModel(
                         factory = TodayViewModel.factory(
@@ -397,10 +450,11 @@ fun FitLogNavGraph(
                             exerciseCatalogStore = app.exerciseCatalog,
                             trainingTemplateStore = app.trainingTemplates,
                             targetDate = targetDate,
+                            appPreferences = app.appPreferences,
                         ),
                     ),
                     onChangeVault = { pushRoute(FitLogRoute.VaultSetup) },
-                    sharedTransitionDate = if (route.dateIso != null) targetDate else null,
+                    sharedTransitionDate = if (enableShared) targetDate else null,
                     sharedTransitionSource = sharedTransitionSource,
                     onManageTemplates = { pushRoute(FitLogRoute.TemplateList) },
                     onEditTemplate = { templateId ->
@@ -411,7 +465,7 @@ fun FitLogNavGraph(
                 )
             }
             entry<FitLogRoute.TemplateList>(
-                clazzContentKey = { "template_list/${readyVault?.id?.value.orEmpty()}" },
+                clazzContentKey = { "template_list/$vaultKey" },
             ) {
                 TemplateListRoute(
                     viewModel = viewModel(
@@ -432,7 +486,7 @@ fun FitLogNavGraph(
             }
             entry<FitLogRoute.TemplateEdit>(
                 clazzContentKey = { route ->
-                    "template_edit/${readyVault?.id?.value.orEmpty()}/${route.templateId}"
+                    "template_edit/$vaultKey/${route.templateId}"
                 },
             ) { route ->
                 TemplateEditRoute(
@@ -464,70 +518,113 @@ fun FitLogNavGraph(
         onBackCompleted = onBack,
     )
 
+    val activeDockTab = when (backStack.lastOrNull()) {
+        FitLogRoute.Home -> FitLogDockTab.DIARY
+        FitLogRoute.Analysis -> FitLogDockTab.ANALYSIS
+        FitLogRoute.Settings -> FitLogDockTab.SETTINGS
+        else -> null
+    }
+    var lastDockTab by remember { mutableStateOf(FitLogDockTab.DIARY) }
+    if (activeDockTab != null) {
+        lastDockTab = activeDockTab
+    }
+
     val directionMultiplier = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
-    SharedTransitionLayout(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(FitLogTokens.colors.paperBg),
     ) {
-        CompositionLocalProvider(LocalFitLogSharedTransitionScope provides this) {
-            NavDisplay(
-                sceneState = sceneState,
-                navigationEventState = sceneBackState,
-                modifier = Modifier.fillMaxSize(),
-                transitionSpec = {
-                    when {
-                        reducedMotion -> reducedFadeTransform
-                        isSharedElementTransition() -> sharedFadeTransform
-                        else -> slideInHorizontally(
-                            animationSpec = pageOffsetSpec,
-                            initialOffsetX = { directionMultiplier * it },
-                        ) togetherWith (
-                            slideOutHorizontally(
+        SharedTransitionLayout(
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            CompositionLocalProvider(LocalFitLogSharedTransitionScope provides this) {
+                NavDisplay(
+                    sceneState = sceneState,
+                    navigationEventState = sceneBackState,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        when {
+                            reducedMotion -> reducedFadeTransform
+                            isTopTabTransition() -> tabFadeTransform
+                            isSharedElementTransition() -> sharedFadeTransform
+                            else -> slideInHorizontally(
                                 animationSpec = pageOffsetSpec,
-                                targetOffsetX = { directionMultiplier * -it / 4 },
-                            ) + fadeOut(pageExitFadeSpec)
-                        )
-                    }
-                },
-                popTransitionSpec = {
-                    when {
-                        reducedMotion -> reducedFadeTransform
-                        isSharedElementTransition() -> sharedFadeTransform
-                        else -> (
-                            slideInHorizontally(
-                                animationSpec = pageOffsetSpec,
-                                initialOffsetX = { directionMultiplier * -it / 4 },
-                            ) + fadeIn(pageEnterFadeSpec)
-                        ) togetherWith slideOutHorizontally(
-                            animationSpec = pageOffsetSpec,
-                            targetOffsetX = { directionMultiplier * it },
-                        )
-                    }
-                },
-                predictivePopTransitionSpec = {
-                    when {
-                        reducedMotion -> reducedFadeTransform
-                        isSharedElementTransition() -> sharedFadeTransform
-                        else -> (
-                            slideInHorizontally(
-                                animationSpec = pageOffsetSpec,
-                                initialOffsetX = { directionMultiplier * -it / 4 },
-                            ) + fadeIn(pageEnterFadeSpec)
-                        ) togetherWith (
-                            slideOutHorizontally(
+                                initialOffsetX = { directionMultiplier * it },
+                            ) togetherWith (
+                                slideOutHorizontally(
+                                    animationSpec = pageOffsetSpec,
+                                    targetOffsetX = { directionMultiplier * -it / 4 },
+                                ) + fadeOut(pageExitFadeSpec)
+                            )
+                        }
+                    },
+                    popTransitionSpec = {
+                        when {
+                            reducedMotion -> reducedFadeTransform
+                            isTopTabTransition() -> tabFadeTransform
+                            isSharedElementTransition() -> sharedFadeTransform
+                            else -> (
+                                slideInHorizontally(
+                                    animationSpec = pageOffsetSpec,
+                                    initialOffsetX = { directionMultiplier * -it / 4 },
+                                ) + fadeIn(pageEnterFadeSpec)
+                            ) togetherWith slideOutHorizontally(
                                 animationSpec = pageOffsetSpec,
                                 targetOffsetX = { directionMultiplier * it },
-                            ) + scaleOut(
-                                targetScale = 0.92f,
-                                animationSpec = predictivePopScaleSpec,
                             )
-                        )
-                    }
-                },
+                        }
+                    },
+                    predictivePopTransitionSpec = {
+                        when {
+                            reducedMotion -> reducedFadeTransform
+                            isTopTabTransition() -> tabFadeTransform
+                            isSharedElementTransition() -> sharedFadeTransform
+                            else -> (
+                                slideInHorizontally(
+                                    animationSpec = pageOffsetSpec,
+                                    initialOffsetX = { directionMultiplier * -it / 4 },
+                                ) + fadeIn(pageEnterFadeSpec)
+                            ) togetherWith (
+                                slideOutHorizontally(
+                                    animationSpec = pageOffsetSpec,
+                                    targetOffsetX = { directionMultiplier * it },
+                                ) + scaleOut(
+                                    targetScale = 0.92f,
+                                    animationSpec = predictivePopScaleSpec,
+                                )
+                            )
+                        }
+                    },
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = activeDockTab != null,
+            enter = fadeIn(FitLogMotion.t3EnterSpec()) + slideInVertically(
+                animationSpec = FitLogMotion.t2OffsetSpec(),
+                initialOffsetY = { it / 2 },
+            ),
+            exit = fadeOut(FitLogMotion.t3ExitSpec()) + slideOutVertically(
+                animationSpec = FitLogMotion.t2OffsetSpec(),
+                targetOffsetY = { it / 2 },
+            ),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            FitLogBottomDock(
+                selectedTab = activeDockTab ?: lastDockTab,
+                onSelectTab = selectDockTab,
+                onNewLog = { pushRoute(FitLogRoute.Today(origin = TodayOrigin.Other)) },
             )
         }
     }
+}
+
+private fun AnimatedContentTransitionScope<Scene<NavKey>>.isTopTabTransition(): Boolean {
+    val from = initialState.key
+    val to = targetState.key
+    return from.isTopTabRoute() && to.isTopTabRoute()
 }
 
 private fun AnimatedContentTransitionScope<Scene<NavKey>>.isSharedElementTransition(): Boolean {
@@ -543,8 +640,17 @@ private fun AnimatedContentTransitionScope<Scene<NavKey>>.isSharedElementTransit
     return isHomeToday || isCalendarToday || isOnboarding || isTemplateListEdit
 }
 
+private fun Any.isTopTabRoute(): Boolean =
+    isHomeRoute() || isAnalysisRoute() || isSettingsRoute()
+
 private fun Any.isHomeRoute(): Boolean =
     this is FitLogRoute.Home || (this is String && startsWith("home/"))
+
+private fun Any.isAnalysisRoute(): Boolean =
+    this is FitLogRoute.Analysis || (this is String && startsWith("analysis/"))
+
+private fun Any.isSettingsRoute(): Boolean =
+    this is FitLogRoute.Settings || (this is String && startsWith("settings/"))
 
 private fun Any.isCalendarRoute(): Boolean =
     this is FitLogRoute.Calendar || (this is String && startsWith("calendar/"))

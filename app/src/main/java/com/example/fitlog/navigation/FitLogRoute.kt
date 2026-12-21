@@ -19,6 +19,9 @@ sealed interface FitLogRoute : NavKey {
     data object Analysis : FitLogRoute
 
     @Serializable
+    data object Settings : FitLogRoute
+
+    @Serializable
     data object ExerciseLibrary : FitLogRoute
 
     @Serializable
@@ -47,6 +50,7 @@ sealed interface FitLogRoute : NavKey {
 enum class TodayOrigin {
     Home,
     Calendar,
+    Other,
 }
 
 internal fun VaultStatus.rootRoute(hasSavedTemplates: Boolean? = null): FitLogRoute? = when (this) {

@@ -3,8 +3,6 @@ package com.example.fitlog.feature.vault
 import android.Manifest
 import android.app.Application
 import android.os.Environment
-import com.example.fitlog.core.vault.TodayPreferences
-import com.example.fitlog.core.vault.TodayPreferencesStore
 import com.example.fitlog.core.vault.VaultRepository
 import com.example.fitlog.core.vault.VaultStatus
 import com.example.fitlog.core.vault.VaultStorageAccess
@@ -85,18 +83,6 @@ class VaultSetupAndPreferencesBugsTest {
         } finally {
             collector.cancel()
         }
-    }
-
-    @Test
-    fun todayPreferencesStore_corruptedDataStoreFile_emitsDefaultsInsteadOfCrashing() = runBlocking {
-        val dsFile = File(app.filesDir, "datastore/fitlog_today_preferences.preferences_pb")
-        dsFile.parentFile?.mkdirs()
-        dsFile.writeBytes(byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x00, 0x7F, 0x11))
-
-        val store = TodayPreferencesStore(app)
-        val prefs = store.preferences.first()
-
-        assertEquals(TodayPreferences(), prefs)
     }
 
     private suspend fun waitUntil(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {

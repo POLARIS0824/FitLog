@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import com.example.fitlog.R
 import com.example.fitlog.core.model.Vault
 import com.example.fitlog.core.model.VaultId
-import com.example.fitlog.core.vault.TodayPreferencesStore
 import com.example.fitlog.core.vault.VaultProblem
 import com.example.fitlog.core.vault.VaultStatus
 import java.util.Locale
@@ -51,14 +50,5 @@ class FitLogRouteTest {
 
         assertEquals("No training planned", enContext.getString(R.string.today_pick_focus))
         assertEquals("今日尚未安排训练", zhContext.getString(R.string.today_pick_focus))
-
-        assertEquals(
-            listOf("Great", "Steady", "Tired"),
-            TodayPreferencesStore(enContext).defaultMoodLabels(),
-        )
-        assertEquals(
-            listOf("状态很好", "平平淡淡", "有点疲惫"),
-            TodayPreferencesStore(zhContext).defaultMoodLabels(),
-        )
     }
 }

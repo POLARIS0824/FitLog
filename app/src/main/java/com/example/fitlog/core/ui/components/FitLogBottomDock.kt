@@ -65,7 +65,7 @@ import kotlinx.coroutines.launch
 
 private val DockHeight = 56.dp
 private val DockTabHeight = 48.dp
-private val DockTabWidth = 68.dp
+private val DockTabWidth = 72.dp
 private val DockTabGap = 4.dp
 private val DockInset = 4.dp
 
@@ -76,7 +76,7 @@ enum class FitLogDockTab(
 ) {
     DIARY(R.drawable.article_24px, R.drawable.article_filled_24px, R.string.dock_tab_diary),
     ANALYSIS(R.drawable.analytics_24px, R.drawable.analytics_filled_24px, R.string.dock_tab_analysis),
-    TEMPLATES(R.drawable.settings_24px, R.drawable.settings_filled_24px, R.string.dock_tab_templates),
+    SETTINGS(R.drawable.settings_24px, R.drawable.settings_filled_24px, R.string.dock_tab_settings),
 }
 
 @Composable
@@ -132,7 +132,6 @@ fun FitLogBottomDock(
         ) {
             FitLogFloatingPill(
                 modifier = Modifier.height(DockHeight),
-                border = null,
             ) {
                 Box(
                     modifier = Modifier
@@ -168,17 +167,10 @@ fun FitLogBottomDock(
                                         pendingSelectionJob?.cancel()
                                         pendingSelectionJob = null
                                     },
-                                    onSelectIndex = { index, fromDrag ->
+                                    onSelectIndex = { index, _ ->
                                         pendingSelectionJob?.cancel()
-                                        if (fromDrag) {
-                                            pendingSelectionJob = null
-                                            currentOnSelectTab(tabs[index])
-                                        } else {
-                                            pendingSelectionJob = scope.launch {
-                                                delay(FitLogMotion.T3EnterMillis.toLong())
-                                                currentOnSelectTab(tabs[index])
-                                            }
-                                        }
+                                        pendingSelectionJob = null
+                                        currentOnSelectTab(tabs[index])
                                     },
                                     indicator = indicatorIndex,
                                     animationSpec = indicatorSpec,

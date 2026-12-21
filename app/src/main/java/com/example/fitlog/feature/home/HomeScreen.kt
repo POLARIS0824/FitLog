@@ -1,6 +1,10 @@
 package com.example.fitlog.feature.home
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -28,8 +32,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fitlog.R
 import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.TrainingFocus
-import com.example.fitlog.core.ui.components.FitLogBottomDock
-import com.example.fitlog.core.ui.components.FitLogDockTab
 import com.example.fitlog.core.ui.components.FitLogDocumentTitle
 import com.example.fitlog.core.ui.components.FitLogErrorBanner
 import com.example.fitlog.core.ui.components.FitLogErrorBannerAction
@@ -39,6 +41,7 @@ import com.example.fitlog.core.ui.components.pageMargin
 import com.example.fitlog.core.ui.model.DiaryRecordBadge
 import com.example.fitlog.core.ui.model.DiaryRecordItem
 import com.example.fitlog.core.ui.model.DiaryRecordTitle
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.feature.home.components.HomeDiarySectionBlock
 import com.example.fitlog.feature.home.components.HomeEmptyCard
@@ -50,7 +53,6 @@ fun HomeRoute(
     onOpenDiary: (DiaryDate) -> Unit,
     onOpenToday: () -> Unit,
     onOpenCalendar: () -> Unit,
-    onSelectDockTab: (FitLogDockTab) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -74,7 +76,6 @@ fun HomeRoute(
     HomeScreen(
         state = state,
         onAction = onAction,
-        onSelectDockTab = onSelectDockTab,
         modifier = modifier,
     )
 }
@@ -83,7 +84,6 @@ fun HomeRoute(
 private fun HomeScreen(
     state: HomeUiState,
     onAction: (HomeAction) -> Unit,
-    onSelectDockTab: (FitLogDockTab) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -103,90 +103,90 @@ private fun HomeScreen(
             )
         },
         isScrolled = isScrolled,
-        bottomOverlay = {
-            if (state.loadState is HomeLoadState.Ready) {
-                FitLogBottomDock(
-                    selectedTab = FitLogDockTab.DIARY,
-                    onSelectTab = onSelectDockTab,
-                    onNewLog = { onAction(HomeAction.OpenToday) },
-                )
-            }
-        },
     ) { innerPadding ->
-        when (val loadState = state.loadState) {
-            HomeLoadState.Loading -> {
-                FitLogLoadingPage(
-                    modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
-                )
-            }
-            is HomeLoadState.Error -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = innerPadding.calculateTopPadding())
-                        .padding(horizontal = pageMargin(), vertical = 16.dp)
-                        .navigationBarsPadding(),
-                ) {
-                    FitLogErrorBanner(
-                        message = loadState.error.displayMessage(),
-                        actions = {
-                            FitLogErrorBannerAction(
-                                label = stringResource(R.string.common_retry),
-                                onClick = { onAction(HomeAction.RetryLoad) },
-                            )
-                        },
+        val enterSpec = FitLogMotion.t3EnterSpec<Float>()
+        val exitSpec = FitLogMotion.t3ExitSpec<Float>()
+        AnimatedContent(
+            targetState = state.loadState,
+            contentKey = { it::class },
+            transitionSpec = { fadeIn(enterSpec) togetherWith fadeOut(exitSpec) },
+            label = "home_load_state",
+        ) { loadState ->
+            when (loadState) {
+                HomeLoadState.Loading -> {
+                    FitLogLoadingPage(
+                        modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
                     )
                 }
-            }
-            is HomeLoadState.Ready -> {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        top = innerPadding.calculateTopPadding(),
-                        bottom = navBarBottom + 96.dp,
-                    ),
-                ) {
-                    state.error?.let { error ->
-                        item(key = "home_error_banner") {
-                            FitLogErrorBanner(
-                                message = error.displayMessage(),
-                                modifier = Modifier.padding(
-                                    horizontal = pageMargin(),
-                                    vertical = 4.dp,
-                                ),
-                                actions = {
-                                    FitLogErrorBannerAction(
-                                        label = stringResource(R.string.common_dismiss),
-                                        onClick = { onAction(HomeAction.ClearError) },
-                                    )
-                                },
-                            )
-                        }
-                    }
-
-                    item(key = "home_title") {
-                        FitLogDocumentTitle(
-                            text = stringResource(R.string.home_title),
+                is HomeLoadState.Error -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = innerPadding.calculateTopPadding())
+                            .padding(horizontal = pageMargin(), vertical = 16.dp)
+                            .navigationBarsPadding(),
+                    ) {
+                        FitLogErrorBanner(
+                            message = loadState.error.displayMessage(),
+                            actions = {
+                                FitLogErrorBannerAction(
+                                    label = stringResource(R.string.common_retry),
+                                    onClick = { onAction(HomeAction.RetryLoad) },
+                                )
+                            },
                         )
                     }
+                }
+                is HomeLoadState.Ready -> {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            top = innerPadding.calculateTopPadding(),
+                            bottom = navBarBottom + 96.dp,
+                        ),
+                    ) {
+                        state.error?.let { error ->
+                            item(key = "home_error_banner") {
+                                FitLogErrorBanner(
+                                    message = error.displayMessage(),
+                                    modifier = Modifier.padding(
+                                        horizontal = pageMargin(),
+                                        vertical = 4.dp,
+                                    ),
+                                    actions = {
+                                        FitLogErrorBannerAction(
+                                            label = stringResource(R.string.common_dismiss),
+                                            onClick = { onAction(HomeAction.ClearError) },
+                                        )
+                                    },
+                                )
+                            }
+                        }
 
-                    if (loadState.sections.isEmpty()) {
-                        item(key = "home_empty") {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            HomeEmptyCard(
-                                onStartToday = { onAction(HomeAction.OpenToday) },
+                        item(key = "home_title") {
+                            FitLogDocumentTitle(
+                                text = stringResource(R.string.home_title),
                             )
                         }
-                    } else {
-                        items(
-                            items = loadState.sections,
-                            key = { section -> section.key.stableKey() },
-                        ) { section ->
-                            HomeDiarySectionBlock(
-                                section = section,
-                                onOpenDiary = { item -> onAction(HomeAction.OpenDiary(item.date)) },
-                            )
+
+                        if (loadState.sections.isEmpty()) {
+                            item(key = "home_empty") {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                HomeEmptyCard(
+                                    onStartToday = { onAction(HomeAction.OpenToday) },
+                                )
+                            }
+                        } else {
+                            items(
+                                items = loadState.sections,
+                                key = { section -> section.key.stableKey() },
+                            ) { section ->
+                                HomeDiarySectionBlock(
+                                    section = section,
+                                    onOpenDiary = { item -> onAction(HomeAction.OpenDiary(item.date)) },
+                                )
+                            }
                         }
                     }
                 }
