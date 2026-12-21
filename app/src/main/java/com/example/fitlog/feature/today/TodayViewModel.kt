@@ -16,7 +16,9 @@ import com.example.fitlog.core.model.TrainingFocus
 import com.example.fitlog.core.model.TrainingFocusPreset
 import com.example.fitlog.core.model.Vault
 import com.example.fitlog.core.model.WeightMode
+import com.example.fitlog.core.model.WeightUnit
 import com.example.fitlog.core.model.mergeIdenticalLoadAndReps
+import com.example.fitlog.core.vault.AppPreferencesStore
 import com.example.fitlog.core.vault.DiaryFileStore
 import com.example.fitlog.core.vault.ExerciseCatalogStore
 import com.example.fitlog.core.vault.TrainingTemplateStore
@@ -44,6 +46,7 @@ class TodayViewModel(
     private val exerciseCatalogStore: ExerciseCatalogStore,
     private val trainingTemplateStore: TrainingTemplateStore = TrainingTemplateStore(),
     private val targetDate: DiaryDate = DiaryDate(LocalDate.now().toString()),
+    private val appPreferences: AppPreferencesStore? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         TodayUiState(draft = DiaryDraft(date = targetDate)),
@@ -59,6 +62,7 @@ class TodayViewModel(
     )
 
     private var activeVault: Vault? = null
+    private var defaultWeightUnit: WeightUnit = WeightUnit.KG
     private var loadJob: Job? = null
     private var catalogJob: Job? = null
     private var templateJob: Job? = null
@@ -66,6 +70,13 @@ class TodayViewModel(
     private var pendingDeletionJob: Job? = null
 
     init {
+        if (appPreferences != null) {
+            viewModelScope.launch {
+                appPreferences.preferences.collect { prefs ->
+                    defaultWeightUnit = prefs.defaultWeightUnit
+                }
+            }
+        }
         viewModelScope.launch {
             vaults.status.collectLatest { status ->
                 when (status) {
@@ -208,6 +219,7 @@ class TodayViewModel(
             vault = vault,
             date = _uiState.value.draft.date,
             isBusy = _uiState.value.isLoading || loadJob?.isActive == true,
+            hasExternalConflict = _uiState.value.hasExternalConflict,
             resolveCatalog = { resolveCatalogForSync(vault) },
             onHydrated = ::applyHydratedDraft,
         )
@@ -256,11 +268,17 @@ class TodayViewModel(
                 null
             }
             val content = raw ?: DiaryMarkdownFormatter.formatDraft(draftSnapshot)
+            val warnings = DiaryMarkdownParser.parse(
+                date = draftSnapshot.date,
+                raw = content,
+                catalog = _uiState.value.catalog,
+            ).parseWarnings
             _uiState.update { state ->
                 state.copy(
                     overlay = TodayOverlay.MarkdownSource(
                         fileName = "${draftSnapshot.date.iso}.md",
                         content = content,
+                        warnings = warnings,
                     ),
                 )
             }
@@ -333,10 +351,11 @@ class TodayViewModel(
                     val nextExercises = if (defs.isNotEmpty()) {
                         if (state.draft.focus == normalizedFocus && state.draft.exercises.isNotEmpty()) {
                             val existingIds = state.draft.exercises.mapTo(HashSet()) { it.exerciseId }
-                            val missing = defs.filterNot { it.id in existingIds }.map { it.toDefaultEntry() }
+                            val missing = defs.filterNot { it.id in existingIds }
+                                .map { it.toDefaultEntry(defaultWeightUnit) }
                             state.draft.exercises + missing
                         } else {
-                            defs.map { it.toDefaultEntry() }
+                            defs.map { it.toDefaultEntry(defaultWeightUnit) }
                         }
                     } else {
                         state.draft.exercises
@@ -379,7 +398,7 @@ class TodayViewModel(
             when (val overlay = state.overlay) {
                 is TodayOverlay.ConfirmReplaceExercises -> {
                     val defs = state.exercisesForFocus(overlay.targetFocus)
-                    val nextExercises = defs.map { it.toDefaultEntry() }
+                    val nextExercises = defs.map { it.toDefaultEntry(defaultWeightUnit) }
                     shouldPersist = true
                     state.copy(
                         draft = state.draft.copy(
@@ -408,7 +427,11 @@ class TodayViewModel(
                 is TodayOverlay.ConfirmDeleteTodayRecord -> {
                     shouldPersist = true
                     state.copy(
-                        draft = DiaryDraft(date = state.draft.date),
+                        draft = state.draft.copy(
+                            focus = null,
+                            exercises = emptyList(),
+                            note = "",
+                        ),
                         overlay = TodayOverlay.None,
                         quickEditor = QuickEditorState.Hidden,
                         pendingDeletion = null,
@@ -431,11 +454,10 @@ class TodayViewModel(
         if (!_uiState.value.hasLoaded) return
         _uiState.update { state ->
             val draft = state.draft
-            val hasContent = draft.focus != null ||
+            val hasManagedContent = draft.focus != null ||
                 draft.exercises.isNotEmpty() ||
-                draft.note.isNotBlank() ||
-                !draft.sourceMarkdown.isNullOrBlank()
-            if (!hasContent) return@update state
+                draft.note.isNotBlank()
+            if (!hasManagedContent) return@update state
             state.copy(
                 quickEditor = QuickEditorState.Hidden,
                 overlay = TodayOverlay.ConfirmDeleteTodayRecord(
@@ -509,7 +531,7 @@ class TodayViewModel(
                 )
             }
             val (baseExercises, _) = mergeActiveExerciseIfNeeded(state)
-            val entry = candidate.toDefaultEntry()
+            val entry = candidate.toDefaultEntry(defaultWeightUnit)
             added = true
             val nextDraft = state.draft.copy(
                 exercises = baseExercises + entry,
@@ -713,7 +735,7 @@ class TodayViewModel(
             val editor = state.activeEditor ?: return@update state
             val entry = state.activeExercise ?: return@update state
             val targetMode = WeightMode.fromBasis(definition.defaultBasis)
-            val updatedGroups = entry.groups.map { it.withLoadMode(targetMode) }
+            val updatedGroups = entry.groups.map { it.withLoadMode(targetMode, defaultWeightUnit) }
             val updated = entry.copy(
                 exerciseId = definition.id,
                 canonicalName = definition.canonicalName,
@@ -742,7 +764,7 @@ class TodayViewModel(
             val editor = state.activeEditor ?: return@update state
             val entry = state.activeExercise ?: return@update state
             val group = state.activeGroup ?: return@update state
-            val nextGroup = group.withLoadMode(mode)
+            val nextGroup = group.withLoadMode(mode, defaultWeightUnit)
             val updatedGroups = entry.groups.toMutableList().apply { set(editor.groupIndex, nextGroup) }
             val updatedExercises = state.draft.exercises.map { item ->
                 if (item.localId == entry.localId) item.copy(groups = updatedGroups) else item
@@ -821,7 +843,7 @@ class TodayViewModel(
             val editor = state.activeEditor ?: return@update state
             val entry = state.activeExercise ?: return@update state
             val group = state.activeGroup ?: return@update state
-            val updatedGroup = group.stepped(editor.field, direction)
+            val updatedGroup = group.stepped(editor.field, direction, defaultWeightUnit)
             val updatedGroups = entry.groups.toMutableList().apply { set(editor.groupIndex, updatedGroup) }
             val updatedExercises = state.draft.exercises.map { item ->
                 if (item.localId == entry.localId) item.copy(groups = updatedGroups) else item
@@ -935,7 +957,7 @@ class TodayViewModel(
             val entry = state.activeExercise ?: return@update state
             val group = state.activeGroup ?: return@update state
             val nextInput = transform(editor.input, editor.field)
-            val nextGroup = group.withFieldBuffer(editor.field, nextInput.text)
+            val nextGroup = group.withFieldBuffer(editor.field, nextInput.text, defaultWeightUnit)
             val updatedGroups = entry.groups.toMutableList().apply { set(editor.groupIndex, nextGroup) }
             val updatedExercises = state.draft.exercises.map { item ->
                 if (item.localId == entry.localId) item.copy(groups = updatedGroups) else item
@@ -1160,6 +1182,7 @@ class TodayViewModel(
                         vault = vault,
                         date = today,
                         catalog = _uiState.value.catalog,
+                        hasExternalConflict = _uiState.value.hasExternalConflict,
                     ) ?: return@collect
                     if (syncCoordinator.hasPendingSave()) return@collect
                     applyHydratedDraft(hydrated)
@@ -1214,6 +1237,7 @@ class TodayViewModel(
             exerciseCatalogStore: ExerciseCatalogStore,
             trainingTemplateStore: TrainingTemplateStore = TrainingTemplateStore(),
             targetDate: DiaryDate = DiaryDate(LocalDate.now().toString()),
+            appPreferences: AppPreferencesStore? = null,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 TodayViewModel(
@@ -1222,6 +1246,7 @@ class TodayViewModel(
                     exerciseCatalogStore = exerciseCatalogStore,
                     trainingTemplateStore = trainingTemplateStore,
                     targetDate = targetDate,
+                    appPreferences = appPreferences,
                 )
             }
         }

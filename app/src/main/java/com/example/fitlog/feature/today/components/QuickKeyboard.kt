@@ -140,7 +140,7 @@ fun QuickKeyboard(
     val colors = FitLogTokens.colors
     val surfaceInteractionSource = remember { MutableInteractionSource() }
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomPadding = maxOf(navBarBottom + 8.dp, 14.dp)
+    val bottomPadding = maxOf(navBarBottom + 8.dp, 20.dp)
 
     val sheetShape = BottomSheetDefaults.ExpandedShape
 
@@ -240,7 +240,6 @@ private fun KeyboardHeaderBar(
             contentColor = colors.ink,
             shadow = null,
             baseCornerRadius = KeyboardHeaderControlHeight / 2,
-            pressedCornerRadius = 10.dp,
             contentDescription = stringResource(R.string.today_cd_collapse_keyboard),
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.KeyboardTap)
@@ -376,7 +375,6 @@ private fun ParameterSelectorRow(
             contentColor = colors.ink,
             shadow = null,
             baseCornerRadius = 12.dp,
-            pressedCornerRadius = 16.dp,
             contentDescription = stringResource(R.string.today_cd_add_set_group),
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -440,7 +438,7 @@ private fun ParameterTile(
                     onClick()
                 },
             )
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -585,7 +583,6 @@ private fun NumericKeypadGrid(
             contentColor = scheme.onPrimary,
             shadow = FitLogShadow.PrimaryBlue,
             baseCornerRadius = 23.dp,
-            pressedCornerRadius = 14.dp,
             contentDescription = stringResource(R.string.common_done),
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -628,7 +625,6 @@ private fun KeypadKey(
     enabled: Boolean = true,
     repeatOnHold: Boolean = false,
     baseCornerRadius: Dp = 8.dp,
-    pressedCornerRadius: Dp = 14.dp,
     contentDescription: String? = null,
     content: @Composable () -> Unit,
 ) {
@@ -636,7 +632,11 @@ private fun KeypadKey(
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale = animateFloatAsState(
         targetValue = if (isPressed && enabled) 0.95f else 1f,
-        animationSpec = FitLogMotion.t3EnterSpec(),
+        animationSpec = if (isPressed && enabled) {
+            FitLogMotion.t3EnterSpec()
+        } else {
+            FitLogMotion.t3ExitSpec()
+        },
         label = "keypad_key_scale",
     )
     val shape: Shape = remember(baseCornerRadius) { RoundedCornerShape(baseCornerRadius) }

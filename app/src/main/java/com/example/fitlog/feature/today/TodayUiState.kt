@@ -148,6 +148,7 @@ sealed interface TodayOverlay {
     data class MarkdownSource(
         val fileName: String,
         val content: String,
+        val warnings: List<com.example.fitlog.core.model.MarkdownParseWarning> = emptyList(),
     ) : TodayOverlay
 
     @Immutable

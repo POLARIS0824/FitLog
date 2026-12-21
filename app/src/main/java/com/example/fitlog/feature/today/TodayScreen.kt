@@ -3,6 +3,7 @@ package com.example.fitlog.feature.today
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -80,6 +81,7 @@ import com.example.fitlog.core.ui.components.fitLogSharedContainerBounds
 import com.example.fitlog.core.ui.components.fitLogSharedSecondaryEnterExit
 import com.example.fitlog.core.ui.components.fitLogSharedTextBounds
 import com.example.fitlog.core.ui.components.fitLogTopBarProgressiveBlur
+import com.example.fitlog.core.ui.components.pageMargin
 import com.example.fitlog.core.ui.components.rememberFitLogPopoverHostState
 import com.example.fitlog.core.ui.components.rememberTopBarBlurRadius
 import com.example.fitlog.core.ui.format.displayName
@@ -180,9 +182,10 @@ private fun TodayScreen(
     val suggestedExercises = remember(state.catalog, state.templates, state.draft.focus, state.draft.isRestDay) {
         state.suggestedExercises
     }
+    val horizontalMargin = pageMargin()
     val undoBarGradient = remember(pageColor) {
         Brush.verticalGradient(
-            colors = listOf(Color.Transparent, pageColor),
+            colors = listOf(pageColor.copy(alpha = 0f), pageColor),
         )
     }
     val inputSource = resolveInputSource(
@@ -403,7 +406,7 @@ private fun TodayScreen(
                                     }
                                     FitLogErrorBanner(
                                         message = message,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = horizontalMargin, vertical = 4.dp),
                                         actions = {
                                             FitLogErrorBannerAction(
                                                 label = stringResource(R.string.common_dismiss),
@@ -416,7 +419,7 @@ private fun TodayScreen(
                                 if (state.hasExternalConflict) {
                                     FitLogErrorBanner(
                                         message = stringResource(R.string.today_external_conflict_message),
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = horizontalMargin, vertical = 4.dp),
                                         actions = {
                                             FitLogErrorBannerAction(
                                                 label = stringResource(R.string.today_external_conflict_reload),
@@ -444,10 +447,11 @@ private fun TodayScreen(
                                 AnimatedContent(
                                     targetState = loadState.dayBodyMode,
                                     transitionSpec = {
-                                        fadeIn(dayBodyEnterSpec) togetherWith fadeOut(dayBodyExitSpec)
+                                        (fadeIn(dayBodyEnterSpec) togetherWith fadeOut(dayBodyExitSpec))
+                                            .using(SizeTransform(clip = false))
                                     },
                                     label = "day_body",
-                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    modifier = Modifier.padding(horizontal = horizontalMargin),
                                 ) { mode ->
                                     when (mode) {
                                         DayBodyMode.RestDay -> RestDayCard(
@@ -660,6 +664,7 @@ private fun TodayScreen(
             MarkdownSourceSheet(
                 fileName = overlay.fileName,
                 markdown = overlay.content,
+                warnings = overlay.warnings,
                 onDismiss = { onAction(TodayAction.CloseOverlay) },
             )
         }

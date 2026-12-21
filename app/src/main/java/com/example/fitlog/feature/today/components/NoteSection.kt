@@ -47,8 +47,6 @@ fun NoteArea(
     val latestOnFocusChanged by rememberUpdatedState(onFocusChanged)
     val noteEditorDescription = stringResource(R.string.today_cd_note_editor)
     val noteTextStyle = MaterialTheme.typography.bodyLarge.copy(
-        fontSize = 16.sp,
-        lineHeight = 26.sp,
         color = colors.ink,
     )
 

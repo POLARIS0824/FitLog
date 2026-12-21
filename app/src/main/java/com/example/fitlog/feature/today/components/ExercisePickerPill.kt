@@ -47,6 +47,7 @@ import com.example.fitlog.core.ui.components.FitLogPopoverHost
 import com.example.fitlog.core.ui.components.FitLogPopoverItemTone
 import com.example.fitlog.core.ui.components.FitLogPopoverMenuItem
 import com.example.fitlog.core.ui.components.FitLogPopoverPlacement
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogShadow
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
@@ -165,11 +166,10 @@ private fun ExercisePickerTrigger(
     onClick: (() -> Unit)? = null,
 ) {
     val colors = FitLogTokens.colors
-    val motion = MaterialTheme.motionScheme
 
     val triggerBg = animateColorAsState(
-        targetValue = if (isHighlighted) colors.surface else colors.keyMuted,
-        animationSpec = motion.fastEffectsSpec(),
+        targetValue = if (isHighlighted) colors.surfaceElevated else colors.keyMuted,
+        animationSpec = if (isHighlighted) FitLogMotion.t3EnterSpec() else FitLogMotion.t3ExitSpec(),
         label = "exercise_pill_bg",
     )
 

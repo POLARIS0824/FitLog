@@ -475,7 +475,7 @@ class TodayViewModelTest {
         val finalRaw = diaryFiles.readRaw(vault, today).orEmpty()
         val titleIdx = finalRaw.indexOf("# 外部插入的标题")
         val benchIdx = finalRaw.indexOf("- **杠铃卧推**：62.5kg 3×8")
-        val inclineIdx = finalRaw.indexOf("- **哑铃上斜卧推**：20kg 4×8")
+        val inclineIdx = finalRaw.indexOf("- **哑铃上斜卧推**：单边 20kg 4×8")
         assertTrue("External heading must remain at top", titleIdx >= 0)
         assertTrue("Modified bench press must remain first exercise", benchIdx > titleIdx)
         assertTrue("Second exercise must remain in place after bench press", inclineIdx > benchIdx)

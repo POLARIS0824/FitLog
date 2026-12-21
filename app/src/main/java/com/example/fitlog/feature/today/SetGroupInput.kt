@@ -9,14 +9,18 @@ import com.example.fitlog.core.model.SetGroup
 import com.example.fitlog.core.model.WeightBasis
 import com.example.fitlog.core.model.WeightMode
 import com.example.fitlog.core.model.WeightUnit
+import java.math.BigDecimal
 import java.util.UUID
 
-internal fun ExerciseDefinition.toDefaultEntry(): ExerciseEntry {
+internal fun ExerciseDefinition.toDefaultEntry(
+    defaultUnitOverride: WeightUnit? = null,
+): ExerciseEntry {
+    val unit = defaultUnitOverride ?: defaultUnit
     val defaultLoad = when (defaultBasis) {
         WeightBasis.BODYWEIGHT, WeightBasis.ADDED -> Load.Bodyweight
-        WeightBasis.PER_SIDE -> Load.Weighted(15.0, defaultUnit, WeightBasis.PER_SIDE)
-        WeightBasis.ASSISTED -> Load.Weighted(15.0, defaultUnit, WeightBasis.ASSISTED)
-        WeightBasis.TOTAL -> Load.Weighted(40.0, defaultUnit, WeightBasis.TOTAL)
+        WeightBasis.PER_SIDE -> Load.Weighted(15.0, unit, WeightBasis.PER_SIDE)
+        WeightBasis.ASSISTED -> Load.Weighted(15.0, unit, WeightBasis.ASSISTED)
+        WeightBasis.TOTAL -> Load.Weighted(40.0, unit, WeightBasis.TOTAL)
     }
     return ExerciseEntry(
         localId = UUID.randomUUID().toString(),
@@ -26,8 +30,11 @@ internal fun ExerciseDefinition.toDefaultEntry(): ExerciseEntry {
     )
 }
 
-internal fun SetGroup.withLoadMode(mode: WeightMode): SetGroup {
-    val unit = (load as? Load.Weighted)?.unit ?: WeightUnit.KG
+internal fun SetGroup.withLoadMode(
+    mode: WeightMode,
+    defaultUnit: WeightUnit = WeightUnit.KG,
+): SetGroup {
+    val unit = (load as? Load.Weighted)?.unit ?: defaultUnit
     val amount = load.weightAmount()
     val nextLoad = when (mode) {
         WeightMode.TOTAL -> Load.Weighted(
@@ -45,10 +52,14 @@ internal fun SetGroup.withLoadMode(mode: WeightMode): SetGroup {
     return copy(load = nextLoad)
 }
 
-internal fun SetGroup.withFieldBuffer(field: EntryField, buffer: String): SetGroup = when (field) {
+internal fun SetGroup.withFieldBuffer(
+    field: EntryField,
+    buffer: String,
+    defaultUnit: WeightUnit = WeightUnit.KG,
+): SetGroup = when (field) {
     EntryField.WEIGHT -> {
         val parsed = buffer.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
-        copy(load = load.withAmount(parsed))
+        copy(load = load.withAmount(parsed, defaultUnit))
     }
     EntryField.REPS -> {
         val parsed = (buffer.toIntOrNull() ?: 1).coerceIn(1, 999)
@@ -60,10 +71,19 @@ internal fun SetGroup.withFieldBuffer(field: EntryField, buffer: String): SetGro
     }
 }
 
-internal fun SetGroup.stepped(field: EntryField, direction: Int): SetGroup = when (field) {
+internal fun SetGroup.stepped(
+    field: EntryField,
+    direction: Int,
+    defaultUnit: WeightUnit = WeightUnit.KG,
+): SetGroup = when (field) {
     EntryField.WEIGHT -> {
-        val nextAmount = (load.weightAmount() + direction * 2.5).coerceAtLeast(0.0)
-        copy(load = load.withAmount(nextAmount))
+        val step = BigDecimal("2.5").multiply(BigDecimal.valueOf(direction.toLong()))
+        val nextAmount = BigDecimal.valueOf(load.weightAmount())
+            .add(step)
+            .coerceAtLeast(BigDecimal.ZERO)
+            .stripTrailingZeros()
+            .toDouble()
+        copy(load = load.withAmount(nextAmount, defaultUnit))
     }
     EntryField.REPS -> {
         val nextReps = (latestRepsCount() + direction).coerceIn(1, 999)
@@ -90,10 +110,10 @@ internal fun Load.weightAmount(): Double = when (this) {
     is Load.Weighted -> amount
 }
 
-private fun Load.withAmount(amount: Double): Load = when (this) {
+private fun Load.withAmount(amount: Double, defaultUnit: WeightUnit): Load = when (this) {
     Load.Bodyweight -> {
         if (amount <= 0.0) Load.Bodyweight
-        else Load.Weighted(amount = amount, unit = WeightUnit.KG, basis = WeightBasis.ADDED)
+        else Load.Weighted(amount = amount, unit = defaultUnit, basis = WeightBasis.ADDED)
     }
     is Load.Weighted -> {
         when (basis) {
