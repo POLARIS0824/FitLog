@@ -50,13 +50,18 @@ fun TemplateTopBar(
                             onToggleReordering()
                         },
                     ) {
+                        val reducedMotion = FitLogMotion.isReduced
                         val enterSpec = FitLogMotion.t3EnterSpec<Float>()
                         val exitSpec = FitLogMotion.t3ExitSpec<Float>()
                         AnimatedContent(
                             targetState = isReordering,
                             transitionSpec = {
-                                (fadeIn(enterSpec) + scaleIn(enterSpec, initialScale = 0.85f))
-                                    .togetherWith(fadeOut(exitSpec) + scaleOut(exitSpec, targetScale = 0.85f))
+                                if (reducedMotion) {
+                                    fadeIn(enterSpec).togetherWith(fadeOut(exitSpec))
+                                } else {
+                                    (fadeIn(enterSpec) + scaleIn(enterSpec, initialScale = 0.85f))
+                                        .togetherWith(fadeOut(exitSpec) + scaleOut(exitSpec, targetScale = 0.85f))
+                                }
                             },
                             label = "template_sort_icon",
                         ) { reordering ->

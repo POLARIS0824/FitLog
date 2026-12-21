@@ -193,12 +193,15 @@ private fun StaggeredDragHandle(
     index: Int,
 ) {
     val colors = FitLogTokens.colors
+    val reducedMotion = FitLogMotion.isReduced
     val currentIndex by rememberUpdatedState(index)
     var shown by remember { mutableStateOf(false) }
 
-    LaunchedEffect(visible) {
+    LaunchedEffect(visible, reducedMotion) {
         if (visible) {
-            delay((currentIndex.coerceAtMost(8) * 28).toLong())
+            if (!reducedMotion) {
+                delay((currentIndex.coerceAtMost(8) * FitLogMotion.T1SecondaryDelayMillis).toLong())
+            }
             shown = true
         } else {
             shown = false

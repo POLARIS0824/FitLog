@@ -196,7 +196,7 @@ private fun TemplateEditScreen(
                             .verticalScroll(scrollState)
                             .padding(top = innerPadding.calculateTopPadding())
                             .navigationBarsPadding()
-                            .padding(bottom = 32.dp),
+                            .padding(bottom = 84.dp),
                     ) {
                         state.error?.let { error ->
                             FitLogErrorBanner(
