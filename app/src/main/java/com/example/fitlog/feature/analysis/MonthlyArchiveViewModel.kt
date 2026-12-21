@@ -8,7 +8,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.fitlog.core.analysis.AnalysisEngine
 import com.example.fitlog.core.index.VaultWorkoutIndex
 import com.example.fitlog.core.model.Vault
-import com.example.fitlog.core.vault.AnalysisPreferences
 import com.example.fitlog.core.vault.ExerciseCatalogStore
 import com.example.fitlog.core.vault.VaultRepository
 import com.example.fitlog.core.vault.VaultStatus
@@ -85,13 +84,11 @@ class MonthlyArchiveViewModel(
             workoutIndex.observe(vault),
             exerciseCatalog.observe(vault),
         ) { snapshot, catalog ->
-            val dashboard = AnalysisEngine.computeDashboard(
+            val archive = AnalysisEngine.computeMonthlyArchive(
                 records = snapshot.records,
                 catalog = catalog,
-                weeklyTargetSets = AnalysisPreferences.DEFAULT_WEEKLY_TARGET_SETS,
-                today = todayProvider(),
             )
-            MonthlyArchiveLoadState.Ready(dashboard.profileArchive.monthlyArchive) as MonthlyArchiveLoadState
+            MonthlyArchiveLoadState.Ready(archive) as MonthlyArchiveLoadState
         }
             .flowOn(Dispatchers.Default)
             .onStart { emit(MonthlyArchiveLoadState.Loading) }

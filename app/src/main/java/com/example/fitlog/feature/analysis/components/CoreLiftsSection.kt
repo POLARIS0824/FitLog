@@ -35,8 +35,8 @@ import com.example.fitlog.core.ui.components.FitLogPill
 import com.example.fitlog.core.ui.components.FitLogPillTone
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.ui.theme.tabular
-import com.example.fitlog.feature.analysis.formatCompactNumber
 import com.example.fitlog.feature.analysis.formatLiftTrendPill
+import kotlin.math.roundToInt
 
 @Composable
 fun CoreLiftsSection(
@@ -123,8 +123,7 @@ private fun CoreLiftMiniCard(
                 .fillMaxWidth()
                 .fillMaxHeight()
                 .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(14.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -138,7 +137,7 @@ private fun CoreLiftMiniCard(
                 val unitText = stringResource(R.string.analysis_metric_volume_unit_kg)
                 val valueAnnotated = buildAnnotatedString {
                     withStyle(SpanStyle(color = colors.ink, fontWeight = FontWeight.Bold)) {
-                        append(formatCompactNumber(card.latestEstimated1RmKg))
+                        append(card.latestEstimated1RmKg.roundToInt().toString())
                     }
                     withStyle(
                         SpanStyle(
@@ -167,18 +166,21 @@ private fun CoreLiftMiniCard(
                 FitLogPill(
                     text = formatLiftTrendPill(card.trendDirection, card.deltaPercent),
                     tone = trendTone,
-                    horizontalPadding = 7.dp,
+                    compact = true,
                 )
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             CoreLiftSparkline(
                 points = card.points,
                 lineColor = lineColor,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp),
+                    .height(36.dp),
             )
 
+            Spacer(modifier = Modifier.height(10.dp))
             Spacer(modifier = Modifier.weight(1f))
 
             Text(

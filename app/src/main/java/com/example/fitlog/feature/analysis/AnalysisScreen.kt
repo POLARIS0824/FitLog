@@ -1,6 +1,10 @@
 package com.example.fitlog.feature.analysis
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,15 +45,15 @@ import com.example.fitlog.core.analysis.PrAxis
 import com.example.fitlog.core.analysis.PrBreakthroughItem
 import com.example.fitlog.core.analysis.ProfileArchiveTabStats
 import com.example.fitlog.core.analysis.PushPullBalance
+import com.example.fitlog.core.analysis.RepRangeFocus
 import com.example.fitlog.core.analysis.RepRangeProfileStats
+import com.example.fitlog.core.analysis.TrainingRhythmStats
+import com.example.fitlog.core.analysis.TrainingRhythmStatus
 import com.example.fitlog.core.analysis.WeeklyLoadBar
 import com.example.fitlog.core.analysis.WeeklyLoadWaveStats
 import com.example.fitlog.core.model.DiaryDate
 import com.example.fitlog.core.model.ExerciseId
 import com.example.fitlog.core.model.WeightBasis
-import com.example.fitlog.core.ui.components.FitLogBackButton
-import com.example.fitlog.core.ui.components.FitLogBottomDock
-import com.example.fitlog.core.ui.components.FitLogDockTab
 import com.example.fitlog.core.ui.components.FitLogDocumentTitle
 import com.example.fitlog.core.ui.components.FitLogErrorBanner
 import com.example.fitlog.core.ui.components.FitLogErrorBannerAction
@@ -58,6 +62,7 @@ import com.example.fitlog.core.ui.components.FitLogPageScaffold
 import com.example.fitlog.core.ui.components.FitLogSegmentedControl
 import com.example.fitlog.core.ui.components.FitLogTopBar
 import com.example.fitlog.core.ui.components.pageMargin
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.feature.analysis.components.AnalysisMetricInfoDialog
 import com.example.fitlog.feature.analysis.components.WeeklyTargetSetsBottomSheet
@@ -69,9 +74,6 @@ import java.time.YearMonth
 @Composable
 fun AnalysisRoute(
     viewModel: AnalysisViewModel,
-    onBack: () -> Unit,
-    onSelectDockTab: (FitLogDockTab) -> Unit,
-    onNewLog: () -> Unit,
     onOpenExerciseHistory: (String) -> Unit,
     onOpenExerciseLibrary: () -> Unit,
     onOpenMonthlyTonnageArchive: () -> Unit,
@@ -101,9 +103,6 @@ fun AnalysisRoute(
 
     AnalysisScreen(
         state = state,
-        onBack = onBack,
-        onSelectDockTab = onSelectDockTab,
-        onNewLog = onNewLog,
         onAction = onAction,
         modifier = modifier,
     )
@@ -112,16 +111,18 @@ fun AnalysisRoute(
 @Composable
 fun AnalysisScreen(
     state: AnalysisUiState,
-    onBack: () -> Unit,
-    onSelectDockTab: (FitLogDockTab) -> Unit,
-    onNewLog: () -> Unit,
     onAction: (AnalysisAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val listState = rememberLazyListState()
-    val isScrolled by remember(listState) {
+    val diagnosisListState = rememberLazyListState()
+    val profileListState = rememberLazyListState()
+    val activeListState = when (state.selectedTab) {
+        AnalysisTab.DIAGNOSIS -> diagnosisListState
+        AnalysisTab.PROFILE_ARCHIVE -> profileListState
+    }
+    val isScrolled by remember(activeListState) {
         derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+            activeListState.firstVisibleItemIndex > 0 || activeListState.firstVisibleItemScrollOffset > 0
         }
     }
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -129,114 +130,116 @@ fun AnalysisScreen(
     FitLogPageScaffold(
         modifier = modifier,
         topBar = {
-            FitLogTopBar(
-                title = "",
-                navigationIcon = { FitLogBackButton(onClick = onBack) },
-            )
+            FitLogTopBar(title = "")
         },
         isScrolled = isScrolled,
-        bottomOverlay = {
-            FitLogBottomDock(
-                selectedTab = FitLogDockTab.ANALYSIS,
-                onSelectTab = onSelectDockTab,
-                onNewLog = onNewLog,
-            )
-        },
     ) { innerPadding ->
-        when (val loadState = state.loadState) {
-            AnalysisLoadState.Loading -> {
-                FitLogLoadingPage(
-                    modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
-                )
-            }
-            is AnalysisLoadState.Error -> {
-                val errorMessage = when (val error = loadState.error) {
-                    AnalysisError.Generic -> stringResource(R.string.analysis_error_generic)
-                    is AnalysisError.Message -> error.text
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = innerPadding.calculateTopPadding())
-                        .padding(horizontal = pageMargin(), vertical = 16.dp)
-                        .navigationBarsPadding(),
-                ) {
-                    FitLogErrorBanner(
-                        message = errorMessage,
-                        actions = {
-                            FitLogErrorBannerAction(
-                                label = stringResource(R.string.common_retry),
-                                onClick = { onAction(AnalysisAction.RetryLoad) },
-                            )
-                        },
+        val enterSpec = FitLogMotion.t3EnterSpec<Float>()
+        val exitSpec = FitLogMotion.t3ExitSpec<Float>()
+        AnimatedContent(
+            targetState = state.loadState,
+            contentKey = { it::class },
+            transitionSpec = { fadeIn(enterSpec) togetherWith fadeOut(exitSpec) },
+            label = "analysis_load_state",
+        ) { loadState ->
+            when (loadState) {
+                AnalysisLoadState.Loading -> {
+                    FitLogLoadingPage(
+                        modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
                     )
                 }
-            }
-            is AnalysisLoadState.Ready -> {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        top = innerPadding.calculateTopPadding(),
-                        bottom = navBarBottom + 96.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    item(key = "analysis_header", contentType = "analysis_header") {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            FitLogDocumentTitle(
-                                text = stringResource(R.string.analysis_title),
-                            )
-                            FitLogSegmentedControl(
-                                items = AnalysisTab.entries,
-                                selectedItem = state.selectedTab,
-                                onSelectItem = { onAction(AnalysisAction.SelectTab(it)) },
-                                label = { tab ->
-                                    stringResource(
-                                        when (tab) {
-                                            AnalysisTab.DIAGNOSIS -> R.string.analysis_tab_diagnosis
-                                            AnalysisTab.PROFILE_ARCHIVE -> R.string.analysis_tab_profile_archive
-                                        },
-                                    )
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = pageMargin()),
-                            )
-                        }
+                is AnalysisLoadState.Error -> {
+                    val errorMessage = when (val error = loadState.error) {
+                        AnalysisError.Generic -> stringResource(R.string.analysis_error_generic)
+                        is AnalysisError.Message -> error.text
                     }
-
-                    when (state.selectedTab) {
-                        AnalysisTab.DIAGNOSIS -> {
-                            diagnosisSectionItems(
-                                diagnosis = loadState.diagnosis,
-                                onOpenExerciseHistory = { key ->
-                                    onAction(AnalysisAction.OpenExerciseHistory(key))
-                                },
-                                onOpenWeeklyTargetSetsSheet = {
-                                    onAction(AnalysisAction.OpenWeeklyTargetSetsSheet)
-                                },
-                                onOpenMetricInfo = { topic ->
-                                    onAction(AnalysisAction.OpenMetricInfo(topic))
-                                },
-                                onClickPushPullBalance = {
-                                    onAction(AnalysisAction.ClickPushPullBalance)
-                                },
-                            )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = innerPadding.calculateTopPadding())
+                            .padding(horizontal = pageMargin(), vertical = 16.dp)
+                            .navigationBarsPadding(),
+                    ) {
+                        FitLogErrorBanner(
+                            message = errorMessage,
+                            actions = {
+                                FitLogErrorBannerAction(
+                                    label = stringResource(R.string.common_retry),
+                                    onClick = { onAction(AnalysisAction.RetryLoad) },
+                                )
+                            },
+                        )
+                    }
+                }
+                is AnalysisLoadState.Ready -> {
+                    LazyColumn(
+                        state = activeListState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            top = innerPadding.calculateTopPadding(),
+                            bottom = navBarBottom + 96.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        item(key = "analysis_header", contentType = "analysis_header") {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                FitLogDocumentTitle(
+                                    text = stringResource(R.string.analysis_title),
+                                )
+                                FitLogSegmentedControl(
+                                    items = AnalysisTab.entries,
+                                    selectedItem = state.selectedTab,
+                                    onSelectItem = { onAction(AnalysisAction.SelectTab(it)) },
+                                    label = { tab ->
+                                        stringResource(
+                                            when (tab) {
+                                                AnalysisTab.DIAGNOSIS -> R.string.analysis_tab_diagnosis
+                                                AnalysisTab.PROFILE_ARCHIVE -> R.string.analysis_tab_profile_archive
+                                            },
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = pageMargin()),
+                                )
+                            }
                         }
-                        AnalysisTab.PROFILE_ARCHIVE -> {
-                            profileArchiveSectionItems(
-                                profileArchive = loadState.profileArchive,
-                                onOpenExerciseHistory = { key ->
-                                    onAction(AnalysisAction.OpenExerciseHistory(key))
-                                },
-                                onOpenExerciseLibrary = {
-                                    onAction(AnalysisAction.OpenExerciseLibrary)
-                                },
-                                onOpenMonthlyTonnageArchive = {
-                                    onAction(AnalysisAction.OpenMonthlyTonnageArchive)
-                                },
-                            )
+
+                        when (state.selectedTab) {
+                            AnalysisTab.DIAGNOSIS -> {
+                                diagnosisSectionItems(
+                                    diagnosis = loadState.diagnosis,
+                                    onOpenExerciseHistory = { key ->
+                                        onAction(AnalysisAction.OpenExerciseHistory(key))
+                                    },
+                                    onOpenWeeklyTargetSetsSheet = {
+                                        onAction(AnalysisAction.OpenWeeklyTargetSetsSheet)
+                                    },
+                                    onOpenMetricInfo = { topic ->
+                                        onAction(AnalysisAction.OpenMetricInfo(topic))
+                                    },
+                                    onClickPushPullBalance = {
+                                        onAction(AnalysisAction.ClickPushPullBalance)
+                                    },
+                                )
+                            }
+                            AnalysisTab.PROFILE_ARCHIVE -> {
+                                profileArchiveSectionItems(
+                                    profileArchive = loadState.profileArchive,
+                                    onOpenExerciseHistory = { key ->
+                                        onAction(AnalysisAction.OpenExerciseHistory(key))
+                                    },
+                                    onOpenExerciseLibrary = {
+                                        onAction(AnalysisAction.OpenExerciseLibrary)
+                                    },
+                                    onOpenMonthlyTonnageArchive = {
+                                        onAction(AnalysisAction.OpenMonthlyTonnageArchive)
+                                    },
+                                    onOpenMetricInfo = { topic ->
+                                        onAction(AnalysisAction.OpenMetricInfo(topic))
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -284,9 +287,6 @@ private fun AnalysisScreenDiagnosisPreview() {
     FitLogTheme {
         AnalysisScreen(
             state = PreviewDiagnosisState,
-            onBack = {},
-            onSelectDockTab = {},
-            onNewLog = {},
             onAction = {},
         )
     }
@@ -304,9 +304,6 @@ private fun AnalysisScreenDiagnosisEnPreview() {
     FitLogTheme {
         AnalysisScreen(
             state = PreviewDiagnosisStateEn,
-            onBack = {},
-            onSelectDockTab = {},
-            onNewLog = {},
             onAction = {},
         )
     }
@@ -325,9 +322,6 @@ private fun AnalysisScreenDiagnosisDarkPreview() {
     FitLogTheme(darkTheme = true) {
         AnalysisScreen(
             state = PreviewDiagnosisState,
-            onBack = {},
-            onSelectDockTab = {},
-            onNewLog = {},
             onAction = {},
         )
     }
@@ -337,7 +331,7 @@ private fun AnalysisScreenDiagnosisDarkPreview() {
     name = "AnalysisScreen - 画像与档案",
     showBackground = true,
     widthDp = 390,
-    heightDp = 844,
+    heightDp = 1380,
     locale = "zh-rCN",
 )
 @Composable
@@ -345,9 +339,6 @@ private fun AnalysisScreenProfileArchivePreview() {
     FitLogTheme {
         AnalysisScreen(
             state = PreviewDiagnosisState.copy(selectedTab = AnalysisTab.PROFILE_ARCHIVE),
-            onBack = {},
-            onSelectDockTab = {},
-            onNewLog = {},
             onAction = {},
         )
     }
@@ -357,7 +348,7 @@ private fun AnalysisScreenProfileArchivePreview() {
     name = "AnalysisScreen - Profile & Archive (EN)",
     showBackground = true,
     widthDp = 390,
-    heightDp = 844,
+    heightDp = 1380,
     locale = "en",
 )
 @Composable
@@ -365,9 +356,24 @@ private fun AnalysisScreenProfileArchiveEnPreview() {
     FitLogTheme {
         AnalysisScreen(
             state = PreviewDiagnosisStateEn.copy(selectedTab = AnalysisTab.PROFILE_ARCHIVE),
-            onBack = {},
-            onSelectDockTab = {},
-            onNewLog = {},
+            onAction = {},
+        )
+    }
+}
+
+@Preview(
+    name = "AnalysisScreen - 画像与档案深色",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 1380,
+    locale = "zh-rCN",
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun AnalysisScreenProfileArchiveDarkPreview() {
+    FitLogTheme(darkTheme = true) {
+        AnalysisScreen(
+            state = PreviewDiagnosisState.copy(selectedTab = AnalysisTab.PROFILE_ARCHIVE),
             onAction = {},
         )
     }
@@ -463,6 +469,26 @@ private val PreviewDiagnosisStats = DiagnosisTabStats(
 )
 
 private val PreviewProfileArchiveStats = ProfileArchiveTabStats(
+    trainingRhythm = TrainingRhythmStats(
+        status = TrainingRhythmStatus.CONSISTENT,
+        weeklyAverage90d = 3.8,
+        bestTargetStreakWeeks = 5,
+        totalTrainingDays = 68,
+        heatmapLevels = listOf(
+            2, 0, 3, 1, 4, 2, 0,
+            0, 3, 0, 1, 3, 0, 1,
+            3, 0, 4, 2, 0, 3, 0,
+            2, 2, 0, 4, 2, 0, 2,
+            0, 4, 2, 0, 3, 2, 0,
+            4, 0, 2, 0, 1, 4, 0,
+            2, 3, 0, 4, 2, 1, 2,
+            3, 0, 4, 0, 3, 2, 0,
+            0, 3, 2, 3, 0, 4, 1,
+            4, 1, 0, 4, 2, 2, 2,
+            3, 0, 4, 2, 4, 2, 0,
+            4, 3, 0, 3, 4, 0, 0,
+        ),
+    ),
     repRangeProfile = RepRangeProfileStats(
         totalSets = 264,
         strengthSets = 63,
@@ -471,6 +497,7 @@ private val PreviewProfileArchiveStats = ProfileArchiveTabStats(
         strengthPercent = 24,
         hypertrophyPercent = 58,
         endurancePercent = 18,
+        focus = RepRangeFocus.HYPERTROPHY,
     ),
     currentMonth = PreviewMonth,
     recentPrs = listOf(
@@ -489,15 +516,29 @@ private val PreviewProfileArchiveStats = ProfileArchiveTabStats(
             ),
         ),
         PrBreakthroughItem(
-            exerciseKey = "bodyweight_pull_up",
-            exerciseId = ExerciseId("bodyweight_pull_up"),
-            exerciseName = "引体向上",
+            exerciseKey = "barbell_squat",
+            exerciseId = ExerciseId("barbell_squat"),
+            exerciseName = "高杠颈后深蹲",
+            date = DiaryDate("2026-12-06"),
+            bestSet = BestSetPerformance(
+                date = DiaryDate("2026-12-06"),
+                axis = PrAxis.TOTAL,
+                originalBasis = WeightBasis.TOTAL,
+                displayWeightKg = 105.0,
+                reps = 5,
+                estimated1RmKg = 118.0,
+            ),
+        ),
+        PrBreakthroughItem(
+            exerciseKey = "weighted_pull_up",
+            exerciseId = ExerciseId("weighted_pull_up"),
+            exerciseName = "负重引体向上",
             date = DiaryDate("2026-12-08"),
             bestSet = BestSetPerformance(
                 date = DiaryDate("2026-12-08"),
                 axis = PrAxis.BODYWEIGHT_PROGRESSION,
                 originalBasis = WeightBasis.ADDED,
-                displayWeightKg = 10.0,
+                displayWeightKg = 15.0,
                 reps = 6,
                 estimated1RmKg = null,
             ),
@@ -511,6 +552,7 @@ private val PreviewProfileArchiveStats = ProfileArchiveTabStats(
         totalEffectiveSets = 212,
         prBreakthroughCount = 4,
     ),
+    currentMonthTonnageDeltaPercent = 12.4,
     monthlyArchive = listOf(
         MonthlyTonnageItem(
             yearMonth = PreviewMonth,
@@ -558,7 +600,8 @@ private val PreviewDiagnosisStateEn = AnalysisUiState(
         profileArchive = PreviewProfileArchiveStats.copy(
             recentPrs = listOf(
                 PreviewProfileArchiveStats.recentPrs[0].copy(exerciseName = "Flat Barbell Bench Press"),
-                PreviewProfileArchiveStats.recentPrs[1].copy(exerciseName = "Pull-Up"),
+                PreviewProfileArchiveStats.recentPrs[1].copy(exerciseName = "High-Bar Back Squat"),
+                PreviewProfileArchiveStats.recentPrs[2].copy(exerciseName = "Weighted Pull-Up"),
             ),
         ),
     ),

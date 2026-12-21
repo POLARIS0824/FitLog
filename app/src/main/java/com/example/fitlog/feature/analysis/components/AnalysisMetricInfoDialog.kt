@@ -17,11 +17,17 @@ fun AnalysisMetricInfoDialog(
         AnalysisInfoTopic.CORE_LIFTS -> R.string.analysis_info_core_lifts_title
         AnalysisInfoTopic.MUSCLE_STIMULUS -> R.string.analysis_info_muscle_stimulus_title
         AnalysisInfoTopic.WEEKLY_LOAD_WAVE -> R.string.analysis_info_weekly_wave_title
+        AnalysisInfoTopic.TRAINING_RHYTHM -> R.string.analysis_info_training_rhythm_title
+        AnalysisInfoTopic.REP_RANGE_PROFILE -> R.string.analysis_info_rep_range_title
+        AnalysisInfoTopic.RECENT_PRS -> R.string.analysis_info_recent_prs_title
     }
     val messageRes = when (topic) {
         AnalysisInfoTopic.CORE_LIFTS -> R.string.analysis_info_core_lifts_message
         AnalysisInfoTopic.MUSCLE_STIMULUS -> R.string.analysis_info_muscle_stimulus_message
         AnalysisInfoTopic.WEEKLY_LOAD_WAVE -> R.string.analysis_info_weekly_wave_message
+        AnalysisInfoTopic.TRAINING_RHYTHM -> R.string.analysis_info_training_rhythm_message
+        AnalysisInfoTopic.REP_RANGE_PROFILE -> R.string.analysis_info_rep_range_message
+        AnalysisInfoTopic.RECENT_PRS -> R.string.analysis_info_recent_prs_message
     }
 
     FitLogDialog(

@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -254,15 +256,14 @@ fun ExerciseHistoryScreen(
                 is ExerciseHistoryLoadState.Ready -> {
                     val stats = loadState.stats
                     val margin = pageMargin()
+                    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .navigationBarsPadding(),
+                        modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             top = innerPadding.calculateTopPadding(),
-                            bottom = 32.dp,
+                            bottom = 32.dp + navBarBottom,
                         ),
                     ) {
                         item(key = "header") {
@@ -350,8 +351,8 @@ private fun ExerciseSummaryAndChartCard(
                     label = stringResource(R.string.analysis_history_best_pr),
                     value = bestPrParts.first,
                     suffix = bestPrParts.second,
-                    valueColor = colors.primary,
-                    suffixColor = colors.primary,
+                    valueColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    suffixColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.weight(1f),
                 )
                 HistoryMetricColumn(
@@ -395,7 +396,7 @@ private fun ExerciseSummaryAndChartCard(
                                 ExerciseHistoryMetric.VOLUME -> stringResource(R.string.analysis_history_metric_volume)
                             }
                         },
-                        modifier = Modifier.width(124.dp),
+                        modifier = Modifier.width(148.dp),
                         height = 34.dp,
                     )
 
@@ -449,20 +450,22 @@ private fun HistoryMetricColumn(
         ) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineMedium.tabular.copy(
+                style = MaterialTheme.typography.titleLarge.tabular.copy(
                     fontWeight = FontWeight.Bold,
                 ),
                 color = valueColor,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.alignByBaseline(),
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .alignByBaseline(),
             )
             if (suffix.isNotEmpty()) {
                 Spacer(modifier = Modifier.width(3.dp))
                 Text(
                     text = suffix,
-                    style = MaterialTheme.typography.labelMedium.tabular.copy(
+                    style = MaterialTheme.typography.labelSmall.tabular.copy(
                         fontWeight = FontWeight.Medium,
                     ),
                     color = suffixColor,
@@ -574,6 +577,7 @@ private fun ExerciseHistoryRecordRow(
                     color = colors.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (record.isPr) {
                     FitLogPill(

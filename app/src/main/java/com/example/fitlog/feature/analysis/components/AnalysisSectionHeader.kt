@@ -24,8 +24,8 @@ import com.example.fitlog.core.ui.theme.FitLogTokens
 @Composable
 fun AnalysisSectionHeader(
     title: String,
-    onInfoClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onInfoClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = FitLogTokens.colors
@@ -47,16 +47,18 @@ fun AnalysisSectionHeader(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            IconButton(
-                onClick = onInfoClick,
-                modifier = Modifier.size(36.dp),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.info_24px),
-                    contentDescription = stringResource(R.string.analysis_cd_metric_info, title),
-                    tint = colors.inkMuted,
-                    modifier = Modifier.size(16.dp),
-                )
+            if (onInfoClick != null) {
+                IconButton(
+                    onClick = onInfoClick,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.info_24px),
+                        contentDescription = stringResource(R.string.analysis_cd_metric_info, title),
+                        tint = colors.inkMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
         if (trailing != null) {

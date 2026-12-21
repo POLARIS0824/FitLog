@@ -26,9 +26,9 @@ fun CoreLiftSparkline(
             if (points.isEmpty()) {
                 return@drawWithCache onDrawBehind {}
             }
-            val padH = 8.dp.toPx()
-            val padTop = 6.dp.toPx()
-            val padBottom = 6.dp.toPx()
+            val padH = 4.dp.toPx()
+            val padTop = 4.dp.toPx()
+            val padBottom = 4.dp.toPx()
             val usableWidth = (size.width - padH * 2f).coerceAtLeast(1f)
             val usableHeight = (size.height - padTop - padBottom).coerceAtLeast(1f)
             val strokeWidth = 2.dp.toPx()
@@ -49,7 +49,7 @@ fun CoreLiftSparkline(
                     close()
                 }
                 val fillBrush = Brush.verticalGradient(
-                    colors = listOf(lineColor.copy(alpha = 0.20f), Color.Transparent),
+                    colors = listOf(lineColor.copy(alpha = 0.16f), lineColor.copy(alpha = 0f)),
                     startY = y,
                     endY = size.height,
                 )
@@ -110,7 +110,7 @@ fun CoreLiftSparkline(
                 close()
             }
             val fillBrush = Brush.verticalGradient(
-                colors = listOf(lineColor.copy(alpha = 0.22f), Color.Transparent),
+                colors = listOf(lineColor.copy(alpha = 0.16f), lineColor.copy(alpha = 0f)),
                 startY = minY,
                 endY = size.height,
             )

@@ -165,6 +165,29 @@ data class DiagnosisTabStats(
     val weeklyLoadWave: WeeklyLoadWaveStats,
 )
 
+enum class TrainingRhythmStatus {
+    CONSISTENT,
+    BUILDING,
+    IRREGULAR,
+    NO_DATA,
+}
+
+data class TrainingRhythmStats(
+    val status: TrainingRhythmStatus,
+    val weeklyAverage90d: Double,
+    val bestTargetStreakWeeks: Int,
+    val totalTrainingDays: Int,
+    val heatmapLevels: List<Int>,
+)
+
+enum class RepRangeFocus {
+    STRENGTH,
+    HYPERTROPHY,
+    ENDURANCE,
+    BALANCED,
+    NONE,
+}
+
 data class RepRangeProfileStats(
     val totalSets: Int,
     val strengthSets: Int,
@@ -173,6 +196,7 @@ data class RepRangeProfileStats(
     val strengthPercent: Int,
     val hypertrophyPercent: Int,
     val endurancePercent: Int,
+    val focus: RepRangeFocus = RepRangeFocus.NONE,
 )
 
 data class MonthlyTonnageItem(
@@ -184,11 +208,13 @@ data class MonthlyTonnageItem(
 )
 
 data class ProfileArchiveTabStats(
+    val trainingRhythm: TrainingRhythmStats,
     val repRangeProfile: RepRangeProfileStats,
     val currentMonth: YearMonth,
     val recentPrs: List<PrBreakthroughItem>,
     val totalExerciseCount: Int,
     val currentMonthTonnage: MonthlyTonnageItem,
+    val currentMonthTonnageDeltaPercent: Double?,
     val monthlyArchive: List<MonthlyTonnageItem>,
 )
 

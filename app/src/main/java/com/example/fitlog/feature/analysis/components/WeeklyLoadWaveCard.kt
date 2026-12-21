@@ -39,7 +39,7 @@ import kotlin.math.max
 
 private val BarMaxHeight = 104.dp
 private val ValueLabelReserve = 22.dp
-private val TargetLabelWidth = 24.dp
+private val TargetLabelWidth = 30.dp
 private val WaveBarSpacing = 8.dp
 private val WaveBarShape = RoundedCornerShape(
     topStart = 6.dp,
@@ -56,7 +56,10 @@ fun WeeklyLoadWaveCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = FitLogTokens.colors
-    val wavePalette = weeklyLoadWavePalette(colors)
+    val wavePalette = weeklyLoadWavePalette(
+        colors = colors,
+        accentTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    )
     val maxBarSets = max(
         stats.targetSets,
         stats.weeks.maxOfOrNull { it.effectiveSets } ?: 0,

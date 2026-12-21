@@ -140,7 +140,7 @@ private fun MuscleStimulusRow(
                     Text(
                         text = formatDaysSinceTrained(item.daysSinceLastTrained),
                         style = MaterialTheme.typography.labelMedium.tabular,
-                        color = colors.onCautionSoft,
+                        color = colors.caution,
                         maxLines = 1,
                     )
                 }
@@ -149,7 +149,7 @@ private fun MuscleStimulusRow(
                     style = MaterialTheme.typography.labelMedium.tabular.copy(
                         fontWeight = if (isWarning) FontWeight.SemiBold else FontWeight.Medium,
                     ),
-                    color = if (isWarning) colors.onCautionSoft else colors.inkSub,
+                    color = if (isWarning) colors.caution else colors.inkSub,
                     maxLines = 1,
                 )
             }

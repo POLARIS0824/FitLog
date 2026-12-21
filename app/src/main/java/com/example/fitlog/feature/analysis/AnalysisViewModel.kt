@@ -112,7 +112,12 @@ class AnalysisViewModel(
             is AnalysisAction.SaveWeeklyTargetSets -> {
                 overlay.value = AnalysisOverlay.None
                 viewModelScope.launch {
-                    analysisPreferences.setWeeklyTargetSets(action.sets)
+                    try {
+                        analysisPreferences.setWeeklyTargetSets(action.sets)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                    }
                 }
             }
             is AnalysisAction.OpenExerciseHistory -> Unit

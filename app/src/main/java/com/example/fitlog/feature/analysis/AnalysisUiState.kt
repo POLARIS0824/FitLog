@@ -24,6 +24,9 @@ enum class AnalysisInfoTopic {
     CORE_LIFTS,
     MUSCLE_STIMULUS,
     WEEKLY_LOAD_WAVE,
+    TRAINING_RHYTHM,
+    REP_RANGE_PROFILE,
+    RECENT_PRS,
 }
 
 sealed interface AnalysisOverlay {

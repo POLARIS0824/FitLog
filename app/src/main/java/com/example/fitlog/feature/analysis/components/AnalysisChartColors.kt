@@ -43,10 +43,13 @@ internal fun muscleStimulusBarColor(
     )
 }
 
-internal fun weeklyLoadWavePalette(colors: FitLogColors): WeeklyLoadWavePalette =
+internal fun weeklyLoadWavePalette(
+    colors: FitLogColors,
+    accentTextColor: Color = colors.primary,
+): WeeklyLoadWavePalette =
     WeeklyLoadWavePalette(
         targetLine = colors.primary.copy(alpha = 0.72f),
-        currentWeekLabel = colors.primary,
+        currentWeekLabel = accentTextColor,
         defaultLabel = colors.inkSub,
     )
 
@@ -72,7 +75,28 @@ internal fun weeklyLoadBarColor(
 
 internal fun repRangePalette(colors: FitLogColors): RepRangePalette =
     RepRangePalette(
-        strength = colors.ink,
-        hypertrophy = colors.primary,
-        endurance = colors.inkMuted,
+        strength = fitLogChartColor(
+            low = colors.chartScaleLow,
+            primary = colors.primary,
+            fraction = 0.45f,
+        ),
+        hypertrophy = fitLogChartColor(
+            low = colors.chartScaleLow,
+            primary = colors.primary,
+            fraction = 1.0f,
+        ),
+        endurance = fitLogChartColor(
+            low = colors.chartScaleLow,
+            primary = colors.primary,
+            fraction = 0.0f,
+        ),
+    )
+
+internal fun trainingRhythmLevelColors(colors: FitLogColors): Array<Color> =
+    arrayOf(
+        colors.stone,
+        fitLogChartColor(low = colors.chartScaleLow, primary = colors.primary, fraction = 0.0f),
+        fitLogChartColor(low = colors.chartScaleLow, primary = colors.primary, fraction = 0.35f),
+        fitLogChartColor(low = colors.chartScaleLow, primary = colors.primary, fraction = 0.70f),
+        fitLogChartColor(low = colors.chartScaleLow, primary = colors.primary, fraction = 1.0f),
     )

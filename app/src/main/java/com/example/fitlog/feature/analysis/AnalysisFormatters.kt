@@ -13,7 +13,9 @@ import com.example.fitlog.core.analysis.ExerciseHistoryRange
 import com.example.fitlog.core.analysis.LiftTrendDirection
 import com.example.fitlog.core.analysis.MonthlyTonnageItem
 import com.example.fitlog.core.analysis.PushPullBalance
+import com.example.fitlog.core.analysis.RepRangeFocus
 import com.example.fitlog.core.analysis.SetsSummary
+import com.example.fitlog.core.analysis.TrainingRhythmStatus
 import com.example.fitlog.core.model.Load
 import com.example.fitlog.core.model.MuscleGroup
 import com.example.fitlog.core.model.RepsSpec
@@ -92,15 +94,7 @@ fun formatCoachDiagnosis(diagnosis: CoachDiagnosis): String {
             CoachHeadline.STEADY -> R.string.analysis_coach_headline_steady
         },
     )
-    val advice = diagnosis.advice ?: return if (
-        diagnosis.headline == CoachHeadline.NO_RECENT_DATA ||
-        headlineText.endsWith("。") ||
-        headlineText.endsWith(".")
-    ) {
-        headlineText
-    } else {
-        "$headlineText。"
-    }
+    val advice = diagnosis.advice ?: return headlineText
 
     val adviceText = when (advice) {
         is CoachActionAdvice.NeglectedMuscle -> {
@@ -135,7 +129,7 @@ fun formatCoachDiagnosis(diagnosis: CoachDiagnosis): String {
         }
     }
     if (adviceText.isEmpty()) return headlineText
-    val separator = if (headlineText.endsWith(".") && !adviceText.startsWith(" ")) " " else ""
+    val separator = if (headlineText.endsWith(".")) " " else ""
     return headlineText + separator + adviceText
 }
 
@@ -183,7 +177,9 @@ fun formatSetGroupsPill(groups: List<SetGroup>): String {
     val loadLabel = when (val load = primary.load) {
         Load.Bodyweight -> stringResource(R.string.analysis_basis_bodyweight)
         is Load.Weighted -> {
-            val unitSuffix = if (load.unit == WeightUnit.KG) "kg" else "lb"
+            val unitSuffix = stringResource(
+                if (load.unit == WeightUnit.KG) R.string.exercise_unit_kg else R.string.exercise_unit_lb,
+            )
             val amountStr = formatCompactNumber(load.amount)
             when (load.basis) {
                 WeightBasis.ADDED -> "+$amountStr$unitSuffix"
@@ -214,6 +210,32 @@ fun categoryLabelRes(category: AnalysisMuscleCategory): Int = when (category) {
     AnalysisMuscleCategory.CORE -> R.string.analysis_category_core
     AnalysisMuscleCategory.CARDIO -> R.string.analysis_category_cardio
     AnalysisMuscleCategory.OTHER -> R.string.analysis_category_other
+}
+
+@StringRes
+fun trainingRhythmStatusLabelRes(status: TrainingRhythmStatus): Int? = when (status) {
+    TrainingRhythmStatus.CONSISTENT -> R.string.analysis_training_rhythm_status_consistent
+    TrainingRhythmStatus.BUILDING -> R.string.analysis_training_rhythm_status_building
+    TrainingRhythmStatus.IRREGULAR -> R.string.analysis_training_rhythm_status_irregular
+    TrainingRhythmStatus.NO_DATA -> null
+}
+
+@StringRes
+fun repRangeFocusLabelRes(focus: RepRangeFocus): Int? = when (focus) {
+    RepRangeFocus.STRENGTH -> R.string.analysis_rep_range_focus_strength
+    RepRangeFocus.HYPERTROPHY -> R.string.analysis_rep_range_focus_hypertrophy
+    RepRangeFocus.ENDURANCE -> R.string.analysis_rep_range_focus_endurance
+    RepRangeFocus.BALANCED -> R.string.analysis_rep_range_focus_balanced
+    RepRangeFocus.NONE -> null
+}
+
+fun formatTonnageDeltaPill(deltaPercent: Double): String {
+    val pct = String.format(Locale.US, "%.1f", abs(deltaPercent))
+    return when {
+        deltaPercent > 0.0 -> "↑ $pct%"
+        deltaPercent < 0.0 -> "↓ $pct%"
+        else -> "→ 0.0%"
+    }
 }
 
 @StringRes
