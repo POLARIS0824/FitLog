@@ -76,15 +76,9 @@ class TrainingTemplateStore {
 
     suspend fun hasSavedTemplates(vault: Vault): Boolean = withContext(Dispatchers.IO) {
         val file = templatesFile(vault)
-        if (!file.isFile) return@withContext false
-        try {
-            val decoded = decodeOrNull(file)
-            !decoded.isNullOrEmpty()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            true
-        }
+        if (!file.isFile && !backupFile(file).isFile) return@withContext false
+        val decoded = decodeReadOnlyOrNull(file)
+        !decoded.isNullOrEmpty()
     }
 
     suspend fun load(vault: Vault): List<TrainingTemplate> = VaultWriteCoordinator.write(vault) {
@@ -111,8 +105,15 @@ class TrainingTemplateStore {
         val result = VaultWriteCoordinator.write(vault) {
             cachedIfFresh(key, file)?.let { return@write it }
             val loaded = decodeOrNull(file) ?: run {
+                if (file.isFile) {
+                    preserveCorruptFile(file)
+                }
                 val initial = defaultTemplates(seedCatalog)
-                writeTextAtomically(file, json.encodeToString(listSerializer, initial))
+                val encoded = json.encodeToString(listSerializer, initial)
+                writeTextAtomically(file, encoded)
+                if (!backupFile(file).isFile) {
+                    writeBackupQuietly(file, encoded)
+                }
                 seeded = true
                 initial
             }
@@ -129,7 +130,9 @@ class TrainingTemplateStore {
         val key = canonicalVaultKey(vault)
         VaultWriteCoordinator.write(vault) {
             val file = templatesFile(vault)
-            writeTextAtomically(file, json.encodeToString(listSerializer, templates))
+            val encoded = json.encodeToString(listSerializer, templates)
+            writeTextAtomically(file, encoded)
+            writeBackupQuietly(file, encoded)
             putCache(key, file, templates)
         }
         _changes.tryEmit(key)
@@ -166,7 +169,9 @@ class TrainingTemplateStore {
             )
             val updated = current + created
             val file = templatesFile(vault)
-            writeTextAtomically(file, json.encodeToString(listSerializer, updated))
+            val encoded = json.encodeToString(listSerializer, updated)
+            writeTextAtomically(file, encoded)
+            writeBackupQuietly(file, encoded)
             putCache(key, file, updated)
             outcome = created to updated
         }
@@ -206,7 +211,9 @@ class TrainingTemplateStore {
             )
             val updated = current + filteredPreset
             val file = templatesFile(vault)
-            writeTextAtomically(file, json.encodeToString(listSerializer, updated))
+            val encoded = json.encodeToString(listSerializer, updated)
+            writeTextAtomically(file, encoded)
+            writeBackupQuietly(file, encoded)
             putCache(key, file, updated)
             changed = true
             outcome = filteredPreset to updated
@@ -449,7 +456,9 @@ class TrainingTemplateStore {
             val current = readOrSeedLocked(vault, key, seedCatalog)
             val updated = transform(current)
             if (updated != current) {
-                writeTextAtomically(file, json.encodeToString(listSerializer, updated))
+                val encoded = json.encodeToString(listSerializer, updated)
+                writeTextAtomically(file, encoded)
+                writeBackupQuietly(file, encoded)
                 putCache(key, file, updated)
                 changed = true
             }
@@ -469,7 +478,14 @@ class TrainingTemplateStore {
         val file = templatesFile(vault)
         cachedIfFresh(key, file)?.let { return it }
         val loaded = decodeOrNull(file) ?: defaultTemplates(seedCatalog).also {
-            writeTextAtomically(file, json.encodeToString(listSerializer, it))
+            if (file.isFile) {
+                preserveCorruptFile(file)
+            }
+            val encoded = json.encodeToString(listSerializer, it)
+            writeTextAtomically(file, encoded)
+            if (!backupFile(file).isFile) {
+                writeBackupQuietly(file, encoded)
+            }
         }
         putCache(key, file, loaded)
         return loaded
@@ -490,9 +506,38 @@ class TrainingTemplateStore {
             lastModified = file.lastModified(),
             sizeBytes = file.length(),
         )
+    }
+
+    private fun writeBackupQuietly(file: File, encoded: String) {
         runCatching {
-            writeTextAtomically(backupFile(file), json.encodeToString(listSerializer, items))
+            writeTextAtomically(backupFile(file), encoded)
         }
+    }
+
+    private fun preserveCorruptFile(file: File) {
+        runCatching {
+            val raw = file.readText(Charsets.UTF_8)
+            if (raw.isNotBlank()) {
+                val corrupt = File(file.parentFile, "${file.name}.corrupt")
+                writeTextAtomically(corrupt, raw)
+            }
+        }
+    }
+
+    private fun decodeReadOnlyOrNull(file: File): List<TrainingTemplate>? {
+        if (file.isFile) {
+            val decoded = runCatching {
+                val raw = file.readText(Charsets.UTF_8)
+                if (raw.isBlank()) null else json.decodeFromString(listSerializer, raw)
+            }.getOrNull()
+            if (decoded != null) return decoded
+        }
+        val backup = backupFile(file)
+        if (!backup.isFile) return null
+        return runCatching {
+            val raw = backup.readText(Charsets.UTF_8)
+            if (raw.isBlank()) null else json.decodeFromString(listSerializer, raw)
+        }.getOrNull()
     }
 
     private fun decodeOrNull(file: File): List<TrainingTemplate>? {

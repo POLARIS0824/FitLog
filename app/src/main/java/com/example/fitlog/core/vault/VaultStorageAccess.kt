@@ -27,21 +27,29 @@ class VaultStorageAccess(context: Context) {
         val volume = documentId.substringBefore(':')
         val relativePath = documentId.substringAfter(':', "")
         if (!volume.equals(PRIMARY_VOLUME, ignoreCase = true) || relativePath.isBlank()) return null
-        val root = storageRoot()
-        return File(root, relativePath).canonicalFile.takeIf { it.isStrictlyInside(root) }
+        val root = storageRoot() ?: return null
+        return runCatching { File(root, relativePath).canonicalFile }
+            .getOrNull()
+            ?.takeIf { it.isStrictlyInside(root) }
     }
 
     fun problemWith(directory: File): VaultProblem? {
         if (!hasAccess()) return VaultProblem.NoPermission
-        if (!Environment.getExternalStorageDirectory().exists()) return VaultProblem.NotMounted
+        val root = storageRoot() ?: return VaultProblem.NotMounted
+        val storageState = Environment.getExternalStorageState()
+        if (!root.exists() || (storageState != Environment.MEDIA_MOUNTED && !root.canWrite())) {
+            return VaultProblem.NotMounted
+        }
         val canonical = runCatching { directory.canonicalFile }.getOrNull() ?: return VaultProblem.Missing
-        if (!canonical.isStrictlyInside(storageRoot())) return VaultProblem.OutsidePrimaryStorage
+        if (!canonical.isStrictlyInside(root)) return VaultProblem.OutsidePrimaryStorage
         if (!canonical.isDirectory) return VaultProblem.Missing
         if (!canonical.canRead() || !canonical.canWrite()) return VaultProblem.NotReadWritable
         return null
     }
 
-    private fun storageRoot(): File = Environment.getExternalStorageDirectory().canonicalFile
+    private fun storageRoot(): File? = runCatching {
+        Environment.getExternalStorageDirectory().canonicalFile
+    }.getOrNull()
 
     private fun File.isStrictlyInside(root: File): Boolean = this != root && toPath().startsWith(root.toPath())
 

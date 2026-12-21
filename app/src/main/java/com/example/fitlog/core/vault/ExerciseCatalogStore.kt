@@ -2,6 +2,7 @@ package com.example.fitlog.core.vault
 
 import com.example.fitlog.core.model.ExerciseDefinition
 import com.example.fitlog.core.model.ExerciseId
+import com.example.fitlog.core.model.MuscleGroup
 import com.example.fitlog.core.model.NameValidationError
 import com.example.fitlog.core.model.NameValidationResult
 import com.example.fitlog.core.model.Vault
@@ -85,7 +86,14 @@ class ExerciseCatalogStore {
         val result = VaultWriteCoordinator.write(vault) {
             cachedIfFresh(key, file)?.let { return@write it }
             val loaded = decodeOrNull(file) ?: run {
-                writeTextAtomically(file, json.encodeToString(listSerializer, DEFAULT_EXERCISES))
+                if (file.isFile) {
+                    preserveCorruptFile(file)
+                }
+                val encoded = json.encodeToString(listSerializer, DEFAULT_EXERCISES)
+                writeTextAtomically(file, encoded)
+                if (!backupFile(file).isFile) {
+                    writeBackupQuietly(file, encoded)
+                }
                 seeded = true
                 DEFAULT_EXERCISES
             }
@@ -102,7 +110,9 @@ class ExerciseCatalogStore {
         val key = canonicalVaultKey(vault)
         VaultWriteCoordinator.write(vault) {
             val file = catalogFile(vault)
-            writeTextAtomically(file, json.encodeToString(listSerializer, exercises))
+            val encoded = json.encodeToString(listSerializer, exercises)
+            writeTextAtomically(file, encoded)
+            writeBackupQuietly(file, encoded)
             putCache(key, file, exercises)
         }
         _changes.tryEmit(key)
@@ -148,7 +158,9 @@ class ExerciseCatalogStore {
                     defaultUnit = defaultUnit,
                 )
                 val updated = current + definition
-                writeTextAtomically(file, json.encodeToString(listSerializer, updated))
+                val encoded = json.encodeToString(listSerializer, updated)
+                writeTextAtomically(file, encoded)
+                writeBackupQuietly(file, encoded)
                 putCache(key, file, updated)
                 created = true
                 outcome = definition to updated
@@ -168,6 +180,20 @@ class ExerciseCatalogStore {
         current.map { def ->
             if (def.id == exerciseId && def.defaultBasis != defaultBasis) {
                 def.copy(defaultBasis = defaultBasis)
+            } else {
+                def
+            }
+        }
+    }
+
+    suspend fun updatePrimaryMuscle(
+        vault: Vault,
+        exerciseId: ExerciseId,
+        primaryMuscle: MuscleGroup?,
+    ): List<ExerciseDefinition> = mutateCatalog(vault) { current ->
+        current.map { def ->
+            if (def.id == exerciseId && def.primaryMuscle != primaryMuscle) {
+                def.copy(primaryMuscle = primaryMuscle)
             } else {
                 def
             }
@@ -361,7 +387,9 @@ class ExerciseCatalogStore {
             val current = readOrSeedLocked(vault, key)
             val updated = transform(current)
             if (updated != current) {
-                writeTextAtomically(file, json.encodeToString(listSerializer, updated))
+                val encoded = json.encodeToString(listSerializer, updated)
+                writeTextAtomically(file, encoded)
+                writeBackupQuietly(file, encoded)
                 putCache(key, file, updated)
                 changed = true
             }
@@ -380,7 +408,14 @@ class ExerciseCatalogStore {
         val file = catalogFile(vault)
         cachedIfFresh(key, file)?.let { return it }
         val loaded = decodeOrNull(file) ?: DEFAULT_EXERCISES.also {
-            writeTextAtomically(file, json.encodeToString(listSerializer, it))
+            if (file.isFile) {
+                preserveCorruptFile(file)
+            }
+            val encoded = json.encodeToString(listSerializer, it)
+            writeTextAtomically(file, encoded)
+            if (!backupFile(file).isFile) {
+                writeBackupQuietly(file, encoded)
+            }
         }
         putCache(key, file, loaded)
         return loaded
@@ -401,8 +436,21 @@ class ExerciseCatalogStore {
             lastModified = file.lastModified(),
             sizeBytes = file.length(),
         )
+    }
+
+    private fun writeBackupQuietly(file: File, encoded: String) {
         runCatching {
-            writeTextAtomically(backupFile(file), json.encodeToString(listSerializer, items))
+            writeTextAtomically(backupFile(file), encoded)
+        }
+    }
+
+    private fun preserveCorruptFile(file: File) {
+        runCatching {
+            val raw = file.readText(Charsets.UTF_8)
+            if (raw.isNotBlank()) {
+                val corrupt = File(file.parentFile, "${file.name}.corrupt")
+                writeTextAtomically(corrupt, raw)
+            }
         }
     }
 

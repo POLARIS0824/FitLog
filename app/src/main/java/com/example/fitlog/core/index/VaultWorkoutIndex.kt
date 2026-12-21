@@ -10,11 +10,11 @@ import com.example.fitlog.core.model.VaultId
 import com.example.fitlog.core.vault.DiaryFileStore
 import com.example.fitlog.core.vault.canonicalVaultKey
 import java.io.File
-import java.io.FileNotFoundException
+import java.io.IOException
 import java.nio.file.Files
-import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -74,7 +74,12 @@ class VaultWorkoutIndex(
     init {
         scope.launch(Dispatchers.IO) {
             diaryFiles.changes.collect { event ->
-                handleSingleDayChange(event.vaultKey, event.date)
+                try {
+                    handleSingleDayChange(event.vaultKey, event.date)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
             }
         }
     }
@@ -310,9 +315,7 @@ class VaultWorkoutIndex(
 
     private fun readTextOrNull(file: File): String? = try {
         file.readText(Charsets.UTF_8)
-    } catch (_: FileNotFoundException) {
-        null
-    } catch (_: NoSuchFileException) {
+    } catch (_: IOException) {
         null
     }
 
@@ -343,7 +346,7 @@ class VaultWorkoutIndex(
     )
 
     private companion object {
-        const val INDEX_SCHEMA_VERSION = 1
+        const val INDEX_SCHEMA_VERSION = 2
         const val DISK_PERSIST_DEBOUNCE_MS = 1_500L
         const val MARKDOWN_SUFFIX = ".md"
         const val CACHE_FILE_PREFIX = "fitlog_workout_index_"

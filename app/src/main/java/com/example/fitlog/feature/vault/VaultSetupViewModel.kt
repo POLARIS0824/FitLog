@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.fitlog.core.vault.VaultProblem
 import com.example.fitlog.core.vault.VaultRepository
 import com.example.fitlog.core.vault.VaultStatus
 import java.io.File
@@ -88,23 +89,38 @@ class VaultSetupViewModel(private val vaults: VaultRepository) : ViewModel() {
     private fun connect(directory: File) {
         local.update { it.copy(selection = Selection.Connecting(directory), error = null) }
         viewModelScope.launch {
+            var connectError: VaultSetupError? = null
             val connectedPath = try {
-                if (vaults.connect(directory) == null) {
+                val problem = vaults.connect(directory)
+                if (problem == null) {
                     withContext(Dispatchers.IO) { directory.canonicalPath }
                 } else {
+                    connectError = problem.toSetupError()
                     null
                 }
             } catch (_: IOException) {
+                connectError = VaultSetupError.GENERIC
                 null
             }
             local.update {
                 if (connectedPath != null) {
                     it.copy(selection = Selection.None, connectedPath = connectedPath)
                 } else {
-                    it.copy(selection = Selection.Pending(directory), error = VaultSetupError.GENERIC)
+                    it.copy(
+                        selection = Selection.Pending(directory),
+                        error = connectError ?: VaultSetupError.GENERIC,
+                    )
                 }
             }
         }
+    }
+
+    private fun VaultProblem.toSetupError(): VaultSetupError = when (this) {
+        VaultProblem.NoPermission -> VaultSetupError.PERMISSION_STORAGE
+        VaultProblem.NotMounted -> VaultSetupError.NOT_MOUNTED
+        VaultProblem.Missing -> VaultSetupError.MISSING
+        VaultProblem.NotReadWritable -> VaultSetupError.NOT_READ_WRITABLE
+        VaultProblem.OutsidePrimaryStorage -> VaultSetupError.OUTSIDE_PRIMARY_STORAGE
     }
 
     companion object {
