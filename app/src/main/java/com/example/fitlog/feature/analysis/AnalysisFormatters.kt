@@ -134,7 +134,9 @@ fun formatCoachDiagnosis(diagnosis: CoachDiagnosis): String {
             )
         }
     }
-    return headlineText + adviceText
+    if (adviceText.isEmpty()) return headlineText
+    val separator = if (headlineText.endsWith(".") && !adviceText.startsWith(" ")) " " else ""
+    return headlineText + separator + adviceText
 }
 
 @Composable
