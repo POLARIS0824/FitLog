@@ -4,8 +4,6 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,27 +11,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -64,26 +49,22 @@ import com.example.fitlog.core.model.ExerciseId
 import com.example.fitlog.core.model.WeightBasis
 import com.example.fitlog.core.ui.components.FitLogBackButton
 import com.example.fitlog.core.ui.components.FitLogBottomDock
-import com.example.fitlog.core.ui.components.FitLogCard
-import com.example.fitlog.core.ui.components.FitLogDivider
 import com.example.fitlog.core.ui.components.FitLogDockTab
 import com.example.fitlog.core.ui.components.FitLogDocumentTitle
 import com.example.fitlog.core.ui.components.FitLogErrorBanner
 import com.example.fitlog.core.ui.components.FitLogErrorBannerAction
 import com.example.fitlog.core.ui.components.FitLogLoadingPage
-import com.example.fitlog.core.ui.components.FitLogModalBottomSheet
 import com.example.fitlog.core.ui.components.FitLogPageScaffold
 import com.example.fitlog.core.ui.components.FitLogSegmentedControl
 import com.example.fitlog.core.ui.components.FitLogTopBar
 import com.example.fitlog.core.ui.components.pageMargin
 import com.example.fitlog.core.ui.theme.FitLogTheme
-import com.example.fitlog.core.ui.theme.FitLogTokens
+import com.example.fitlog.feature.analysis.components.AnalysisMetricInfoDialog
+import com.example.fitlog.feature.analysis.components.WeeklyTargetSetsBottomSheet
 import com.example.fitlog.feature.analysis.components.diagnosisSectionItems
 import com.example.fitlog.feature.analysis.components.profileArchiveSectionItems
 import java.time.LocalDate
 import java.time.YearMonth
-
-private val WeeklyTargetSetOptions = listOf(30, 40, 50, 60, 70, 80, 100)
 
 @Composable
 fun AnalysisRoute(
@@ -128,7 +109,6 @@ fun AnalysisRoute(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnalysisScreen(
     state: AnalysisUiState,
@@ -202,7 +182,7 @@ fun AnalysisScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    item(key = "analysis_header") {
+                    item(key = "analysis_header", contentType = "analysis_header") {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             FitLogDocumentTitle(
                                 text = stringResource(R.string.analysis_title),
@@ -236,6 +216,12 @@ fun AnalysisScreen(
                                 onOpenWeeklyTargetSetsSheet = {
                                     onAction(AnalysisAction.OpenWeeklyTargetSetsSheet)
                                 },
+                                onOpenMetricInfo = { topic ->
+                                    onAction(AnalysisAction.OpenMetricInfo(topic))
+                                },
+                                onClickPushPullBalance = {
+                                    onAction(AnalysisAction.ClickPushPullBalance)
+                                },
                             )
                         }
                         AnalysisTab.PROFILE_ARCHIVE -> {
@@ -258,80 +244,29 @@ fun AnalysisScreen(
         }
     }
 
-    if (state.overlay is AnalysisOverlay.WeeklyTargetSetsSheet) {
-        WeeklyTargetSetsBottomSheet(
-            selectedSets = state.weeklyTargetSets,
-            onSelectSets = { onAction(AnalysisAction.SaveWeeklyTargetSets(it)) },
-            onDismiss = { onAction(AnalysisAction.DismissOverlay) },
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun WeeklyTargetSetsBottomSheet(
-    selectedSets: Int,
-    onSelectSets: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    FitLogModalBottomSheet(
-        title = stringResource(R.string.analysis_weekly_target_sheet_title),
-        onDismissRequest = onDismiss,
-    ) {
-        FitLogCard {
-            Column(modifier = Modifier.selectableGroup()) {
-                WeeklyTargetSetOptions.forEachIndexed { index, sets ->
-                    if (index > 0) {
-                        FitLogDivider()
-                    }
-                    WeeklyTargetSetsOptionRow(
-                        sets = sets,
-                        selected = sets == selectedSets,
-                        onClick = { onSelectSets(sets) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WeeklyTargetSetsOptionRow(
-    sets: Int,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = FitLogTokens.colors
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .selectable(
-                selected = selected,
-                role = Role.RadioButton,
-                onClick = onClick,
+    when (val overlay = state.overlay) {
+        AnalysisOverlay.None -> Unit
+        AnalysisOverlay.WeeklyTargetSetsSheet -> {
+            val recentFourWeekAvg = (state.loadState as? AnalysisLoadState.Ready)
+                ?.diagnosis
+                ?.weeklyLoadWave
+                ?.weeks
+                ?.takeLast(4)
+                ?.takeIf { it.isNotEmpty() }
+                ?.map { it.effectiveSets }
+                ?.average()
+                ?.let { kotlin.math.round(it).toInt() }
+            WeeklyTargetSetsBottomSheet(
+                selectedSets = state.weeklyTargetSets,
+                recentFourWeekAverageSets = recentFourWeekAvg,
+                onSaveSets = { onAction(AnalysisAction.SaveWeeklyTargetSets(it)) },
+                onDismiss = { onAction(AnalysisAction.DismissOverlay) },
             )
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(R.string.analysis_weekly_target_option, sets),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            ),
-            color = colors.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (selected) {
-            Spacer(modifier = Modifier.width(12.dp))
-            Icon(
-                painter = painterResource(R.drawable.check_24px),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(20.dp),
+        }
+        is AnalysisOverlay.MetricInfoDialog -> {
+            AnalysisMetricInfoDialog(
+                topic = overlay.topic,
+                onDismiss = { onAction(AnalysisAction.DismissOverlay) },
             )
         }
     }
@@ -341,7 +276,7 @@ private fun WeeklyTargetSetsOptionRow(
     name = "AnalysisScreen - 状态诊断",
     showBackground = true,
     widthDp = 390,
-    heightDp = 844,
+    heightDp = 1280,
     locale = "zh-rCN",
 )
 @Composable
@@ -358,10 +293,30 @@ private fun AnalysisScreenDiagnosisPreview() {
 }
 
 @Preview(
+    name = "AnalysisScreen - Diagnosis (EN)",
+    showBackground = true,
+    widthDp = 360,
+    heightDp = 1440,
+    locale = "en",
+)
+@Composable
+private fun AnalysisScreenDiagnosisEnPreview() {
+    FitLogTheme {
+        AnalysisScreen(
+            state = PreviewDiagnosisStateEn,
+            onBack = {},
+            onSelectDockTab = {},
+            onNewLog = {},
+            onAction = {},
+        )
+    }
+}
+
+@Preview(
     name = "AnalysisScreen - 状态诊断深色",
     showBackground = true,
     widthDp = 390,
-    heightDp = 844,
+    heightDp = 1280,
     locale = "zh-rCN",
     uiMode = Configuration.UI_MODE_NIGHT_YES,
 )
@@ -390,6 +345,26 @@ private fun AnalysisScreenProfileArchivePreview() {
     FitLogTheme {
         AnalysisScreen(
             state = PreviewDiagnosisState.copy(selectedTab = AnalysisTab.PROFILE_ARCHIVE),
+            onBack = {},
+            onSelectDockTab = {},
+            onNewLog = {},
+            onAction = {},
+        )
+    }
+}
+
+@Preview(
+    name = "AnalysisScreen - Profile & Archive (EN)",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    locale = "en",
+)
+@Composable
+private fun AnalysisScreenProfileArchiveEnPreview() {
+    FitLogTheme {
+        AnalysisScreen(
+            state = PreviewDiagnosisStateEn.copy(selectedTab = AnalysisTab.PROFILE_ARCHIVE),
             onBack = {},
             onSelectDockTab = {},
             onNewLog = {},
@@ -450,16 +425,16 @@ private val PreviewDiagnosisStats = DiagnosisTabStats(
             ),
         ),
         CoreLiftTrendCard(
-            exerciseKey = "barbell_overhead_press",
-            exerciseId = ExerciseId("barbell_overhead_press"),
-            name = "杠铃推举",
-            latestEstimated1RmKg = 62.0,
-            deltaPercent = 6.1,
-            trendDirection = LiftTrendDirection.UP,
+            exerciseKey = "weighted_pull_up",
+            exerciseId = ExerciseId("weighted_pull_up"),
+            name = "负重引体向上",
+            latestEstimated1RmKg = 92.0,
+            deltaPercent = -2.1,
+            trendDirection = LiftTrendDirection.DOWN,
             points = listOf(
-                CoreLiftPoint(DiaryDate("2026-10-21"), 58.4),
-                CoreLiftPoint(DiaryDate("2026-11-15"), 60.0),
-                CoreLiftPoint(DiaryDate("2026-12-09"), 62.0),
+                CoreLiftPoint(DiaryDate("2026-10-21"), 94.0),
+                CoreLiftPoint(DiaryDate("2026-11-15"), 93.2),
+                CoreLiftPoint(DiaryDate("2026-12-09"), 92.0),
             ),
         ),
     ),
@@ -553,5 +528,38 @@ private val PreviewDiagnosisState = AnalysisUiState(
     loadState = AnalysisLoadState.Ready(
         diagnosis = PreviewDiagnosisStats,
         profileArchive = PreviewProfileArchiveStats,
+    ),
+)
+
+private val PreviewDiagnosisStateEn = AnalysisUiState(
+    selectedTab = AnalysisTab.DIAGNOSIS,
+    weeklyTargetSets = 50,
+    loadState = AnalysisLoadState.Ready(
+        diagnosis = PreviewDiagnosisStats.copy(
+            coreLifts = listOf(
+                PreviewDiagnosisStats.coreLifts[0].copy(
+                    name = "Flat Barbell Bench Press",
+                    latestEstimated1RmKg = 25.2,
+                ),
+                PreviewDiagnosisStats.coreLifts[1].copy(
+                    name = "High-Bar Back Squat",
+                    latestEstimated1RmKg = 118.5,
+                ),
+                PreviewDiagnosisStats.coreLifts[2].copy(
+                    name = "Conventional Deadlift",
+                    latestEstimated1RmKg = 145.5,
+                ),
+                PreviewDiagnosisStats.coreLifts[3].copy(
+                    name = "Weighted Pull-Up",
+                    latestEstimated1RmKg = 92.0,
+                ),
+            ),
+        ),
+        profileArchive = PreviewProfileArchiveStats.copy(
+            recentPrs = listOf(
+                PreviewProfileArchiveStats.recentPrs[0].copy(exerciseName = "Flat Barbell Bench Press"),
+                PreviewProfileArchiveStats.recentPrs[1].copy(exerciseName = "Pull-Up"),
+            ),
+        ),
     ),
 )

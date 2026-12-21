@@ -20,9 +20,16 @@ sealed interface MuscleFilter {
     data object Other : MuscleFilter
 }
 
+enum class AnalysisInfoTopic {
+    CORE_LIFTS,
+    MUSCLE_STIMULUS,
+    WEEKLY_LOAD_WAVE,
+}
+
 sealed interface AnalysisOverlay {
     data object None : AnalysisOverlay
     data object WeeklyTargetSetsSheet : AnalysisOverlay
+    data class MetricInfoDialog(val topic: AnalysisInfoTopic) : AnalysisOverlay
 }
 
 sealed interface AnalysisError {

@@ -391,7 +391,7 @@
     <string name="analysis_core_lifts_subtitle">60-day est. 1RM</string>
     <string name="analysis_core_lifts_empty">Record barbell or dumbbell lifts to view 60-day 1RM trends.</string>
     <string name="analysis_core_lifts_flat">Flat</string>
-    <string name="analysis_muscle_stimulus_title">Muscle stimulus &amp; balance</string>
+    <string name="analysis_muscle_stimulus_title">Muscle stimulus</string>
     <string name="analysis_muscle_stimulus_subtitle">7-day effective sets · Blue band = 10–18 sweet spot</string>
     <string name="analysis_muscle_sets_count">%1$d sets</string>
     <string name="analysis_days_ago_today">Today</string>
@@ -401,10 +401,26 @@
     <string name="analysis_weekly_wave_title">8-week load wave</string>
     <string name="analysis_weekly_wave_subtitle">Weekly sets · Dashed line = %1$d-set goal</string>
     <string name="analysis_weekly_wave_streak">%1$d wk streak</string>
-    <string name="analysis_weekly_wave_target_pill">Goal %1$d</string>
+    <string name="analysis_weekly_wave_target_pill">Goal %1$d sets</string>
     <string name="analysis_weekly_wave_current_week">Now</string>
     <string name="analysis_weekly_target_sheet_title">Weekly target sets</string>
+    <string name="analysis_weekly_target_subtitle_with_avg">4-week avg %1$d sets, tap number to type</string>
+    <string name="analysis_weekly_target_subtitle">Tap number to type directly</string>
     <string name="analysis_weekly_target_option">%1$d sets / week</string>
+    <string name="analysis_weekly_target_unit">sets</string>
+    <string name="analysis_weekly_target_unit_per_week">sets / wk</string>
+    <string name="analysis_weekly_target_range_hint">Range %1$d–%2$d sets / week</string>
+    <string name="analysis_weekly_target_save">Done</string>
+    <string name="analysis_cd_metric_info">About %1$s</string>
+    <string name="analysis_cd_decrease_target">Decrease target by 1</string>
+    <string name="analysis_cd_increase_target">Increase target by 1</string>
+    <string name="analysis_info_dismiss">Got it</string>
+    <string name="analysis_info_core_lifts_title">Core lift trends</string>
+    <string name="analysis_info_core_lifts_message">Shows up to 4 weighted core lifts from the last 60 days using estimated 1RM (Epley formula). Trend compares your latest session against your earliest session in the window; changes within ±1% are shown as flat.</string>
+    <string name="analysis_info_muscle_stimulus_title">Muscle stimulus &amp; balance</string>
+    <string name="analysis_info_muscle_stimulus_message">Counts effective sets per muscle group over the last 7 days across three zones: low (&lt;10), recommended (10–18), and high (18+). Groups with fewer than 6 sets or untrained for over 5 days are highlighted in ochre. Push/pull balance compares push (chest, shoulders, triceps) and pull (back, biceps) sets.</string>
+    <string name="analysis_info_weekly_wave_title">8-week load wave</string>
+    <string name="analysis_info_weekly_wave_message">Tracks total effective sets per calendar week (Mon–Sun) across the last 8 weeks. The dashed line marks your weekly goal; tap the goal pill to adjust it anytime.</string>
     <string name="analysis_rep_range_title">Rep range profile</string>
     <string name="analysis_rep_range_subtitle">Last 30d · %1$d sets</string>
     <string name="analysis_rep_range_strength">Strength</string>

@@ -100,6 +100,12 @@ class AnalysisViewModel(
             AnalysisAction.OpenWeeklyTargetSetsSheet -> {
                 overlay.value = AnalysisOverlay.WeeklyTargetSetsSheet
             }
+            is AnalysisAction.OpenMetricInfo -> {
+                overlay.value = AnalysisOverlay.MetricInfoDialog(action.topic)
+            }
+            AnalysisAction.ClickPushPullBalance -> {
+                overlay.value = AnalysisOverlay.MetricInfoDialog(AnalysisInfoTopic.MUSCLE_STIMULUS)
+            }
             AnalysisAction.DismissOverlay -> {
                 overlay.value = AnalysisOverlay.None
             }

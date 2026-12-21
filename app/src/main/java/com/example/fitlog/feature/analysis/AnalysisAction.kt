@@ -6,6 +6,8 @@ import com.example.fitlog.core.model.DiaryDate
 sealed interface AnalysisAction {
     data class SelectTab(val tab: AnalysisTab) : AnalysisAction
     data object OpenWeeklyTargetSetsSheet : AnalysisAction
+    data class OpenMetricInfo(val topic: AnalysisInfoTopic) : AnalysisAction
+    data object ClickPushPullBalance : AnalysisAction
     data object DismissOverlay : AnalysisAction
     data class SaveWeeklyTargetSets(val sets: Int) : AnalysisAction
     data class OpenExerciseHistory(val exerciseKey: String) : AnalysisAction

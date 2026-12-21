@@ -52,14 +52,14 @@ fun LazyListScope.profileArchiveSectionItems(
     onOpenExerciseLibrary: () -> Unit,
     onOpenMonthlyTonnageArchive: () -> Unit,
 ) {
-    item(key = "profile_rep_range_card") {
+    item(key = "profile_rep_range_card", contentType = "rep_range_profile") {
         RepRangeProfileCard(
             stats = profileArchive.repRangeProfile,
             modifier = Modifier.padding(horizontal = pageMargin()),
         )
     }
 
-    item(key = "profile_recent_pr_card") {
+    item(key = "profile_recent_pr_card", contentType = "recent_prs") {
         RecentPrCard(
             items = profileArchive.recentPrs,
             onOpenExerciseHistory = onOpenExerciseHistory,
@@ -67,7 +67,7 @@ fun LazyListScope.profileArchiveSectionItems(
         )
     }
 
-    item(key = "profile_archive_entries_card") {
+    item(key = "profile_archive_entries_card", contentType = "archive_entries") {
         ArchiveEntriesCard(
             totalExerciseCount = profileArchive.totalExerciseCount,
             currentMonthTonnage = profileArchive.currentMonthTonnage,
@@ -84,6 +84,7 @@ private fun RepRangeProfileCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = FitLogTokens.colors
+    val palette = repRangePalette(colors)
 
     FitLogCard(modifier = modifier) {
         Column(
@@ -128,7 +129,7 @@ private fun RepRangeProfileCard(
                                 .weight(stats.strengthSets.toFloat())
                                 .height(10.dp)
                                 .clip(CircleShape)
-                                .background(colors.ink),
+                                .background(palette.strength),
                         )
                     }
                     if (stats.hypertrophySets > 0) {
@@ -137,7 +138,7 @@ private fun RepRangeProfileCard(
                                 .weight(stats.hypertrophySets.toFloat())
                                 .height(10.dp)
                                 .clip(CircleShape)
-                                .background(colors.primary),
+                                .background(palette.hypertrophy),
                         )
                     }
                     if (stats.enduranceSets > 0) {
@@ -146,7 +147,7 @@ private fun RepRangeProfileCard(
                                 .weight(stats.enduranceSets.toFloat())
                                 .height(10.dp)
                                 .clip(CircleShape)
-                                .background(colors.keyMuted),
+                                .background(palette.endurance),
                         )
                     }
                 }
@@ -156,7 +157,7 @@ private fun RepRangeProfileCard(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     RepRangeLegendItem(
-                        dotColor = colors.ink,
+                        dotColor = palette.strength,
                         label = stringResource(R.string.analysis_rep_range_strength),
                         percent = stats.strengthPercent,
                         desc = stringResource(R.string.analysis_rep_range_strength_desc),
@@ -164,7 +165,7 @@ private fun RepRangeProfileCard(
                         modifier = Modifier.weight(1f),
                     )
                     RepRangeLegendItem(
-                        dotColor = colors.primary,
+                        dotColor = palette.hypertrophy,
                         label = stringResource(R.string.analysis_rep_range_hypertrophy),
                         percent = stats.hypertrophyPercent,
                         desc = stringResource(R.string.analysis_rep_range_hypertrophy_desc),
@@ -172,7 +173,7 @@ private fun RepRangeProfileCard(
                         modifier = Modifier.weight(1f),
                     )
                     RepRangeLegendItem(
-                        dotColor = colors.keyMuted,
+                        dotColor = palette.endurance,
                         label = stringResource(R.string.analysis_rep_range_endurance),
                         percent = stats.endurancePercent,
                         desc = stringResource(R.string.analysis_rep_range_endurance_desc),
