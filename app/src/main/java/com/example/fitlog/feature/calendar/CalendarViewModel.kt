@@ -244,7 +244,7 @@ class CalendarViewModel(
         val day = month.weeks
             .asSequence()
             .flatten()
-            .firstOrNull { cell -> cell?.date == date && cell.isTrainingDay }
+            .firstOrNull { cell -> cell?.date == date && cell.hasRecord }
             ?: return
         if (month.selectedDay?.date == date) return
         previewJob?.cancel()

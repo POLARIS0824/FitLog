@@ -103,13 +103,14 @@ fun CalendarMonthCard(
     }
 
     FitLogCard(
-        modifier = modifier.animateContentSize(
-            animationSpec = FitLogMotion.t2SizeSpec(),
-        ),
+        modifier = modifier,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .animateContentSize(
+                    animationSpec = FitLogMotion.t2SizeSpec(),
+                )
                 .padding(vertical = 12.dp),
         ) {
             CalendarWeekdayHeader()

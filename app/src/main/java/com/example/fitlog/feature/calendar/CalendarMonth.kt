@@ -131,10 +131,12 @@ internal fun buildCalendarMonth(
     val isCurrentMonth = yearMonth == YearMonth.from(today)
     val todayDiaryDate = DiaryDate(today.toString())
     val trainingDays = daysByDate.values.filter { it.isTrainingDay }
+    val recordedDays = daysByDate.values.filter { it.hasRecord }
     val selectedDay = when {
-        preferredDate != null && preferredDate in trainingDates -> daysByDate[preferredDate]
-        isCurrentMonth && todayDiaryDate in trainingDates -> daysByDate[todayDiaryDate]
-        else -> trainingDays.maxByOrNull { it.date }
+        preferredDate != null && preferredDate in recordedDates -> daysByDate[preferredDate]
+        isCurrentMonth && todayDiaryDate in recordedDates -> daysByDate[todayDiaryDate]
+        trainingDays.isNotEmpty() -> trainingDays.maxByOrNull { it.date }
+        else -> recordedDays.maxByOrNull { it.date }
     }
 
     return CalendarMonth(

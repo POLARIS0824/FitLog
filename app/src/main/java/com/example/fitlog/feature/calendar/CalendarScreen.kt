@@ -249,7 +249,10 @@ private fun CalendarScreen(
                                                     .padding(vertical = 24.dp),
                                                 contentAlignment = Alignment.Center,
                                             ) {
-                                                FitLogLoadingIndicator(loading = true)
+                                                FitLogLoadingIndicator(
+                                                    loading = true,
+                                                    delayMillis = 0L,
+                                                )
                                             }
                                         }
                                     }
