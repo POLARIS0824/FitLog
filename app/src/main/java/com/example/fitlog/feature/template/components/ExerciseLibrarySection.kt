@@ -50,6 +50,18 @@ import com.example.fitlog.core.ui.theme.tabular
 import com.example.fitlog.core.vault.VaultUnmatchedReport
 import com.example.fitlog.feature.template.ExerciseLibraryFilter
 
+internal fun muscleGroupLabelRes(group: MuscleGroup): Int = when (group) {
+    MuscleGroup.CHEST -> R.string.muscle_group_chest
+    MuscleGroup.BACK -> R.string.muscle_group_back
+    MuscleGroup.SHOULDERS -> R.string.muscle_group_shoulders
+    MuscleGroup.BICEPS -> R.string.muscle_group_biceps
+    MuscleGroup.TRICEPS -> R.string.muscle_group_triceps
+    MuscleGroup.LEGS -> R.string.muscle_group_legs
+    MuscleGroup.GLUTES -> R.string.muscle_group_glutes
+    MuscleGroup.CORE -> R.string.muscle_group_core
+    MuscleGroup.CARDIO -> R.string.muscle_group_cardio
+}
+
 @Composable
 fun UnmatchedInboxTopBarButton(
     unmatchedReport: VaultUnmatchedReport?,
@@ -177,99 +189,101 @@ private fun ExerciseLibraryToolbar(
         ExerciseLibraryFilter.All -> stringResource(R.string.exercise_library_filter_all)
         ExerciseLibraryFilter.Custom -> stringResource(R.string.exercise_library_filter_custom)
         ExerciseLibraryFilter.Unused -> stringResource(R.string.exercise_library_filter_unused)
-        is ExerciseLibraryFilter.Muscle -> activeFilter.group.displayNameZh
+        is ExerciseLibraryFilter.Muscle -> stringResource(muscleGroupLabelRes(activeFilter.group))
         is ExerciseLibraryFilter.Template -> templates.firstOrNull { it.id == activeFilter.templateId }?.name
             ?: stringResource(R.string.exercise_library_filter_all)
     }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FitLogPopoverAnchor<ExerciseLibraryFilter>(
-            expanded = filterExpanded,
-            onExpandedChange = { filterExpanded = it },
-            placement = FitLogPopoverPlacement.BelowStart,
-            menuWidth = 216.dp,
-            menuMaxHeight = 340.dp,
-            onSelectKey = { selected ->
-                filterExpanded = false
-                onSelectFilter(selected)
-            },
-            trigger = { anchorModifier ->
-                FilterTriggerPill(
-                    label = filterLabel,
-                    modifier = anchorModifier,
-                )
-            },
-            elevatedTrigger = { onDismiss ->
-                FilterTriggerPill(
-                    label = filterLabel,
-                    modifier = Modifier.clickable(role = Role.Button, onClick = onDismiss),
-                )
-            },
-        ) {
-            PopoverGroupHeader(text = stringResource(R.string.exercise_library_filter_group_scope))
-            FitLogPopoverMenuItem(
-                key = ExerciseLibraryFilter.All,
-                label = stringResource(R.string.exercise_library_filter_all),
-                selected = activeFilter == ExerciseLibraryFilter.All,
-                onClick = {
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            FitLogPopoverAnchor<ExerciseLibraryFilter>(
+                expanded = filterExpanded,
+                onExpandedChange = { filterExpanded = it },
+                placement = FitLogPopoverPlacement.BelowStart,
+                menuWidth = 216.dp,
+                menuMaxHeight = 340.dp,
+                onSelectKey = { selected ->
                     filterExpanded = false
-                    onSelectFilter(ExerciseLibraryFilter.All)
+                    onSelectFilter(selected)
                 },
-            )
-            FitLogPopoverMenuItem(
-                key = ExerciseLibraryFilter.Custom,
-                label = stringResource(R.string.exercise_library_filter_custom),
-                selected = activeFilter == ExerciseLibraryFilter.Custom,
-                onClick = {
-                    filterExpanded = false
-                    onSelectFilter(ExerciseLibraryFilter.Custom)
-                },
-            )
-            FitLogPopoverMenuItem(
-                key = ExerciseLibraryFilter.Unused,
-                label = stringResource(R.string.exercise_library_filter_unused),
-                selected = activeFilter == ExerciseLibraryFilter.Unused,
-                onClick = {
-                    filterExpanded = false
-                    onSelectFilter(ExerciseLibraryFilter.Unused)
-                },
-            )
-
-            if (availableMuscles.isNotEmpty()) {
-                FitLogDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                PopoverGroupHeader(text = stringResource(R.string.exercise_library_filter_group_muscle))
-                availableMuscles.forEach { group ->
-                    val option = ExerciseLibraryFilter.Muscle(group)
-                    FitLogPopoverMenuItem(
-                        key = option,
-                        label = group.displayNameZh,
-                        selected = activeFilter == option,
-                        onClick = {
-                            filterExpanded = false
-                            onSelectFilter(option)
-                        },
+                trigger = { anchorModifier ->
+                    FilterTriggerPill(
+                        label = filterLabel,
+                        modifier = anchorModifier,
                     )
+                },
+                elevatedTrigger = { onDismiss ->
+                    FilterTriggerPill(
+                        label = filterLabel,
+                        modifier = Modifier.clickable(role = Role.Button, onClick = onDismiss),
+                    )
+                },
+            ) {
+                PopoverGroupHeader(text = stringResource(R.string.exercise_library_filter_group_scope))
+                FitLogPopoverMenuItem(
+                    key = ExerciseLibraryFilter.All,
+                    label = stringResource(R.string.exercise_library_filter_all),
+                    selected = activeFilter == ExerciseLibraryFilter.All,
+                    onClick = {
+                        filterExpanded = false
+                        onSelectFilter(ExerciseLibraryFilter.All)
+                    },
+                )
+                FitLogPopoverMenuItem(
+                    key = ExerciseLibraryFilter.Custom,
+                    label = stringResource(R.string.exercise_library_filter_custom),
+                    selected = activeFilter == ExerciseLibraryFilter.Custom,
+                    onClick = {
+                        filterExpanded = false
+                        onSelectFilter(ExerciseLibraryFilter.Custom)
+                    },
+                )
+                FitLogPopoverMenuItem(
+                    key = ExerciseLibraryFilter.Unused,
+                    label = stringResource(R.string.exercise_library_filter_unused),
+                    selected = activeFilter == ExerciseLibraryFilter.Unused,
+                    onClick = {
+                        filterExpanded = false
+                        onSelectFilter(ExerciseLibraryFilter.Unused)
+                    },
+                )
+
+                if (availableMuscles.isNotEmpty()) {
+                    FitLogDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                    PopoverGroupHeader(text = stringResource(R.string.exercise_library_filter_group_muscle))
+                    availableMuscles.forEach { group ->
+                        val option = ExerciseLibraryFilter.Muscle(group)
+                        FitLogPopoverMenuItem(
+                            key = option,
+                            label = stringResource(muscleGroupLabelRes(group)),
+                            selected = activeFilter == option,
+                            onClick = {
+                                filterExpanded = false
+                                onSelectFilter(option)
+                            },
+                        )
+                    }
                 }
-            }
 
-            if (templates.isNotEmpty()) {
-                FitLogDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                PopoverGroupHeader(text = stringResource(R.string.exercise_library_filter_group_template))
-                templates.forEach { template ->
-                    val option = ExerciseLibraryFilter.Template(template.id)
-                    FitLogPopoverMenuItem(
-                        key = option,
-                        label = template.name,
-                        selected = activeFilter == option,
-                        onClick = {
-                            filterExpanded = false
-                            onSelectFilter(option)
-                        },
-                    )
+                if (templates.isNotEmpty()) {
+                    FitLogDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                    PopoverGroupHeader(text = stringResource(R.string.exercise_library_filter_group_template))
+                    templates.forEach { template ->
+                        val option = ExerciseLibraryFilter.Template(template.id)
+                        FitLogPopoverMenuItem(
+                            key = option,
+                            label = template.name,
+                            selected = activeFilter == option,
+                            onClick = {
+                                filterExpanded = false
+                                onSelectFilter(option)
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -309,6 +323,7 @@ private fun FilterTriggerPill(
                 color = colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             Icon(
                 painter = painterResource(R.drawable.keyboard_arrow_down_24px),
@@ -358,7 +373,7 @@ private fun ExerciseLibraryRow(
             modifier = Modifier.weight(1f),
         )
         when {
-            muscle != null -> FitLogPill(text = muscle.displayNameZh)
+            muscle != null -> FitLogPill(text = stringResource(muscleGroupLabelRes(muscle)))
             isCustom -> FitLogPill(
                 text = stringResource(R.string.exercise_library_custom_badge),
                 tone = FitLogPillTone.Accent,

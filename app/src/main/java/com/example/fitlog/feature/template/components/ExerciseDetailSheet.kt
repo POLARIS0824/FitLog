@@ -2,6 +2,11 @@ package com.example.fitlog.feature.template.components
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +57,7 @@ import com.example.fitlog.R
 import com.example.fitlog.core.model.ExerciseDefinition
 import com.example.fitlog.core.model.ExerciseId
 import com.example.fitlog.core.model.ExerciseNameConstraints
+import com.example.fitlog.core.model.MuscleGroup
 import com.example.fitlog.core.model.WeightBasis
 import com.example.fitlog.core.model.WeightMode
 import com.example.fitlog.core.model.normalizeDisplayName
@@ -71,6 +77,7 @@ import com.example.fitlog.core.ui.components.FitLogSheetLayout
 import com.example.fitlog.core.ui.components.FitLogSheetOptionRow
 import com.example.fitlog.core.ui.components.FitLogSheetPageTransition
 import com.example.fitlog.core.ui.components.FitLogSheetPrimaryButton
+import com.example.fitlog.core.ui.theme.FitLogMotion
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.core.vault.CatalogSearchMatcher
@@ -90,6 +97,7 @@ fun ExerciseDetailSheet(
     errorMessage: String?,
     onPromoteAlias: (String) -> Unit,
     onChangeBasis: (WeightMode) -> Unit,
+    onChangePrimaryMuscle: (MuscleGroup?) -> Unit = {},
     onAddAlias: (String) -> Unit,
     onRemoveAlias: (String) -> Unit,
     onMergeInto: (ExerciseId) -> Unit,
@@ -122,6 +130,7 @@ fun ExerciseDetailSheet(
             onExitMergeSubpage = { isMergeSubpage = false },
             onPromoteAlias = onPromoteAlias,
             onChangeBasis = onChangeBasis,
+            onChangePrimaryMuscle = onChangePrimaryMuscle,
             onAddAlias = onAddAlias,
             onRemoveAlias = onRemoveAlias,
             onMergeInto = onMergeInto,
@@ -145,6 +154,7 @@ private fun ExerciseDetailSheetPage(
     onExitMergeSubpage: () -> Unit,
     onPromoteAlias: (String) -> Unit,
     onChangeBasis: (WeightMode) -> Unit,
+    onChangePrimaryMuscle: (MuscleGroup?) -> Unit,
     onAddAlias: (String) -> Unit,
     onRemoveAlias: (String) -> Unit,
     onMergeInto: (ExerciseId) -> Unit,
@@ -169,6 +179,7 @@ private fun ExerciseDetailSheetPage(
             .collect { currentOnClearError() }
     }
 
+    var isMuscleExpanded by remember(exercise.id) { mutableStateOf(false) }
     var mergeSearchQuery by remember(exercise.id, isMergeSubpage) { mutableStateOf("") }
     var selectedMergeTargetId by remember(exercise.id, isMergeSubpage) { mutableStateOf<ExerciseId?>(null) }
     val filteredMergeTargets = remember(otherExercises, mergeSearchQuery) {
@@ -301,14 +312,17 @@ private fun ExerciseDetailSheetPage(
                                 text = stringResource(R.string.exercise_detail_display_name_label),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.inkSub,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            Spacer(modifier = Modifier.weight(1f))
                             Text(
                                 text = exercise.canonicalName,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.ink,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(1f),
                             )
                         }
                         FitLogDivider()
@@ -324,8 +338,10 @@ private fun ExerciseDetailSheetPage(
                                 text = stringResource(R.string.exercise_detail_basis_label),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.inkSub,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
                             )
-                            Spacer(modifier = Modifier.weight(1f))
                             FitLogSegmentedControl(
                                 items = WeightMode.entries,
                                 selectedItem = WeightMode.fromBasis(exercise.defaultBasis),
@@ -339,6 +355,93 @@ private fun ExerciseDetailSheetPage(
                                 containerColor = colors.keyMuted,
                                 modifier = Modifier.width(174.dp),
                             )
+                        }
+                        FitLogDivider()
+                        val currentMuscleText = exercise.primaryMuscle?.let {
+                            stringResource(muscleGroupLabelRes(it))
+                        } ?: stringResource(R.string.exercise_detail_muscle_unset)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 50.dp)
+                                .then(
+                                    if (!isPreset) {
+                                        Modifier.clickable(
+                                            role = Role.Button,
+                                            onClick = { isMuscleExpanded = !isMuscleExpanded },
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.exercise_detail_muscle_label),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.inkSub,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = currentMuscleText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (exercise.primaryMuscle != null) colors.ink else colors.inkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (!isPreset) {
+                                Icon(
+                                    painter = painterResource(R.drawable.keyboard_arrow_down_24px),
+                                    contentDescription = null,
+                                    tint = colors.inkMuted,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        if (!isPreset) {
+                            AnimatedVisibility(
+                                visible = isMuscleExpanded,
+                                enter = fadeIn(FitLogMotion.t2EnterSpec()) + expandVertically(FitLogMotion.t2SizeSpec()),
+                                exit = fadeOut(FitLogMotion.t2ExitSpec()) + shrinkVertically(FitLogMotion.t2SizeSpec()),
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    FitLogDivider()
+                                    FlowRow(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        MuscleChipOption(
+                                            label = stringResource(R.string.exercise_detail_muscle_unset),
+                                            selected = exercise.primaryMuscle == null,
+                                            onClick = {
+                                                if (!isSubmitting) {
+                                                    onChangePrimaryMuscle(null)
+                                                    isMuscleExpanded = false
+                                                }
+                                            },
+                                        )
+                                        MuscleGroup.entries.forEach { group ->
+                                            MuscleChipOption(
+                                                label = stringResource(muscleGroupLabelRes(group)),
+                                                selected = exercise.primaryMuscle == group,
+                                                onClick = {
+                                                    if (!isSubmitting) {
+                                                        onChangePrimaryMuscle(group)
+                                                        isMuscleExpanded = false
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -474,6 +577,28 @@ private fun ExerciseDetailSheetPage(
 }
 
 @Composable
+private fun MuscleChipOption(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = FitLogTokens.colors
+    val scheme = MaterialTheme.colorScheme
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        color = if (selected) scheme.onPrimaryContainer else colors.inkSub,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (selected) colors.primarySoft else colors.stone)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    )
+}
+
+@Composable
 private fun AliasPill(
     alias: String,
     isProtected: Boolean,
@@ -501,6 +626,7 @@ private fun AliasPill(
             color = colors.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
         if (isProtected) {
             Text(
@@ -579,6 +705,7 @@ private fun ExerciseDetailSheetPreviewContent(
                     onExitMergeSubpage = {},
                     onPromoteAlias = {},
                     onChangeBasis = {},
+                    onChangePrimaryMuscle = {},
                     onAddAlias = {},
                     onRemoveAlias = {},
                     onMergeInto = {},

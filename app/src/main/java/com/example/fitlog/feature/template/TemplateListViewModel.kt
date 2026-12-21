@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.fitlog.core.model.ExerciseDefinition
 import com.example.fitlog.core.model.ExerciseId
+import com.example.fitlog.core.model.MuscleGroup
 import com.example.fitlog.core.model.NameValidationResult
 import com.example.fitlog.core.model.TemplateNameConstraints
 import com.example.fitlog.core.model.TrainingTemplate
@@ -64,6 +65,7 @@ class TemplateListViewModel(
     private var overlayGeneration = 0L
     private var reorderDirty = false
     private var initialUnmatchedChecked = false
+    private var isMutatingUnmatched = false
 
     init {
         viewModelScope.launch {
@@ -159,6 +161,10 @@ class TemplateListViewModel(
             }
             is TemplateListAction.RenameExercise -> renameExercise(action.exerciseId, action.name)
             is TemplateListAction.ChangeExerciseBasis -> changeExerciseBasis(action.exerciseId, action.mode)
+            is TemplateListAction.ChangeExercisePrimaryMuscle -> changeExercisePrimaryMuscle(
+                action.exerciseId,
+                action.muscle,
+            )
             is TemplateListAction.AddExerciseAlias -> addExerciseAlias(action.exerciseId, action.alias)
             is TemplateListAction.RemoveExerciseAlias -> removeExerciseAlias(action.exerciseId, action.alias)
             is TemplateListAction.RequestMergeExercise -> requestMergeExercise(action.sourceId, action.targetId)
@@ -228,6 +234,7 @@ class TemplateListViewModel(
         unmatchedInvalidationJob = if (unmatchedCache != null) {
             viewModelScope.launch {
                 unmatchedCache.observeInvalidations(vault).collect {
+                    if (isMutatingUnmatched) return@collect
                     _uiState.update { it.copy(unmatchedReport = null) }
                     if (diaryFileStore != null) {
                         scanUnmatchedVaultItems(openOverlay = false)
@@ -296,7 +303,7 @@ class TemplateListViewModel(
                             )
                         }
                     }
-                    if ((!initialUnmatchedChecked || staleReportCleared) && diaryFileStore != null) {
+                    if ((!initialUnmatchedChecked || staleReportCleared) && !isMutatingUnmatched && diaryFileStore != null) {
                         initialUnmatchedChecked = true
                         scanUnmatchedVaultItems(openOverlay = false)
                     }
@@ -601,6 +608,51 @@ class TemplateListViewModel(
         viewModelScope.launch {
             try {
                 catalogStore.updateDefaultBasis(vault, exerciseId, mode.toWeightBasis())
+                _uiState.update { state ->
+                    val detail = state.overlay as? TemplateListOverlay.ExerciseDetail
+                    if (detail != null && detail.exerciseId == exerciseId) {
+                        state.copy(overlay = detail.copy(isSubmitting = false, error = null))
+                    } else {
+                        state
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { state ->
+                    val detail = state.overlay as? TemplateListOverlay.ExerciseDetail
+                    if (detail != null && detail.exerciseId == exerciseId) {
+                        state.copy(
+                            overlay = detail.copy(
+                                isSubmitting = false,
+                                error = TemplateError.fromThrowable(e),
+                            ),
+                        )
+                    } else {
+                        state.copy(error = TemplateError.fromThrowable(e))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun changeExercisePrimaryMuscle(exerciseId: ExerciseId, muscle: MuscleGroup?) {
+        val currentOverlay = _uiState.value.overlay as? TemplateListOverlay.ExerciseDetail
+        if (currentOverlay?.isSubmitting == true) return
+        val vault = currentVault() ?: return
+        if (currentOverlay != null && currentOverlay.exerciseId == exerciseId) {
+            _uiState.update { state ->
+                val detail = state.overlay as? TemplateListOverlay.ExerciseDetail
+                if (detail != null && detail.exerciseId == exerciseId) {
+                    state.copy(overlay = detail.copy(isSubmitting = true, error = null))
+                } else {
+                    state
+                }
+            }
+        }
+        viewModelScope.launch {
+            try {
+                catalogStore.updatePrimaryMuscle(vault, exerciseId, muscle)
                 _uiState.update { state ->
                     val detail = state.overlay as? TemplateListOverlay.ExerciseDetail
                     if (detail != null && detail.exerciseId == exerciseId) {
@@ -1046,6 +1098,7 @@ class TemplateListViewModel(
         unmatchedScanJob?.cancel()
         unmatchedScanJob = null
         val seq = ++unmatchedScanSeq
+        isMutatingUnmatched = true
         _uiState.update {
             it.copy(
                 isScanningUnmatched = false,
@@ -1106,6 +1159,8 @@ class TemplateListViewModel(
                         state
                     }
                 }
+            } finally {
+                isMutatingUnmatched = false
             }
         }
     }

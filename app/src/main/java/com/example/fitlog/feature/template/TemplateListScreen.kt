@@ -329,6 +329,9 @@ private fun TemplateListScreen(
                     onChangeBasis = {
                         onAction(TemplateListAction.ChangeExerciseBasis(exercise.id, it))
                     },
+                    onChangePrimaryMuscle = {
+                        onAction(TemplateListAction.ChangeExercisePrimaryMuscle(exercise.id, it))
+                    },
                     onAddAlias = { onAction(TemplateListAction.AddExerciseAlias(exercise.id, it)) },
                     onRemoveAlias = {
                         onAction(TemplateListAction.RemoveExerciseAlias(exercise.id, it))

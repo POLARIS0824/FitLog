@@ -261,6 +261,7 @@ sealed interface TemplateListAction {
     data class OpenExerciseDetail(val exerciseId: ExerciseId) : TemplateListAction
     data class RenameExercise(val exerciseId: ExerciseId, val name: String) : TemplateListAction
     data class ChangeExerciseBasis(val exerciseId: ExerciseId, val mode: WeightMode) : TemplateListAction
+    data class ChangeExercisePrimaryMuscle(val exerciseId: ExerciseId, val muscle: MuscleGroup?) : TemplateListAction
     data class AddExerciseAlias(val exerciseId: ExerciseId, val alias: String) : TemplateListAction
     data class RemoveExerciseAlias(val exerciseId: ExerciseId, val alias: String) : TemplateListAction
     data class RequestMergeExercise(val sourceId: ExerciseId, val targetId: ExerciseId) : TemplateListAction
