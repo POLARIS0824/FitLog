@@ -231,7 +231,7 @@ object AnalysisEngine {
                     sets <= SWEET_SPOT_MAX_SETS -> MuscleVolumeZone.SWEET_SPOT
                     else -> MuscleVolumeZone.HIGH
                 }
-                val isOverdue = daysSince != null && daysSince >= NEGLECTED_DAYS_THRESHOLD
+                val isOverdue = daysSince != null && daysSince > NEGLECTED_DAYS_THRESHOLD
                 MuscleStimulusItem(
                     category = category,
                     effectiveSets = sets,
