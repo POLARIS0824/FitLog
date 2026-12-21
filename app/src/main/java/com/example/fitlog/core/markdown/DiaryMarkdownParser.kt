@@ -18,14 +18,31 @@ import java.util.UUID
 object DiaryMarkdownParser {
 
     private val EXERCISE_LINE = Regex("""^[-*+]\s+\*\*(.+?)\*\*[：:]\s*(.+)$""")
-    private val REVIEW_LINE = Regex("""^-\s+回顾（\d{4}-\d{2}-\d{2}）[：:].*$""")
-    private val TASK_LIST_LINE = Regex("""^-\s+\[[ xX]\](?:\s+.*)?$""")
+    private val REVIEW_LINE = Regex("""^[-*]\s+回顾（\d{4}-\d{2}-\d{2}）[：:].*$""")
+    private val TASK_LIST_LINE = Regex("""^[-*]\s+\[[ xX]\](?:\s+.*)?$""")
     private val MARKDOWN_HEADING = Regex("""^#{1,6}(?:\s.*|$)""")
+    private val GROUP_SETS_PER_SET_REPS = Regex("""^(.*?)(?<!\d)(\d+)\s*(?:×|x|X|\*|✖️|✖|✕)\s*(\d+(?:/\d+)+)$""")
     private val GROUP_UNIFORM_REPS = Regex("""^(.*?)(?<!\d)(\d+)\s*(?:×|x|X|\*|✖️|✖|✕)\s*(\d+)$""")
     private val GROUP_PER_SET_REPS = Regex("""^(.*?)(?<!\d)(\d+(?:/\d+)+)$""")
+    private val GROUP_SINGLE_REP = Regex("""^(.*?)(?<!\d)(\d+)$""")
     private val WEIGHT_ONLY = Regex("""^(\d+(?:\.\d+)?)\s*(kg|lb)$""", RegexOption.IGNORE_CASE)
-    private val BODYWEIGHT_ADDED = Regex("""^(?:自重|徒手)\s*\+\s*(\d+(?:\.\d+)?)\s*(kg|lb)$""", RegexOption.IGNORE_CASE)
-    private val PREFIXED_WEIGHT = Regex("""^(单边|每边|单手|负重|辅助|减重)\s*(\d+(?:\.\d+)?)\s*(kg|lb)$""", RegexOption.IGNORE_CASE)
+    private val BODYWEIGHT_ADDED = Regex("""^(?:自重|徒手)\s*(?:\+|➕|＋)\s*(\d+(?:\.\d+)?)\s*(kg|lb)$""", RegexOption.IGNORE_CASE)
+    private val BAR_ADDED_WEIGHT = Regex("""^(?:弯杆|直杆|曲杆|ez杆|杠铃杆|空杆)\s*(?:\+|➕|＋)\s*(\d+(?:\.\d+)?)\s*(kg|lb)$""", RegexOption.IGNORE_CASE)
+    private val PREFIXED_WEIGHT = Regex("""^(单边|每边|单手|负重|辅助|减重|总重|双边)\s*(\d+(?:\.\d+)?)\s*(kg|lb)$""", RegexOption.IGNORE_CASE)
+    private val TRAILING_ANNOTATION = Regex("""\s*[（(][^）()]{1,16}[）)]\s*$""")
+    private val INLINE_WEIGHT_UNCERTAINTY = Regex("""(?<=(?:kg|lb))\s*[（(]\s*[?？]\s*[）)]""", RegexOption.IGNORE_CASE)
+    private val WORKOUT_SUMMARY_HINT = Regex("""(?:kg|lb|×|✖|✕|➕|组|次|自重|徒手|单边|每边|单手|负重|辅助|减重|总重|双边|力竭|弯杆|直杆|ez杆|计数)""", RegexOption.IGNORE_CASE)
+    private val PLUS_KEEP_PREFIXES = listOf("自重", "徒手", "弯杆", "直杆", "曲杆", "ez杆", "EZ杆", "杠铃杆", "空杆")
+
+    private sealed interface ParsedSegment {
+        val load: Load
+
+        data class FullGroup(val group: SetGroup) : ParsedSegment {
+            override val load: Load get() = group.load
+        }
+
+        data class SingleRep(override val load: Load, val reps: Int) : ParsedSegment
+    }
 
     fun parse(
         date: DiaryDate,
@@ -43,7 +60,6 @@ object DiaryMarkdownParser {
         val lines = normalized.split('\n')
         var bodyStartIndex = 0
         var focus: TrainingFocus? = null
-        var mood: String? = null
         val extraTags = mutableListOf<String>()
         val extraFrontmatter = mutableListOf<String>()
 
@@ -56,7 +72,6 @@ object DiaryMarkdownParser {
                 val fmLines = lines.subList(1, endIndex)
                 val parsedFm = parseFrontmatter(fmLines)
                 focus = parsedFm.focus
-                mood = parsedFm.mood
                 extraTags += parsedFm.extraTags
                 extraFrontmatter += parsedFm.extras
                 bodyStartIndex = endIndex + 1
@@ -110,7 +125,7 @@ object DiaryMarkdownParser {
                 }
 
                 if (!seenHeading && isManagedNoteLine(line)) {
-                    noteLines += trimmed.removePrefix("- ").trim().removePrefix("\u200B")
+                    noteLines += extractNoteText(trimmed)
                     continue
                 }
 
@@ -128,11 +143,18 @@ object DiaryMarkdownParser {
                     if (parsedEntry != null) {
                         exercises += parsedEntry
                     } else {
-                        warnings += MarkdownParseWarning(
-                            lineNumber = idx + 1,
-                            rawLine = trimmed,
-                            reason = "无法解析动作组次格式",
-                        )
+                        val candidateName = exerciseMatch.groupValues[1].trim()
+                        val candidateSummary = exerciseMatch.groupValues[2].trim()
+                        val looksLikeWorkout = seenHeading ||
+                            matchesCatalog(candidateName, catalog) != null ||
+                            WORKOUT_SUMMARY_HINT.containsMatchIn(candidateSummary)
+                        if (looksLikeWorkout) {
+                            warnings += MarkdownParseWarning(
+                                lineNumber = idx + 1,
+                                rawLine = trimmed,
+                                reason = "无法解析动作组次格式",
+                            )
+                        }
                         preserved += line.trimEnd()
                     }
                     continue
@@ -144,7 +166,7 @@ object DiaryMarkdownParser {
                 }
 
                 if (!seenHeading && isManagedNoteLine(line)) {
-                    noteLines += trimmed.removePrefix("- ").trim().removePrefix("\u200B")
+                    noteLines += extractNoteText(trimmed)
                     continue
                 }
 
@@ -155,7 +177,6 @@ object DiaryMarkdownParser {
         return DiaryDraft(
             date = date,
             focus = focus,
-            mood = mood,
             exercises = exercises,
             note = noteLines.joinToString("\n"),
             extraTags = extraTags,
@@ -177,11 +198,33 @@ object DiaryMarkdownParser {
     internal fun isManagedNoteLine(rawLine: String): Boolean {
         if (rawLine.firstOrNull()?.isWhitespace() == true) return false
         val trimmedLine = rawLine.trim()
-        return trimmedLine.startsWith("- ") &&
+        val hasBulletPrefix = trimmedLine.startsWith("- ") || trimmedLine.startsWith("* ")
+        return hasBulletPrefix &&
             !TASK_LIST_LINE.matches(trimmedLine) &&
             !REVIEW_LINE.matches(trimmedLine) &&
             !EXERCISE_LINE.matches(trimmedLine) &&
-            trimmedLine.removePrefix("- ").trim().isNotEmpty()
+            extractNoteText(trimmedLine).isNotEmpty()
+    }
+
+    internal fun extractNoteText(trimmedLine: String): String {
+        val stripped = when {
+            trimmedLine.startsWith("- ") -> trimmedLine.removePrefix("- ")
+            trimmedLine.startsWith("* ") -> trimmedLine.removePrefix("* ")
+            else -> trimmedLine
+        }
+        return stripped.trim().removePrefix("\u200B")
+    }
+
+    private fun matchesCatalog(
+        name: String,
+        catalog: List<ExerciseDefinition>,
+    ): ExerciseDefinition? {
+        if (catalog.isEmpty()) return null
+        val lookupKey = normalizeLookupKey(name)
+        return catalog.firstOrNull { def ->
+            normalizeLookupKey(def.canonicalName) == lookupKey ||
+                def.aliases.any { normalizeLookupKey(it) == lookupKey }
+        }
     }
 
     private fun parseExerciseLine(
@@ -219,14 +262,23 @@ object DiaryMarkdownParser {
     ): ExerciseEntry? {
         val name = match.groupValues[1].trim()
         val summary = match.groupValues[2].trim()
-        val groups = parseGroups(summary)
-        if (groups.isEmpty()) return null
+        val matched = matchesCatalog(name, catalog)
+        val rawGroups = parseGroups(summary)
+        if (rawGroups.isEmpty()) return null
 
-        val lookupKey = normalizeLookupKey(name)
-        val matched = catalog.firstOrNull { def ->
-            normalizeLookupKey(def.canonicalName) == lookupKey ||
-                def.aliases.any { normalizeLookupKey(it) == lookupKey }
+        val groups = if (matched?.defaultBasis == WeightBasis.PER_SIDE) {
+            rawGroups.map { group ->
+                val load = group.load
+                if (load is Load.Weighted && !load.explicitTotal && load.basis == WeightBasis.TOTAL) {
+                    group.copy(load = load.copy(basis = WeightBasis.PER_SIDE))
+                } else {
+                    group
+                }
+            }
+        } else {
+            rawGroups
         }
+
         val canonicalName = matched?.canonicalName ?: name
         return ExerciseEntry(
             localId = UUID.randomUUID().toString(),
@@ -240,14 +292,12 @@ object DiaryMarkdownParser {
 
     private data class ParsedFrontmatter(
         val focus: TrainingFocus?,
-        val mood: String?,
         val extraTags: List<String>,
         val extras: List<String>,
     )
 
     private fun parseFrontmatter(lines: List<String>): ParsedFrontmatter {
         var focus: TrainingFocus? = null
-        var mood: String? = null
         val extraTags = mutableListOf<String>()
         val extras = mutableListOf<String>()
         var inTagsList = false
@@ -291,19 +341,12 @@ object DiaryMarkdownParser {
                         recordTag(value)
                     }
                 }
-                trimmed.startsWith("mood:") -> {
-                    val value = unescapeYamlScalar(trimmed.removePrefix("mood:").trim())
-                    if (value.isNotEmpty()) {
-                        mood = value
-                    }
-                }
                 else -> extras += rawLine
             }
         }
 
         return ParsedFrontmatter(
             focus = focus,
-            mood = mood,
             extraTags = extraTags,
             extras = extras,
         )
@@ -389,46 +432,99 @@ object DiaryMarkdownParser {
     }
 
     private fun parseGroups(summary: String): List<SetGroup> {
-        val segments = splitGroupSegments(summary)
-        if (segments.isEmpty()) return emptyList()
-        val result = ArrayList<SetGroup>(segments.size)
-        for (segment in segments) {
-            val group = parseSingleGroup(segment) ?: return emptyList()
-            result += group
+        val cleaned = sanitizeSummary(summary)
+        if (cleaned.isEmpty()) return emptyList()
+        val rawSegments = splitGroupSegments(cleaned)
+        val segments = if (rawSegments.size > 1 && rawSegments.last().isEmpty()) {
+            rawSegments.dropLast(1)
+        } else {
+            rawSegments
         }
-        return result
+        if (segments.isEmpty()) return emptyList()
+
+        val allowBareSingleRep = segments.size >= 2
+        val parsedSegments = ArrayList<ParsedSegment>(segments.size)
+        var lastLoad: Load? = null
+
+        for (segment in segments) {
+            val parsed = parseSegment(
+                raw = segment,
+                inheritedLoad = lastLoad,
+                allowBareSingleRep = allowBareSingleRep,
+            ) ?: return emptyList()
+            lastLoad = parsed.load
+            parsedSegments += parsed
+        }
+
+        return coalesceParsedSegments(parsedSegments)
+    }
+
+    private fun sanitizeSummary(summary: String): String {
+        var cleaned = summary.trim()
+        cleaned = INLINE_WEIGHT_UNCERTAINTY.replace(cleaned, "")
+        cleaned = TRAILING_ANNOTATION.replace(cleaned, "").trim()
+        return cleaned
     }
 
     private fun splitGroupSegments(summary: String): List<String> {
         val segments = mutableListOf<String>()
         val current = StringBuilder()
-        for (ch in summary) {
-            if (ch == '+') {
+        var idx = 0
+        while (idx < summary.length) {
+            val ch = summary[idx]
+            val isPlusSeparator = ch == '+' || ch == '\u2795' || ch == '\uFF0B'
+            if (isPlusSeparator) {
                 val before = current.toString().trimEnd()
-                if (before.endsWith("自重") || before.endsWith("徒手")) {
+                val keepPlus = PLUS_KEEP_PREFIXES.any { prefix ->
+                    before.endsWith(prefix, ignoreCase = true)
+                }
+                if (keepPlus) {
                     current.append(ch)
                 } else {
                     segments += current.toString().trim()
                     current.clear()
                 }
+                idx += 1
+                if (idx < summary.length && summary[idx] == '\uFE0F') {
+                    idx += 1
+                }
             } else {
                 current.append(ch)
+                idx += 1
             }
         }
         segments += current.toString().trim()
         return segments
     }
 
-    private fun parseSingleGroup(raw: String): SetGroup? {
+    private fun parseSegment(
+        raw: String,
+        inheritedLoad: Load?,
+        allowBareSingleRep: Boolean,
+    ): ParsedSegment? {
         if (raw.isEmpty()) return null
+
+        GROUP_SETS_PER_SET_REPS.matchEntire(raw)?.let { match ->
+            val loadPart = match.groupValues[1].trim()
+            val sets = match.groupValues[2].toIntOrNull() ?: return null
+            val parts = match.groupValues[3].split('/')
+            val counts = parts.mapNotNull { it.toIntOrNull() }.filter { it > 0 }
+            if (sets <= 0 || counts.size != parts.size || counts.size < 2) return null
+            val load = parseLoad(loadPart, inheritedLoad) ?: return null
+            return ParsedSegment.FullGroup(
+                SetGroup(load = load, sets = counts.size, reps = RepsSpec.PerSet(counts)),
+            )
+        }
 
         GROUP_UNIFORM_REPS.matchEntire(raw)?.let { match ->
             val loadPart = match.groupValues[1].trim()
             val sets = match.groupValues[2].toIntOrNull() ?: return null
             val reps = match.groupValues[3].toIntOrNull() ?: return null
             if (sets <= 0 || reps <= 0) return null
-            val load = parseLoad(loadPart) ?: return null
-            return SetGroup(load = load, sets = sets, reps = RepsSpec.Uniform(reps))
+            val load = parseLoad(loadPart, inheritedLoad) ?: return null
+            return ParsedSegment.FullGroup(
+                SetGroup(load = load, sets = sets, reps = RepsSpec.Uniform(reps)),
+            )
         }
 
         GROUP_PER_SET_REPS.matchEntire(raw)?.let { match ->
@@ -436,16 +532,67 @@ object DiaryMarkdownParser {
             val parts = match.groupValues[2].split('/')
             val counts = parts.mapNotNull { it.toIntOrNull() }.filter { it > 0 }
             if (counts.size != parts.size || counts.isEmpty()) return null
-            val load = parseLoad(loadPart) ?: return null
-            return SetGroup(load = load, sets = counts.size, reps = RepsSpec.PerSet(counts))
+            val load = parseLoad(loadPart, inheritedLoad) ?: return null
+            return ParsedSegment.FullGroup(
+                SetGroup(load = load, sets = counts.size, reps = RepsSpec.PerSet(counts)),
+            )
+        }
+
+        if (allowBareSingleRep) {
+            GROUP_SINGLE_REP.matchEntire(raw)?.let { match ->
+                val loadPart = match.groupValues[1].trim()
+                val reps = match.groupValues[2].toIntOrNull() ?: return null
+                if (reps <= 0) return null
+                val load = parseLoad(loadPart, inheritedLoad) ?: return null
+                return ParsedSegment.SingleRep(load = load, reps = reps)
+            }
         }
 
         return null
     }
 
-    private fun parseLoad(rawLoad: String): Load? {
+    private fun coalesceParsedSegments(segments: List<ParsedSegment>): List<SetGroup> {
+        val result = ArrayList<SetGroup>(segments.size)
+        var i = 0
+        while (i < segments.size) {
+            when (val current = segments[i]) {
+                is ParsedSegment.FullGroup -> {
+                    result += current.group
+                    i += 1
+                }
+                is ParsedSegment.SingleRep -> {
+                    val runLoad = current.load
+                    val counts = mutableListOf(current.reps)
+                    var j = i + 1
+                    while (j < segments.size) {
+                        val next = segments[j]
+                        if (next is ParsedSegment.SingleRep && next.load == runLoad) {
+                            counts += next.reps
+                            j += 1
+                        } else {
+                            break
+                        }
+                    }
+                    result += if (counts.size == 1) {
+                        SetGroup(load = runLoad, sets = 1, reps = RepsSpec.Uniform(counts[0]))
+                    } else if (counts.distinct().size == 1) {
+                        SetGroup(load = runLoad, sets = counts.size, reps = RepsSpec.Uniform(counts[0]))
+                    } else {
+                        SetGroup(load = runLoad, sets = counts.size, reps = RepsSpec.PerSet(counts))
+                    }
+                    i = j
+                }
+            }
+        }
+        return result
+    }
+
+    private fun parseLoad(rawLoad: String, inheritedLoad: Load?): Load? {
         val trimmed = rawLoad.trim()
-        if (trimmed.isEmpty() || trimmed == "自重" || trimmed == "徒手") {
+        if (trimmed.isEmpty()) {
+            return inheritedLoad ?: Load.Bodyweight
+        }
+        if (trimmed == "自重" || trimmed == "徒手") {
             return Load.Bodyweight
         }
 
@@ -459,6 +606,12 @@ object DiaryMarkdownParser {
             }
         }
 
+        BAR_ADDED_WEIGHT.matchEntire(trimmed)?.let { match ->
+            val amount = match.groupValues[1].toDoubleOrNull() ?: return null
+            val unit = parseUnit(match.groupValues[2])
+            return Load.Weighted(amount = amount, unit = unit, basis = WeightBasis.ADDED)
+        }
+
         WEIGHT_ONLY.matchEntire(trimmed)?.let { match ->
             val amount = match.groupValues[1].toDoubleOrNull() ?: return null
             val unit = parseUnit(match.groupValues[2])
@@ -469,13 +622,18 @@ object DiaryMarkdownParser {
             val prefix = match.groupValues[1]
             val amount = match.groupValues[2].toDoubleOrNull() ?: return null
             val unit = parseUnit(match.groupValues[3])
-            val basis = when (prefix) {
-                "单边", "每边", "单手" -> WeightBasis.PER_SIDE
-                "负重" -> WeightBasis.ADDED
-                "辅助", "减重" -> WeightBasis.ASSISTED
-                else -> return null
+            return when (prefix) {
+                "单边", "每边", "单手" -> Load.Weighted(amount = amount, unit = unit, basis = WeightBasis.PER_SIDE)
+                "负重" -> Load.Weighted(amount = amount, unit = unit, basis = WeightBasis.ADDED)
+                "辅助", "减重" -> Load.Weighted(amount = amount, unit = unit, basis = WeightBasis.ASSISTED)
+                "总重", "双边" -> Load.Weighted(
+                    amount = amount,
+                    unit = unit,
+                    basis = WeightBasis.TOTAL,
+                    explicitTotal = true,
+                )
+                else -> null
             }
-            return Load.Weighted(amount = amount, unit = unit, basis = basis)
         }
 
         return null

@@ -19,12 +19,11 @@ import org.junit.Test
 class DiaryMarkdownParserTest {
 
     @Test
-    fun roundTrip_preservesFocusMoodExercisesNotesExtraFrontmatterAndReview() {
+    fun roundTrip_preservesFocusExercisesNotesExtraFrontmatterAndReview() {
         val date = DiaryDate("2026-12-10")
         val original = DiaryDraft(
             date = date,
             focus = TrainingFocus.CHEST_TRICEPS,
-            mood = "状态很好",
             note = "肩关节热身充分\n组间休息 90 秒",
             exercises = listOf(
                 ExerciseEntry(
@@ -62,7 +61,6 @@ class DiaryMarkdownParserTest {
         val parsed = DiaryMarkdownParser.parse(date, markdown, ExerciseCatalogStore.DEFAULT_EXERCISES)
 
         assertEquals(original.focus, parsed.focus)
-        assertEquals(original.mood, parsed.mood)
         assertEquals(original.note, parsed.note)
         assertEquals(original.extraFrontmatterLines, parsed.extraFrontmatterLines)
         assertEquals(original.preservedExternalLines, parsed.preservedExternalLines)
@@ -113,7 +111,7 @@ class DiaryMarkdownParserTest {
         )
         assertEquals(TrainingFocus.REST, rest.focus)
         assertTrue(rest.isRestDay)
-        assertEquals("平平淡淡", rest.mood)
+        assertEquals(listOf("mood: 平平淡淡"), rest.extraFrontmatterLines)
         assertEquals("拉伸 20 分钟", rest.note)
 
         val custom = DiaryMarkdownParser.parse(

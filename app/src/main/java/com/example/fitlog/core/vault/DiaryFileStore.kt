@@ -153,7 +153,11 @@ class DiaryFileStore {
     suspend fun deleteDiary(vault: Vault, date: DiaryDate): Boolean {
         val deleted = VaultWriteCoordinator.write(vault) {
             val file = diaryFile(vault, date)
-            if (file.isFile) file.delete() else false
+            val removed = if (file.isFile) file.delete() else false
+            if (removed) {
+                invalidateSummaryCache(file)
+            }
+            removed
         }
         if (deleted) {
             _changes.tryEmit(DiaryChangeEvent(canonicalVaultKey(vault), date))
@@ -187,7 +191,10 @@ class DiaryFileStore {
 
     suspend fun writeAtomic(vault: Vault, date: DiaryDate, content: String): File =
         VaultWriteCoordinator.write(vault) {
-            writeTextAtomically(diaryFile(vault, date), content)
+            val file = diaryFile(vault, date)
+            writeTextAtomically(file, content).also {
+                invalidateSummaryCache(file)
+            }
         }.also {
             _changes.tryEmit(DiaryChangeEvent(canonicalVaultKey(vault), date))
         }
@@ -205,7 +212,7 @@ class DiaryFileStore {
                 val formatted = DiaryMarkdownFormatter.formatDraft(draft)
                 require(formatted.isNotBlank()) { "Cannot save an empty diary draft" }
                 changed = true
-                writeTextAtomically(file, formatted)
+                writeTextAtomically(file, formatted).also { invalidateSummaryCache(file) }
             } else {
                 val existing = file.readText(Charsets.UTF_8)
                 val canOverwrite = overwriteIfOwned &&
@@ -221,7 +228,7 @@ class DiaryFileStore {
                     file
                 } else {
                     changed = true
-                    writeTextAtomically(file, content)
+                    writeTextAtomically(file, content).also { invalidateSummaryCache(file) }
                 }
             }
         }
@@ -240,8 +247,8 @@ class DiaryFileStore {
             val file = diaryFile(vault, draft.date)
             val formatted = DiaryMarkdownFormatter.formatDraft(draft)
             if (formatted.isBlank()) {
-                if (file.isFile) {
-                    file.delete()
+                if (file.isFile && file.delete()) {
+                    invalidateSummaryCache(file)
                     changed = true
                 }
                 null
@@ -251,7 +258,7 @@ class DiaryFileStore {
                     file
                 } else {
                     changed = true
-                    writeTextAtomically(file, formatted)
+                    writeTextAtomically(file, formatted).also { invalidateSummaryCache(file) }
                 }
             }
         }
@@ -320,8 +327,7 @@ class DiaryFileStore {
                         DiaryMarkdownFormatter.patchIntoExisting(existing, rebasedDraft)
                     }
                     if (patched.isBlank()) {
-                        if (file.isFile) {
-                            file.delete()
+                        if (file.isFile && file.delete()) {
                             invalidateSummaryCache(file)
                             changed = true
                         }
@@ -351,8 +357,7 @@ class DiaryFileStore {
             } else {
                 val formatted = DiaryMarkdownFormatter.formatDraft(draft)
                 if (formatted.isBlank()) {
-                    if (file.isFile) {
-                        file.delete()
+                    if (file.isFile && file.delete()) {
                         invalidateSummaryCache(file)
                         changed = true
                     }
@@ -412,12 +417,10 @@ class DiaryFileStore {
     ): Boolean {
         if (baseDraft == null) {
             return diskDraft.focus != null ||
-                diskDraft.mood != null ||
                 diskDraft.note.isNotBlank() ||
                 diskDraft.exercises.isNotEmpty()
         }
         if (baseDraft.focus != diskDraft.focus ||
-            baseDraft.mood != diskDraft.mood ||
             baseDraft.note != diskDraft.note ||
             baseDraft.exercises.size != diskDraft.exercises.size
         ) {

@@ -26,7 +26,6 @@ class DiaryMarkdownRoundTripTest {
         val original = DiaryDraft(
             date = date,
             focus = TrainingFocus.CHEST_TRICEPS,
-            mood = "状态不错",
             note = "肩袖热身 10 分钟\n组间控制 90 秒",
             exercises = listOf(
                 ExerciseEntry(
@@ -64,7 +63,6 @@ class DiaryMarkdownRoundTripTest {
 
         val parsed = DiaryMarkdownParser.parse(date, markdown, catalog)
         assertEquals(original.focus, parsed.focus)
-        assertEquals(original.mood, parsed.mood)
         assertEquals(original.note, parsed.note)
         assertEquals(original.extraTags, parsed.extraTags)
         assertEquals(original.extraFrontmatterLines, parsed.extraFrontmatterLines)
@@ -83,7 +81,6 @@ class DiaryMarkdownRoundTripTest {
         val restDraft = DiaryDraft(
             date = date,
             focus = TrainingFocus.REST,
-            mood = "轻松恢复",
             note = "拉伸与泡沫轴放松",
             exercises = emptyList(),
         )
@@ -95,7 +92,6 @@ class DiaryMarkdownRoundTripTest {
 
         val parsed = DiaryMarkdownParser.parse(date, markdown, catalog)
         assertEquals(restDraft.focus, parsed.focus)
-        assertEquals(restDraft.mood, parsed.mood)
         assertEquals(restDraft.note, parsed.note)
         assertTrue(parsed.exercises.isEmpty())
         assertEquals(markdown, DiaryMarkdownFormatter.formatDraft(parsed))
@@ -205,8 +201,7 @@ class DiaryMarkdownRoundTripTest {
 
         assertEquals(TrainingFocus.CHEST_TRICEPS, parsed.focus)
         assertEquals(listOf("健身日记", "2026"), parsed.extraTags)
-        assertEquals("精力充沛", parsed.mood)
-        assertEquals(listOf("cssclasses: wide"), parsed.extraFrontmatterLines)
+        assertEquals(listOf("mood: 精力充沛", "cssclasses: wide"), parsed.extraFrontmatterLines)
 
         val formatted = DiaryMarkdownFormatter.formatDraft(parsed)
         val fmLines = extractFrontmatterLines(formatted)
@@ -224,7 +219,7 @@ class DiaryMarkdownRoundTripTest {
         val reparsed = DiaryMarkdownParser.parse(date, formatted, catalog)
         assertEquals(TrainingFocus.CHEST_TRICEPS, reparsed.focus)
         assertEquals(listOf("健身日记", "2026"), reparsed.extraTags)
-        assertEquals("精力充沛", reparsed.mood)
+        assertEquals(listOf("mood: 精力充沛", "cssclasses: wide"), reparsed.extraFrontmatterLines)
         assertEquals(formatted, DiaryMarkdownFormatter.formatDraft(reparsed))
     }
 
@@ -242,22 +237,21 @@ class DiaryMarkdownRoundTripTest {
 
         assertEquals(TrainingFocus.CHEST_TRICEPS, parsed.focus)
         assertEquals(listOf("健身日记"), parsed.extraTags)
-        assertEquals("稳步推进", parsed.mood)
+        assertEquals(listOf("mood: 稳步推进"), parsed.extraFrontmatterLines)
 
         val formatted = DiaryMarkdownFormatter.formatDraft(parsed)
         val reparsed = DiaryMarkdownParser.parse(date, formatted, catalog)
         assertEquals(TrainingFocus.CHEST_TRICEPS, reparsed.focus)
         assertEquals(listOf("健身日记"), reparsed.extraTags)
-        assertEquals("稳步推进", reparsed.mood)
+        assertEquals(listOf("mood: 稳步推进"), reparsed.extraFrontmatterLines)
     }
 
     @Test
-    fun frontmatterSpecialCharactersInMoodAndCustomFocus_roundTripLosslessly() {
+    fun frontmatterSpecialCharactersInCustomFocus_roundTripLosslessly() {
         val date = DiaryDate("2026-12-11")
         val original = DiaryDraft(
             date = date,
             focus = TrainingFocus.Custom("专项: 上肢 #A \"强项\""),
-            mood = "状态: 很好 #满血 \"冲刺\"",
             extraTags = listOf("标签: 带冒号 #井号"),
         )
 
@@ -265,7 +259,6 @@ class DiaryMarkdownRoundTripTest {
         val parsed = DiaryMarkdownParser.parse(date, formatted, catalog)
 
         assertEquals(original.focus, parsed.focus)
-        assertEquals(original.mood, parsed.mood)
         assertEquals(original.extraTags, parsed.extraTags)
         assertEquals(formatted, DiaryMarkdownFormatter.formatDraft(parsed))
     }
@@ -451,14 +444,14 @@ class DiaryMarkdownRoundTripTest {
         assertEquals("哑铃平板卧推", entry.canonicalName)
         assertEquals("平板哑铃卧推", entry.sourceName)
         assertEquals(
-            listOf(SetGroup(Load.Weighted(22.5, WeightUnit.KG, WeightBasis.TOTAL), sets = 4, reps = RepsSpec.Uniform(8))),
+            listOf(SetGroup(Load.Weighted(22.5, WeightUnit.KG, WeightBasis.PER_SIDE), sets = 4, reps = RepsSpec.Uniform(8))),
             entry.groups,
         )
 
         val formatted = DiaryMarkdownFormatter.formatDraft(parsed)
         assertTrue(
             "Re-formatting without renaming must preserve the user's alias",
-            formatted.contains("- **平板哑铃卧推**：22.5kg 4×8"),
+            formatted.contains("- **平板哑铃卧推**：单边 22.5kg 4×8"),
         )
         assertFalse(
             "Re-formatting must not silently overwrite the alias with canonical name",
@@ -566,13 +559,13 @@ class DiaryMarkdownRoundTripTest {
         val parsed = DiaryMarkdownParser.parse(date, raw, catalog)
         assertEquals(TrainingFocus.CHEST_TRICEPS, parsed.focus)
         assertEquals(listOf("健身日记", "2026"), parsed.extraTags)
-        assertEquals("精力充沛", parsed.mood)
+        assertTrue(parsed.extraFrontmatterLines.contains("mood: 精力充沛"))
 
         val formatted = DiaryMarkdownFormatter.formatDraft(parsed)
         val reparsed = DiaryMarkdownParser.parse(date, formatted, catalog)
         assertEquals(TrainingFocus.CHEST_TRICEPS, reparsed.focus)
         assertEquals(listOf("健身日记", "2026"), reparsed.extraTags)
-        assertEquals("精力充沛", reparsed.mood)
+        assertTrue(reparsed.extraFrontmatterLines.contains("mood: 精力充沛"))
     }
 
     @Test
@@ -605,13 +598,11 @@ class DiaryMarkdownRoundTripTest {
         val original = DiaryDraft(
             date = date,
             focus = TrainingFocus.Custom("!高强度"),
-            mood = "true",
             extraTags = listOf("-冬季", "*重点", "null", "~"),
         )
         val markdown = DiaryMarkdownFormatter.formatDraft(original)
         val parsed = DiaryMarkdownParser.parse(date, markdown, catalog)
         assertEquals(original.focus, parsed.focus)
-        assertEquals(original.mood, parsed.mood)
         assertEquals(original.extraTags, parsed.extraTags)
         assertEquals(markdown, DiaryMarkdownFormatter.formatDraft(parsed))
     }

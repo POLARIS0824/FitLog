@@ -39,7 +39,6 @@ import com.example.fitlog.core.ui.theme.FitLogTokens
 private enum class TodayMoreAction {
     ChangeFocus,
     ManageTemplates,
-    ToggleMoodBar,
     ViewMarkdown,
     DeleteRecord,
 }
@@ -66,7 +65,6 @@ fun TodayTopBar(
         when (action) {
             TodayMoreAction.ChangeFocus -> if (canEdit) onOpenFocusPicker()
             TodayMoreAction.ManageTemplates -> onManageTemplates()
-            TodayMoreAction.ToggleMoodBar -> Unit
             TodayMoreAction.ViewMarkdown -> if (canEdit) onViewMarkdown()
             TodayMoreAction.DeleteRecord -> if (canEdit) onDeleteRecord()
         }
@@ -82,7 +80,7 @@ fun TodayTopBar(
                 expanded = menuExpanded,
                 onExpandedChange = { menuExpanded = it },
                 placement = FitLogPopoverPlacement.BelowEnd,
-                menuWidth = 204.dp,
+                menuWidth = 220.dp,
                 menuGap = 4.dp,
                 onSelectKey = handleAction,
                 trigger = { anchorModifier ->
@@ -128,11 +126,6 @@ fun TodayTopBar(
                     onClick = { handleAction(TodayMoreAction.ManageTemplates) },
                 )
                 if (canEdit) {
-                    FitLogPopoverMenuItem(
-                        key = TodayMoreAction.ToggleMoodBar,
-                        label = stringResource(R.string.today_menu_toggle_mood),
-                        onClick = { handleAction(TodayMoreAction.ToggleMoodBar) },
-                    )
                     FitLogPopoverMenuItem(
                         key = TodayMoreAction.ViewMarkdown,
                         label = stringResource(R.string.today_menu_view_markdown),

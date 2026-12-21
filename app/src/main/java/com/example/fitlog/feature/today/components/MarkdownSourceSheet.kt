@@ -8,7 +8,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,6 +53,7 @@ import com.example.fitlog.core.model.DiaryDraft
 import com.example.fitlog.core.model.ExerciseEntry
 import com.example.fitlog.core.model.ExerciseId
 import com.example.fitlog.core.model.Load
+import com.example.fitlog.core.model.MarkdownParseWarning
 import com.example.fitlog.core.model.RepsSpec
 import com.example.fitlog.core.model.SetGroup
 import com.example.fitlog.core.model.TrainingFocus
@@ -75,6 +78,7 @@ private val CodeFontFamily = FontFamily(
 fun MarkdownSourceSheet(
     fileName: String,
     markdown: String,
+    warnings: List<MarkdownParseWarning> = emptyList(),
     onDismiss: () -> Unit,
 ) {
     val titleStyle = MaterialTheme.typography.titleMediumEmphasized.copy(
@@ -90,6 +94,7 @@ fun MarkdownSourceSheet(
         MarkdownSourceBody(
             fileName = fileName,
             markdown = markdown,
+            warnings = warnings,
         )
     }
 }
@@ -98,6 +103,7 @@ fun MarkdownSourceSheet(
 private fun MarkdownSourceBody(
     fileName: String,
     markdown: String,
+    warnings: List<MarkdownParseWarning> = emptyList(),
 ) {
     val colors = FitLogTokens.colors
     val scheme = MaterialTheme.colorScheme
@@ -123,7 +129,39 @@ private fun MarkdownSourceBody(
         )
     }
 
-    FitLogCard {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (warnings.isNotEmpty()) {
+            FitLogCard(containerColor = colors.cautionSoft) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.today_markdown_warnings_title, warnings.size),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.onCautionSoft,
+                    )
+                    warnings.forEach { warning ->
+                        Text(
+                            text = stringResource(
+                                R.string.today_markdown_warning_line,
+                                warning.lineNumber,
+                                warning.rawLine.trim(),
+                            ),
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = CodeFontFamily),
+                            color = colors.onCautionSoft,
+                        )
+                    }
+                }
+            }
+        }
+
+        FitLogCard {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -196,6 +234,7 @@ private fun MarkdownSourceBody(
                 }
             }
         }
+        }
     }
 }
 
@@ -261,7 +300,6 @@ private val SampleMarkdown = DiaryMarkdownFormatter.formatDraft(
     DiaryDraft(
         date = DiaryDate("2026-12-10"),
         focus = TrainingFocus.CHEST_TRICEPS,
-        mood = "状态不错",
         exercises = listOf(
             ExerciseEntry(
                 localId = "ex-1",

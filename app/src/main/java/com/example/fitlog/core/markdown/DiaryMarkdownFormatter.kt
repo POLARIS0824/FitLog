@@ -229,7 +229,7 @@ object DiaryMarkdownFormatter {
                 DiaryMarkdownParser.isManagedNoteLine(bodyLines[idx])
         }
         val existingNoteTexts = existingNoteIndices.map { idx ->
-            bodyLines[idx].trim().removePrefix("- ").trim()
+            DiaryMarkdownParser.extractNoteText(bodyLines[idx].trim())
         }
         val desiredNoteTexts = note
             .replace("\r\n", "\n")
@@ -237,7 +237,13 @@ object DiaryMarkdownFormatter {
             .lineSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-            .map { if (it.startsWith("- ")) it.removePrefix("- ").trim() else it }
+            .map {
+                when {
+                    it.startsWith("- ") -> it.removePrefix("- ").trim()
+                    it.startsWith("* ") -> it.removePrefix("* ").trim()
+                    else -> it
+                }
+            }
             .filter { it.isNotEmpty() }
             .toList()
 
@@ -247,6 +253,36 @@ object DiaryMarkdownFormatter {
 
         val formattedNotes = formatNoteLines(note)
         if (existingNoteIndices.isNotEmpty()) {
+            val hasInterleavedIndented = existingNoteIndices.zipWithNext().any { (a, b) ->
+                ((a + 1) until b).any { mid ->
+                    bodyLines[mid].firstOrNull()?.isWhitespace() == true && bodyLines[mid].isNotBlank()
+                }
+            }
+            if (hasInterleavedIndented) {
+                val replacements = mutableMapOf<Int, String>()
+                val extraNotes = mutableListOf<String>()
+                formattedNotes.forEachIndexed { slotIdx, line ->
+                    if (slotIdx < existingNoteIndices.size) {
+                        replacements[existingNoteIndices[slotIdx]] = line
+                    } else {
+                        extraNotes += line
+                    }
+                }
+                val lastNoteIdx = existingNoteIndices.last()
+                val noteIndexSet = existingNoteIndices.toSet()
+                return buildList {
+                    for (idx in bodyLines.indices) {
+                        if (idx in noteIndexSet) {
+                            replacements[idx]?.let { add(it) }
+                            if (idx == lastNoteIdx && extraNotes.isNotEmpty()) {
+                                addAll(extraNotes)
+                            }
+                        } else {
+                            add(bodyLines[idx])
+                        }
+                    }
+                }
+            }
             val firstNoteIdx = existingNoteIndices.first()
             val noteIndexSet = existingNoteIndices.toSet()
             return buildList {
@@ -460,10 +496,9 @@ object DiaryMarkdownFormatter {
             if (focusTag != null) add(focusTag)
             draft.extraTags.filter { it.isNotBlank() }.forEach { add(it) }
         }
-        val mood = draft.mood?.trim()?.takeIf { it.isNotEmpty() }
         val extras = draft.extraFrontmatterLines.filter { it.isNotBlank() }
 
-        if (allTags.isEmpty() && mood == null && extras.isEmpty()) return null
+        if (allTags.isEmpty() && extras.isEmpty()) return null
 
         val lines = buildList {
             add("---")
@@ -472,9 +507,6 @@ object DiaryMarkdownFormatter {
                 allTags.forEach { tag ->
                     add("  - ${formatYamlScalar(tag)}")
                 }
-            }
-            if (mood != null) {
-                add("mood: ${formatYamlScalar(mood)}")
             }
             extras.forEach { add(it) }
             add("---")
@@ -516,7 +548,7 @@ object DiaryMarkdownFormatter {
             }
             val weightText = "${formatNumber(load.amount)}$unitSuffix"
             when (load.basis) {
-                WeightBasis.TOTAL -> weightText
+                WeightBasis.TOTAL -> if (load.explicitTotal) "总重 $weightText" else weightText
                 WeightBasis.PER_SIDE -> "单边 $weightText"
                 WeightBasis.ADDED, WeightBasis.BODYWEIGHT -> {
                     if (load.amount <= 0.0) "自重" else "自重+$weightText"

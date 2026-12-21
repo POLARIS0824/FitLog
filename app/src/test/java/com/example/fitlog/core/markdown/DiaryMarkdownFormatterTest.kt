@@ -148,11 +148,10 @@ class DiaryMarkdownFormatterTest {
     }
 
     @Test
-    fun formatDraft_emitsFrontmatterWithMoodNotesExercisesAndPreservedLines() {
+    fun formatDraft_emitsFrontmatterWithNotesExercisesAndPreservedLines() {
         val draft = DiaryDraft(
             date = DiaryDate("2026-04-12"),
             focus = TrainingFocus.CHEST_TRICEPS,
-            mood = "状态很好",
             note = "  热身充分，左肩无不适  \n   \n组间休息 90 秒",
             exercises = listOf(
                 ExerciseEntry(
@@ -169,7 +168,6 @@ class DiaryMarkdownFormatterTest {
             ---
             tags:
               - 胸肌与三头
-            mood: 状态很好
             ---
 
             - 热身充分，左肩无不适

@@ -72,6 +72,7 @@ sealed interface Load {
         val amount: Double,
         val unit: WeightUnit = WeightUnit.KG,
         val basis: WeightBasis = WeightBasis.TOTAL,
+        val explicitTotal: Boolean = false,
     ) : Load
 }
 
@@ -115,7 +116,6 @@ data class ExerciseEntry(
 data class DiaryDraft(
     val date: DiaryDate,
     val focus: TrainingFocus? = null,
-    val mood: String? = null,
     val exercises: List<ExerciseEntry> = emptyList(),
     val note: String = "",
     val extraTags: List<String> = emptyList(),
@@ -129,7 +129,6 @@ data class DiaryDraft(
 
     val isEffectivelyEmpty: Boolean
         get() = focus == null &&
-            mood.isNullOrBlank() &&
             exercises.isEmpty() &&
             note.isBlank() &&
             extraTags.isEmpty() &&
