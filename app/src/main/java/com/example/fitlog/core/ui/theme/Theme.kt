@@ -20,21 +20,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
-// Reuse the core palette across M3 roles so system components never fall back to default purple.
+private val lightPrimaryPalette = fitLogPrimaryPalette(primaryLight, surfaceLight, dark = false)
+private val darkPrimaryPalette = fitLogPrimaryPalette(primaryDark, surfaceDark, dark = true)
+
 private val lightScheme: ColorScheme = lightColorScheme(
     primary = primaryLight,
     onPrimary = Color.White,
-    primaryContainer = primarySoftLight,
-    onPrimaryContainer = onPrimarySoftLight,
-    inversePrimary = primarySoftLight,
+    primaryContainer = lightPrimaryPalette.primarySoft,
+    onPrimaryContainer = lightPrimaryPalette.onPrimarySoft,
+    inversePrimary = lightPrimaryPalette.primarySoft,
     secondary = inkSubLight,
     onSecondary = Color.White,
     secondaryContainer = stoneLight,
     onSecondaryContainer = inkLight,
     tertiary = primaryLight,
     onTertiary = Color.White,
-    tertiaryContainer = primarySoftLight,
-    onTertiaryContainer = onPrimarySoftLight,
+    tertiaryContainer = lightPrimaryPalette.primarySoft,
+    onTertiaryContainer = lightPrimaryPalette.onPrimarySoft,
     background = paperBgLight,
     onBackground = inkLight,
     surface = paperBgLight,
@@ -63,8 +65,8 @@ private val lightScheme: ColorScheme = lightColorScheme(
 private val darkScheme: ColorScheme = darkColorScheme(
     primary = primaryDark,
     onPrimary = Color.White,
-    primaryContainer = primarySoftDark,
-    onPrimaryContainer = onPrimarySoftDark,
+    primaryContainer = darkPrimaryPalette.primarySoft,
+    onPrimaryContainer = darkPrimaryPalette.onPrimarySoft,
     inversePrimary = primaryLight,
     secondary = inkSubDark,
     onSecondary = paperBgDark,
@@ -72,8 +74,8 @@ private val darkScheme: ColorScheme = darkColorScheme(
     onSecondaryContainer = inkDark,
     tertiary = primaryDark,
     onTertiary = Color.White,
-    tertiaryContainer = primarySoftDark,
-    onTertiaryContainer = onPrimarySoftDark,
+    tertiaryContainer = darkPrimaryPalette.primarySoft,
+    onTertiaryContainer = darkPrimaryPalette.onPrimarySoft,
     background = paperBgDark,
     onBackground = inkDark,
     surface = paperBgDark,
@@ -108,6 +110,11 @@ data class FitLogColors(
     val keyMuted: Color,
     val primary: Color,
     val primarySoft: Color,
+    val chartScaleLow: Color,
+    val caution: Color,
+    val cautionBar: Color,
+    val cautionSoft: Color,
+    val onCautionSoft: Color,
     val aiGlowBase: Color,
     val aiGlowLow: Color,
     val aiGlowMid: Color,
@@ -129,7 +136,12 @@ private val lightCustomColors = FitLogColors(
     stone = stoneLight,
     keyMuted = keyMutedLight,
     primary = primaryLight,
-    primarySoft = primarySoftLight,
+    primarySoft = lightPrimaryPalette.primarySoft,
+    chartScaleLow = lightPrimaryPalette.chartScaleLow,
+    caution = cautionLight,
+    cautionBar = cautionBarLight,
+    cautionSoft = cautionSoftLight,
+    onCautionSoft = onCautionSoftLight,
     aiGlowBase = lightAiGlow.base,
     aiGlowLow = lightAiGlow.low,
     aiGlowMid = lightAiGlow.mid,
@@ -148,7 +160,12 @@ private val darkCustomColors = FitLogColors(
     stone = stoneDark,
     keyMuted = keyMutedDark,
     primary = primaryDark,
-    primarySoft = primarySoftDark,
+    primarySoft = darkPrimaryPalette.primarySoft,
+    chartScaleLow = darkPrimaryPalette.chartScaleLow,
+    caution = cautionDark,
+    cautionBar = cautionBarDark,
+    cautionSoft = cautionSoftDark,
+    onCautionSoft = onCautionSoftDark,
     aiGlowBase = darkAiGlow.base,
     aiGlowLow = darkAiGlow.low,
     aiGlowMid = darkAiGlow.mid,
@@ -199,7 +216,7 @@ fun FitLogTheme(
     val colorScheme = if (darkTheme) darkScheme else lightScheme
     val typography = rememberFitLogTypography()
     val colors = if (darkTheme) darkCustomColors else lightCustomColors
-    val shadows = fitLogShadowsFor(darkTheme)
+    val shadows = remember(darkTheme, colors.primary) { fitLogShadowsFor(darkTheme, colors.primary) }
     val context = LocalContext.current
     val reducedMotion = remember(context) { isSystemAnimationDisabled(context) }
 

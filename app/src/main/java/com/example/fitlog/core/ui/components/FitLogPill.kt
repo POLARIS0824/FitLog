@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
@@ -24,6 +25,7 @@ import com.example.fitlog.core.ui.theme.tabular
 enum class FitLogPillTone {
     Neutral,
     Accent,
+    Caution,
 }
 
 @Composable
@@ -32,19 +34,22 @@ fun FitLogPill(
     modifier: Modifier = Modifier,
     tone: FitLogPillTone = FitLogPillTone.Neutral,
     animateNumbers: Boolean = false,
+    horizontalPadding: Dp = 10.dp,
 ) {
     val colors = FitLogTokens.colors
     val containerColor = when (tone) {
         FitLogPillTone.Neutral -> colors.stone
         FitLogPillTone.Accent -> colors.primarySoft
+        FitLogPillTone.Caution -> colors.cautionSoft
     }
     val contentColor = when (tone) {
         FitLogPillTone.Neutral -> colors.inkSub
         FitLogPillTone.Accent -> MaterialTheme.colorScheme.onPrimaryContainer
+        FitLogPillTone.Caution -> colors.onCautionSoft
     }
     val style = when (tone) {
         FitLogPillTone.Neutral -> MaterialTheme.typography.labelMedium.tabular
-        FitLogPillTone.Accent -> MaterialTheme.typography.labelMedium.tabular.copy(
+        FitLogPillTone.Accent, FitLogPillTone.Caution -> MaterialTheme.typography.labelMedium.tabular.copy(
             fontWeight = FontWeight.SemiBold,
         )
     }
@@ -53,7 +58,7 @@ fun FitLogPill(
         modifier = modifier
             .clip(CircleShape)
             .background(containerColor)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = horizontalPadding, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (animateNumbers) {
@@ -83,10 +88,12 @@ fun FitLogPill(
     val containerColor = when (tone) {
         FitLogPillTone.Neutral -> colors.stone
         FitLogPillTone.Accent -> colors.primarySoft
+        FitLogPillTone.Caution -> colors.cautionSoft
     }
     val contentColor = when (tone) {
         FitLogPillTone.Neutral -> colors.inkSub
         FitLogPillTone.Accent -> MaterialTheme.colorScheme.onPrimaryContainer
+        FitLogPillTone.Caution -> colors.onCautionSoft
     }
 
     Box(

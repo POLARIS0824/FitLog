@@ -29,21 +29,21 @@ internal fun fitLogAiGlowPalette(
         )
     } else {
         FitLogAiGlowPalette(
-            base = oklchToColor(0.995f, 0.004f, hue),
-            low = oklchToColor(0.80f, 0.095f, hue - 3f),
-            mid = oklchToColor(0.87f, 0.075f, hue - 6f),
-            high = oklchToColor(0.93f, 0.045f, hue - 9f),
+            base = oklchToColor(0.996f, 0.003f, hue),
+            low = oklchToColor(0.76f, 0.115f, hue - 4f),
+            mid = oklchToColor(0.86f, 0.080f, hue - 7f),
+            high = oklchToColor(0.95f, 0.032f, hue - 10f),
         )
     }
 }
 
-private data class Oklch(
+internal data class Oklch(
     val lightness: Float,
     val chroma: Float,
     val hue: Float,
 )
 
-private fun rgbToOklch(
+internal fun rgbToOklch(
     red: Float,
     green: Float,
     blue: Float,
@@ -68,7 +68,7 @@ private fun rgbToOklch(
     return Oklch(lightness, chroma, hue)
 }
 
-private fun oklchToColor(
+internal fun oklchToColor(
     lightness: Float,
     chroma: Float,
     hue: Float,

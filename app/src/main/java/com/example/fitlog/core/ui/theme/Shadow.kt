@@ -50,7 +50,7 @@ data class FitLogShadows(
     }
 }
 
-private val lightFitLogShadows = FitLogShadows(
+private fun lightFitLogShadows(primary: Color) = FitLogShadows(
     tactileKey = listOf(
         FitLogShadowLayer(radius = 0.dp, offsetY = 1.dp, color = inkLight.copy(alpha = 0.11f)),
         FitLogShadowLayer(radius = 2.dp, offsetY = 1.dp, color = inkLight.copy(alpha = 0.04f)),
@@ -71,11 +71,11 @@ private val lightFitLogShadows = FitLogShadows(
         FitLogShadowLayer(radius = 6.dp, offsetY = 2.dp, color = inkLight.copy(alpha = 0.06f)),
     ),
     primaryBlue = listOf(
-        FitLogShadowLayer(radius = 10.dp, offsetY = 3.dp, color = primaryLight.copy(alpha = 0.24f)),
+        FitLogShadowLayer(radius = 10.dp, offsetY = 3.dp, color = primary.copy(alpha = 0.24f)),
     ),
 )
 
-private val darkFitLogShadows = FitLogShadows(
+private fun darkFitLogShadows(primary: Color) = FitLogShadows(
     tactileKey = listOf(
         FitLogShadowLayer(radius = 0.dp, offsetY = 1.dp, color = Color.Black.copy(alpha = 0.35f)),
     ),
@@ -92,12 +92,15 @@ private val darkFitLogShadows = FitLogShadows(
         FitLogShadowLayer(radius = 20.dp, offsetY = 6.dp, color = Color.Black.copy(alpha = 0.50f)),
     ),
     primaryBlue = listOf(
-        FitLogShadowLayer(radius = 10.dp, offsetY = 3.dp, color = primaryDark.copy(alpha = 0.30f)),
+        FitLogShadowLayer(radius = 10.dp, offsetY = 3.dp, color = primary.copy(alpha = 0.30f)),
     ),
 )
 
-internal fun fitLogShadowsFor(darkTheme: Boolean): FitLogShadows =
-    if (darkTheme) darkFitLogShadows else lightFitLogShadows
+internal fun fitLogShadowsFor(
+    darkTheme: Boolean,
+    primary: Color = if (darkTheme) primaryDark else primaryLight,
+): FitLogShadows =
+    if (darkTheme) darkFitLogShadows(primary) else lightFitLogShadows(primary)
 
 fun Modifier.fitLogShadow(
     level: FitLogShadow,
