@@ -22,11 +22,12 @@ description: "Jetpack Compose 设计速查：明确颜色、阴影、圆角、�
 
 | Token（Compose 入口） | 浅色 / 暗色 | 何时使用 |
 |---|---|---|
-| `colors.paperBg` / `colorScheme.background` | `#FBFBF9` / `#191919` | 页面根背景、`Scaffold` 底色、空白页与自由书写纸面、顶栏安静日期文本底面、底部抽屉（`FitLogModalBottomSheet`）底面。 |
-| `colors.surface` / `colorScheme.surfaceContainerLowest` | `#FFFFFF` / `#202020` | 动作分格卡、顶栏圆形按钮（返回/更多/排序与排序确认）、弹出菜单（更多/动作切换/共享元素重量）与展开态触发胶囊、浮层内选项卡、输入框、数字键盘数字键。 |
-| `colors.dock` / `colorScheme.surfaceContainerLow` | `#F6F5F1` / `#1D1D1C` | 仅用于底部快捷键盘托盘底板。 |
-| `colors.stone` / `colorScheme.surfaceContainer` | `#F1F1EF` / `#2B2B29` | 动作行内未选中的组数胶囊、模板页纯文字重量胶囊、弹出菜单与单选抽屉滑动暂选态内嵌胶囊、温和次级按钮（如“休息日”/“继续记录”）。 |
-| `colors.keyMuted` / `colorScheme.surfaceContainerHigh` | `#EAE9E4` / `#343432` | 键盘次级功能键（`+2.5`、`-2.5`、`AC`、退格）、负重方式分段底座、收起态动作切换胶囊、抽屉拖手。 |
+| `colors.paperBg` / `colorScheme.background` | `#FBFBF9` / `#1D1C16` | 页面根背景、`Scaffold` 底色、空白页与自由书写纸面、顶栏安静日期文本底面、底部抽屉（`FitLogModalBottomSheet`）底面。 |
+| `colors.surface` / `colorScheme.surfaceContainerLowest` | `#FFFFFF` / `#272620` | 动作分格卡、顶栏圆形按钮（返回/更多/排序与排序确认）、弹出菜单（更多/动作切换/共享元素重量）与展开态触发胶囊、浮层内选项卡、输入框、数字键盘数字键。 |
+| `colors.surfaceElevated` | `#FFFFFF` / `#32302A` | 深色模式下需在 `keyMuted` / 卡片上拉出明确层级的浮起态滑块与展开触发胶囊（如 `FitLogSegmentedControl` 选中滑块、`ExercisePickerPill` 展开态）。 |
+| `colors.dock` / `colorScheme.surfaceContainerLow` | `#F6F5F1` / `#21201A` | 仅用于底部快捷键盘托盘底板。 |
+| `colors.stone` / `colorScheme.surfaceContainer` | `#F1F1EF` / `#2E2C26` | 动作行内未选中的组数胶囊、模板页纯文字重量胶囊、弹出菜单与单选抽屉滑动暂选态内嵌胶囊、温和次级按钮（如“休息日”/“继续记录”）。 |
+| `colors.keyMuted` / `colorScheme.surfaceContainerHigh` | `#EAE9E4` / `#3B3933` | 键盘次级功能键（`+2.5`、`-2.5`、`AC`、退格）、负重方式分段底座、收起态动作切换胶囊、抽屉拖手。 |
 
 ### 2. 品牌强调与选中态
 
@@ -43,17 +44,17 @@ description: "Jetpack Compose 设计速查：明确颜色、阴影、圆角、�
 
 | Token（Compose 入口） | 浅色 / 暗色 | 何时使用 |
 |---|---|---|
-| `colors.ink` / `colorScheme.onSurface` | `#37352F` / `#E6E5E1` | 主标题、动作名称、胶囊重量数字（`60kg`）、日常随记正文、按键数字。 |
-| `colors.inkSub` / `colorScheme.onSurfaceVariant` | `#63625E` / `#9B9A97` | 日期标签、次级说明、字段小标（重量/次数/组数）、胶囊次数（`4×8`）、纯文字暖石胶囊（如模板页 `总重量`）、右侧计数（浅色已压深以确保在 `stone` / `keyMuted` 上过 4.5:1 对比度）。 |
-| `colors.inkMuted` / `colorScheme.outline` | `#9B9A97` / `#7F7E7A` | 输入框占位提示、弱化装饰图标。 |
+| `colors.ink` / `colorScheme.onSurface` | `#37352F` / `#E7E2D9` | 主标题、动作名称、胶囊重量数字（`60kg`）、日常随记正文、按键数字。 |
+| `colors.inkSub` / `colorScheme.onSurfaceVariant` | `#63625E` / `#AFABA3` | 日期标签、次级说明、字段小标（重量/次数/组数）、胶囊次数（`4×8`）、纯文字暖石胶囊（如模板页 `总重量`）、右侧计数（浅色已压深以确保在 `stone` / `keyMuted` 上过 4.5:1 对比度）。 |
+| `colors.inkMuted` / `colorScheme.outline` | `#9B9A97` / `#7A776F` | 输入框占位提示、弱化装饰图标。 |
 
 ### 4. 线条、阴影与危险态
 
 | Token（Compose 入口） | 浅色 / 暗色 | 何时使用 |
 |---|---|---|
-| `colors.border` / `colorScheme.outlineVariant` | `#F0EFEA` / `#333331` | 仅用于白卡内部行间分割线（`FitLogDivider()`）、垂直细分隔线，以及暗色模式下由 `fitLogSurfaceBorder()` 自动叠加的 `1.dp` 兜底描边。 |
-| `colorScheme.error` / `errorContainer` / `onErrorContainer` | `#DC2626` / `#FBE4E4` / `#8F1D1D`（暗 `#FF7369` / `#4A2322` / `#FFD5D2`） | 左滑删除从第 1px 起恒定露出 `error` 实色底配 `onError` 白色垃圾桶；亦用于错误提示横幅与危险菜单项（浅色已压深以确保白底文字过 4.5:1 对比度）。 |
-| `FitLogTokens.scrim` | `ink` 16% 透明度 | 全站唯一半透明背景压暗遮罩，用于动作切换菜单、共享元素重量菜单与底部抽屉弹出时的 Z 轴景深隔离。 |
+| `colors.border` / `colorScheme.outlineVariant` | `#F0EFEA` / `#32302A` | 仅用于白卡内部行间分割线（`FitLogDivider()`）、垂直细分隔线，以及暗色模式下由 `fitLogSurfaceBorder()` 自动叠加的 `1.dp` 兜底描边。 |
+| `colorScheme.error` / `errorContainer` / `onErrorContainer` | `#DC2626` / `#FBE4E4` / `#8F1D1D`（暗 `#FF544A` / `#5C1916` / `#FFDAD6`） | 左滑删除从第 1px 起恒定露出 `error` 实色底配 `onError` 白色垃圾桶；亦用于错误提示横幅与危险菜单项（浅色已压深以确保白底文字过 4.5:1 对比度）。 |
+| `FitLogTokens.scrim` | 浅 `ink` 16% / 暗 `#000000` 48% | 全站唯一半透明背景压暗遮罩，用于动作切换菜单、共享元素重量菜单、确认弹窗与底部抽屉弹出时的 Z 轴景深隔离。 |
 
 ---
 
@@ -67,7 +68,7 @@ description: "Jetpack Compose 设计速查：明确颜色、阴影、圆角、�
 | `FitLogShadow.Card` | `0 2dp 12dp 5%` + `0 1dp 2dp 3%` | 今日动作列表卡、日志首页每日记录卡、日历月视图卡、动作库与设置分组卡、抽屉内嵌选项白卡（优先用 `FitLogCard`）。 |
 | `FitLogShadow.FloatingPill` | `0 2dp 10dp 7%` + `0 1dp 2dp 4%` | 顶栏返回/更多/模板排序与确认圆钮、悬浮筛选条、底部悬浮导航胶囊（优先用 `FitLogFloatingIconButton` / `FitLogFloatingPill`）。 |
 | `FitLogShadow.BottomSheet` | `0 -8dp 28dp 8%` | 快捷输入键盘、切换训练部位抽屉、添加动作浮层（向上投影）。 |
-| `FitLogShadow.Popover` | `0 8dp 24dp 16%` + `0 2dp 6dp 6%` | 顶栏「更多」下拉菜单、动作切换弹出菜单、共享元素重量菜单、动作行菜单、自定义动作/心情弹窗、底部「撤销」提示条（全站 Z 轴最高）。 |
+| `FitLogShadow.Popover` | `0 8dp 24dp 16%` + `0 2dp 6dp 6%` | 顶栏「更多」下拉菜单、动作切换弹出菜单、共享元素重量菜单、动作行菜单、自定义动作弹窗、底部「撤销」提示条（全站 Z 轴最高）。 |
 | `FitLogShadow.PrimaryBlue` | `0 3dp 10dp primary@24%` | 键盘选中「重量」参数键、键盘右下角完成键、抽屉主按钮、悬浮新建按钮。 |
 
 - **0 阴影元素**：日记正文、大标题、卡片内的灰米色胶囊（`stone`）、键盘上的辅助灰键（`keyMuted`）一律保持 0 阴影。
@@ -84,7 +85,7 @@ description: "Jetpack Compose 设计速查：明确颜色、阴影、圆角、�
 | `12.dp` | `MaterialTheme.shapes.medium` | 键盘顶部参数选择卡（重量/次数/组数）、单行输入框、弹窗内次级块、菜单滑过高亮行。 |
 | `16.dp` | `MaterialTheme.shapes.large` | 结构化分格主卡片（`FitLogCard`：动作列表卡、抽屉选项组、休息日卡）、顶栏更多菜单、动作切换弹出菜单、共享元素重量菜单。 |
 | `24.dp` | `MaterialTheme.shapes.extraLarge` / `BottomSheetDefaults.ExpandedShape` | 底部抽屉与底部快捷键盘托盘（仅顶部 `24.dp` 圆角，底部贴边直角）。 |
-| 全圆角 | `CircleShape` | 动作组胶囊、心情胶囊、`+N组` 徽标、动作切换触发胶囊、顶栏圆形图标按钮、分段切换按钮、底部抽屉主按钮与完成按钮、底部撤销提示条。 |
+| 全圆角 | `CircleShape` | 动作组胶囊、`+N组` 徽标、动作切换触发胶囊、顶栏圆形图标按钮、分段切换按钮、底部抽屉主按钮与完成按钮、底部撤销提示条。 |
 
 嵌套容器遵循 `内圆角 = 外圆角 - 内边距`（最小不低于 `8.dp`）。
 
@@ -119,11 +120,12 @@ description: "Jetpack Compose 设计速查：明确颜色、阴影、圆角、�
 ## 布局、交互与浮层规范
 
 - **间距网格**：移动端基准宽 `390.dp`，宽屏居中上限 `640.dp`；基础间距阶梯为 `4 / 6 / 12 / 16 / 20 / 24.dp`，页面左右边距 `16.dp`；快捷键盘托盘贴底全宽对齐，水平内边距 `14.dp`，顶部 `14.dp`、底部 `20.dp`。
-- **顶栏（自动保存）**：
-  - 一级今日页左侧为返回圆钮紧邻直接落在纸面上的安静日期文本，右侧仅保留单个 `more_horiz` 圆钮，展开 4 项菜单（「更改训练部位」「显示/隐藏心情栏」「查看 Markdown 源码」「删除今日记录」），展开时对应圆钮浮出 `scrim` 之上并带浅蓝激活描边。
+- **顶栏与底部常驻导航（自动保存）**：
+  - 三个一级标签页（`日记` / `分析` / `设置`）共用悬浮在 `NavDisplay` 之上的常驻底部导航胶囊（`FitLogBottomDock`，浅色柔影 + 暗色 `fitLogSurfaceBorder()`），切页时 Dock 静止不动，仅内容区淡入淡出。
+  - 今日页左侧为返回圆钮紧邻直接落在纸面上的安静日期文本，右侧保留单个 `more_horiz` 圆钮，展开 3 项菜单（「更改训练部位」「查看 Markdown 源码」「删除今日记录」），展开时对应圆钮浮出 `scrim` 之上并带浅蓝激活描边。
   - 二级模板管理页顶栏采用次级标题配右侧 `swap_vert` 排序圆钮；进入排序态后确认圆钮保持纯白柔影底（不加彩色背景，仅图标切为 `onPrimaryContainer` 的 `check`）；列表行左侧 6 点拖拽把手默认隐藏，开启排序时带错峰滑入动画。
-- **空训练状态与休息日状态（无动作）**：两者保持一致的无卡片落纸结构。顶部 `DocumentTitle`（空态显示灰淡色「今日尚未安排训练」，休息日显示炭黑色「休息与恢复日」），紧跟一行双胶囊操作条（左为 `colors.primary` + `FitLogShadow.PrimaryBlue` 实心主胶囊「选择训练部位 / 添加第一项动作」或「改选训练部位」，右为 `colors.surface` + `FitLogShadow.FloatingPill` 浮起白胶囊「设为休息日」或「取消休息日」），下方接 `FitLogDivider()` 直接衔接无框日常随记纸面。
-- **心情栏与左滑删除**：心情栏位于动作卡与随记正文之间（3 枚 `32.dp` 胶囊 + 右侧纯图标 `tune` 圆钮），由顶栏更多菜单控制显隐；左滑删除从第 1px 起恒定露出 `colorScheme.error` 实色底配 `onError` 白色垃圾桶渐进绘制动效。
+- **空训练状态与休息日状态（无动作）**：两者统一采用 `FitLogCard`（顶部浅蓝圆底图标 + 标题与副标，底部 `FitLogDivider()` 分隔等宽双操作行，无卡内实心蓝大按钮），下方直接衔接无框日常随记纸面。
+- **左滑删除与撤销条**：左滑删除从第 1px 起恒定露出 `colorScheme.error` 实色底配 `onError` 白色垃圾桶渐进绘制动效；底部撤销提示条（`DeletionUndoSnackbar`）采用 `CircleShape` + `FitLogShadow.Popover` + `fitLogSurfaceBorder()` + `colors.surface`。
 - **动作切换弹出菜单（方案 3）**：点击键盘左上角纯文字动作胶囊（无箭头图标）时，全屏压暗 `scrim`，仅让纯白菜单（`16.dp` 圆角）与纯白触发胶囊（带浅蓝激活描边）以 `4.dp` 间距共同浮出遮罩之上。菜单内仅列动作名，已选定项无底色、加粗 `ink` 字配右侧 `onPrimaryContainer` 对勾（禁止整行染蓝），仅滑动暂选时显示内嵌 `stone` 胶囊。
 - **共享元素重量菜单**：点击模板行内重量胶囊（`总重量` / `单边重量` / `自重`）时，原胶囊隐去，纯白菜单（`16.dp` 圆角）从原胶囊位置原地变形展开，并按当前选中项自动对齐第 1/2/3 行的纵向位置与展开原点，支持按住滑动松手即选。
 - **Bottom Sheet（底部抽屉）**：统一使用暖纸底（`colors.paperBg`）承载纯白柔影卡（`FitLogCard`），**不设右上角关闭图标按钮**（通过点击遮罩或手势下滑关闭）；单选列表项统一无外圈圆环、无行底色，仅用沉稳炭黑或深蓝文字配右侧 `onPrimaryContainer` 对勾指示选中；新建/添加类抽屉采用「顶部单输入框白卡 + 实时推荐列表 + 底部全圆角主按钮」；自定义入口与抽屉操作优先使用纯图标表达。

@@ -18,7 +18,7 @@
 
 - `TodayOverlay.ConfirmReplaceExercises`：位于 `TodayScreen.kt`，三选项纵向分格（「覆盖并导入新动作」/「仅更换部位名称」/「取消」）。
 - `TodayOverlay.ConfirmSwitchToRestDay`：位于 `TodayScreen.kt`，横向两分格（「取消」/「清空并切换」）。
-- `TodayOverlay.ConfirmDeleteTodayRecord`：位于 `TodayScreen.kt`（由 `TodayTopBar` 更多菜单「删除今日记录」触发），横向两分格，确认后清空草稿并删除当日 `.md` 文件。
+- `TodayOverlay.ConfirmDeleteTodayRecord`：位于 `TodayScreen.kt`（由 `TodayTopBar` 更多菜单「删除今日记录」触发），横向两分格，确认后仅清空 FitLog 受管内容（`focus`、`exercises`、`note`）并保留外部 Obsidian 内容与 frontmatter；仅当清空后整个文件已完全为空时才物理删除 `.md` 文件。
 - `TemplateEditOverlay.ConfirmDeleteTemplate`：位于 `TemplateEditScreen.kt`，标题展示具体模板名（如「删除「胸肌与三头」？」），二次确认后删除模板。
 - `TemplateListOverlay.ConfirmDeleteExercise`：位于 `TemplateListScreen.kt`，用于删除未被引用的自定义动作。
 - `TemplateListOverlay.ConfirmMergeExercise`：位于 `TemplateListScreen.kt`，用于合并重复动作前的二次确认。
@@ -96,7 +96,7 @@
 
 每个 Vault 是一个独立目录，互不共享元数据。
 
-- 每日训练记录：存放在 `<vault>/YYYY-MM-DD.md`，使用 YAML frontmatter 记录 `tags`（首位为训练部位）与 `mood`，正文使用 `<!-- fitlog:workout:start -->` 与 `<!-- fitlog:workout:end -->` 标记受管训练区块，区块外的笔记与标题原样保留。
+- 每日训练记录：存放在 `<vault>/YYYY-MM-DD.md`，使用 YAML frontmatter 记录 `tags`（首位为训练部位），正文使用 `<!-- fitlog:workout:start -->` 与 `<!-- fitlog:workout:end -->` 标记受管训练区块，区块外的笔记与标题原样保留。废弃的心情栏（`mood`）已彻底移除。
 - 动作目录：存放在 `<vault>/.fitlog/exercises.json`，由 `ExerciseCatalogStore` 读写并按规范化 Vault 路径做内存缓存。
 - 训练模板：存放在 `<vault>/.fitlog/templates.json`，由 `TrainingTemplateStore` 读写并按规范化 Vault 路径做内存缓存。
 - 并发写盘：所有写入经 `VaultWriteCoordinator.write(vault)` 按 Vault 串行化，采用原子替换写盘，避免并发写坏文件。
@@ -105,10 +105,11 @@
 
 解析器位于 `DiaryMarkdownParser.kt`，格式化器位于 `DiaryMarkdownFormatter.kt`。
 
-- 最小侵入回写：当 `DiaryDraft.sourceMarkdown` 存在时，回写仅修补 frontmatter、受管训练区块与受管随记行，不重排用户手写的其他 Markdown 内容。
+- 解析器扩展与口径（选项 1A）：支持 `➕`/`＋` 组合分段、段间负重继承、裸单组次链（如 `22.5kg 8➕7➕8➕8`）、`N×r1/r2/r3` 混合写法、`弯杆+5kg` 杆重加片、尾注括号（如 `（力竭）`）与 `kg(?)` 容错、`* ` 列表随记，以及非训练加粗行自动跳过。未显式标注前缀的哑铃/单边动作自动继承动作库 `defaultBasis == PER_SIDE`；显式书写 `总重`/`双边` 前缀时强制记录 `explicitTotal = true` 并保持 `TOTAL`。
+- 最小侵入回写：当 `DiaryDraft.sourceMarkdown` 存在时，回写仅修补 frontmatter、受管训练区块与受管随记行（含不连续缩进续行随记槽位），不重排用户手写的其他 Markdown 内容。
 - 动作名保留：解析器通过 `canonicalName` 与 `aliases`（忽略大小写）把文本行映射到 `ExerciseId`，同时在 `ExerciseEntry.sourceName` 中保留原文写法，避免未经用户操作就改写历史文本。
 - 未识别动作降级：若历史 `.md` 中的动作名未命中 `exercises.json`，解析器会生成临时的 `ExerciseId("parsed_${name.hashCode()}")`，不会自动写入 `exercises.json`。
-- 外部变更同步：`TodayRoute` 在 `ON_RESUME` 时调用 `refreshFromDiskIfChanged()`，同时 `TodayViewModel` 监听文件变更并对动作行号做重新对齐。
+- 外部变更同步：`TodayRoute` 在 `ON_RESUME` 时调用 `refreshFromDiskIfChanged()`；草稿同步协调器（`TodayDraftSyncCoordinator`）通过单调递增 `draftVersion` 与写锁保护消除竞态与外部冲突误覆写。
 
 ### 3. Today 页输入会话与状态流转
 
@@ -127,9 +128,11 @@ Today 页由 `TodayScreen.kt`、`TodayUiState.kt` 与 `TodayViewModel.kt` 驱动
 2. 统一极简分格居中弹窗 `FitLogDialog` / `FitLogConfirmDialog`（自适应宽度、三选项切换部位、删除今日记录、合并动作与未归类新建确认）与 `DayStateCards` 重写。
 3. 统一单行输入框原语（`FitLogTextField` / `FitLogInlineTextField` / `FitLogSearchField` / `FitLogInputHelperRow`）、全站 `clearFocusOnOutsideTap()` 以及短时 `isSubmitting` 防闪白改造。
 4. 提拔 `SwipeToDeleteRow` 与 `DeletionUndoSnackbar` 至 `core/ui/components/` 并接入 `TemplateEditScreen`。
-5. 模板与动作管理重构：内置模板导入、动作库顶栏收纳与弹出筛选、紧凑单行肌群胶囊、`ExerciseDetailSheet` 与 `UnmatchedVaultInboxSheet` 拆分及 `FitLogMultiPageModalBottomSheet` 平滑子页过渡、`VaultUnmatchedCache` 静默首扫。
+5. 模板与动作管理重构：内置模板导入、动作库顶栏收纳与弹出筛选、紧凑单行肌群胶囊、`ExerciseDetailSheet` 与 `UnmatchedVaultInboxSheet` 拆分及 `FitLogMultiPageModalBottomSheet` 平滑子页过渡、`VaultUnmatchedCache` 静默首扫，自定义动作支持设置主目标肌群。
+6. 独立设置页与常驻底部 Dock：新增 `feature/settings`（外观主题、语言切换、默认重量单位、每周目标组数、模板与动作入口含未归类角标、Vault 切换、关于），将 `FitLogBottomDock` 提升至 `NavDisplay` 之外常驻于「日记 / 分析 / 设置」三页；`VaultSetupScreen` 迁移至 `FitLogPageScaffold` + `FitLogCard`，删除旧版通用壳与废弃心情栏。
+7. 解析引擎增强、写盘竞态修复、深色模式与动效收敛、全站文案精简与 360dp 防截断优化。
 
 ### 下一阶段待办
 
-1. **架构收尾**：推进 `UiState` 密封化（`Loading` / `Ready`）与 `TodayScreen` / `TodayViewModel` 拆瘦。
-2. **其他页面审查**：按需审查历史日记、日历与设置页的视觉与交互一致性。
+1. **首页搜索**：补齐首页顶栏搜索按钮的日记检索功能。
+2. **持续拆瘦**：按需继续拆分 `TodayViewModel` 与 `TemplateListViewModel`。
