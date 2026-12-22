@@ -31,7 +31,11 @@ private data class LocalState(
     val error: VaultSetupError? = null,
     val connectedPath: String? = null,
 ) {
-    val locked: Boolean get() = connectedPath != null || selection is Selection.Connecting
+    fun isLocked(status: VaultStatus): Boolean {
+        val readyPath = (status as? VaultStatus.Ready)?.vault?.rootPath
+        val stillConnected = connectedPath != null && readyPath == connectedPath
+        return stillConnected || selection is Selection.Connecting
+    }
 }
 
 class VaultSetupViewModel(private val vaults: VaultRepository) : ViewModel() {
@@ -61,13 +65,21 @@ class VaultSetupViewModel(private val vaults: VaultRepository) : ViewModel() {
     }
 
     fun onFolderPicked(directory: File) {
+        val status = vaults.status.value
         local.update {
-            if (it.locked) it else it.copy(selection = Selection.Pending(directory), error = null)
+            if (it.isLocked(status)) {
+                it
+            } else {
+                it.copy(selection = Selection.Pending(directory), error = null, connectedPath = null)
+            }
         }
     }
 
     fun showError(error: VaultSetupError) {
-        local.update { if (it.locked) it else it.copy(error = error) }
+        val status = vaults.status.value
+        local.update {
+            if (it.isLocked(status)) it else it.copy(error = error, connectedPath = null)
+        }
     }
 
     fun clearError() {
@@ -75,11 +87,12 @@ class VaultSetupViewModel(private val vaults: VaultRepository) : ViewModel() {
     }
 
     fun confirm() {
+        val status = vaults.status.value
         val state = local.value
-        if (state.locked) return
+        if (state.isLocked(status)) return
         when (val selection = state.selection) {
             is Selection.Pending -> connect(selection.directory)
-            Selection.None -> (vaults.status.value as? VaultStatus.Ready)?.let { ready ->
+            Selection.None -> (status as? VaultStatus.Ready)?.let { ready ->
                 local.update { it.copy(connectedPath = ready.vault.rootPath) }
             }
             is Selection.Connecting -> Unit
