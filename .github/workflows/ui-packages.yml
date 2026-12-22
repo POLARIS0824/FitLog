@@ -2,7 +2,7 @@ name: APK packages
 
 on:
   push:
-    tags: ['ui-*', 'agent-*']
+    tags: ['ui-*', 'agent-*', 'refactor-*']
 
 permissions:
   contents: write
