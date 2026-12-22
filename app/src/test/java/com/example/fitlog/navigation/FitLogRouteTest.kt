@@ -48,7 +48,7 @@ class FitLogRouteTest {
         val enContext = app.createConfigurationContext(enConfig)
         val zhContext = app.createConfigurationContext(zhConfig)
 
-        assertEquals("No training planned", enContext.getString(R.string.today_pick_focus))
-        assertEquals("今日尚未安排训练", zhContext.getString(R.string.today_pick_focus))
+        assertEquals("No focus set", enContext.getString(R.string.today_pick_focus))
+        assertEquals("未设训练部位", zhContext.getString(R.string.today_pick_focus))
     }
 }
