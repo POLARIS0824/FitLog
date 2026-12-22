@@ -120,7 +120,7 @@
     <string name="today_menu_more">更多选项</string>
     <string name="today_menu_change_focus">更改训练部位</string>
     <string name="today_menu_view_markdown">查看 Markdown</string>
-    <string name="today_menu_delete_record">删除今日</string>
+    <string name="today_menu_delete_record">删除记录</string>
     <string name="today_markdown_copy">复制 Markdown</string>
     <string name="today_markdown_copied">已复制</string>
     <string name="today_markdown_empty">暂无内容</string>
@@ -212,8 +212,8 @@
     <string name="exercise_library_scan_title">未归类名称</string>
     <string name="exercise_library_scan_subtitle">只读扫描历史，绑定为别名</string>
     <string name="exercise_library_scan_scanning">正在扫描…</string>
-    <string name="exercise_library_scan_badge_count">%1$d 待处理</string>
-    <string name="exercise_library_scan_badge_clean">已全部匹配</string>
+    <string name="exercise_library_scan_badge_count">%1$d 待归类</string>
+    <string name="exercise_library_scan_badge_clean">已全部归类</string>
     <string name="exercise_library_filter_all">全部</string>
     <string name="exercise_library_filter_custom">自定义</string>
     <string name="exercise_library_filter_unused">未引用</string>
@@ -249,7 +249,7 @@
     <string name="unmatched_inbox_title">未归类名称</string>
     <string name="unmatched_inbox_scanned_summary">已只读扫描 %1$d 篇日记</string>
     <string name="unmatched_inbox_rescan">重新扫描</string>
-    <string name="unmatched_inbox_empty">全部已匹配</string>
+    <string name="unmatched_inbox_empty">已全部归类</string>
     <string name="unmatched_inbox_section_exercises">动作</string>
     <string name="unmatched_inbox_section_tags">训练部位</string>
     <string name="unmatched_inbox_occurrence_count">%1$d 次</string>
@@ -281,7 +281,7 @@
     <string name="today_confirm_rest_title">设为休息日？</string>
     <string name="today_confirm_rest_message">清空今日 %1$d 个动作并设为休息日。</string>
     <string name="today_confirm_rest_action">切换</string>
-    <string name="today_confirm_delete_title">删除今日？</string>
+    <string name="today_confirm_delete_title">删除记录？</string>
     <string name="today_confirm_delete_message_exercises_and_note">清空 %1$s 的 %2$d 个动作与随记？无法恢复。</string>
     <string name="today_confirm_delete_message_exercises">清空 %1$s 的 %2$d 个动作？无法恢复。</string>
     <string name="today_confirm_delete_message_note">清空 %1$s 的随记与记录？无法恢复。</string>
@@ -424,15 +424,15 @@
     <string name="analysis_cd_decrease_target">目标减 1 组</string>
     <string name="analysis_cd_increase_target">目标加 1 组</string>
     <string name="analysis_info_dismiss">知道了</string>
-    <string name="analysis_info_core_lifts_title">核心大项走势</string>
+    <string name="analysis_info_core_lifts_title">核心大项</string>
     <string name="analysis_info_core_lifts_message" formatted="false">展示近 60 天最多 4 项主要负重动作的估算 1RM（Epley 公式）走势。趋势胶囊对比窗口内最新与首次记录的变化幅度，±1% 以内记为持平。</string>
-    <string name="analysis_info_muscle_stimulus_title">肌群刺激与平衡</string>
+    <string name="analysis_info_muscle_stimulus_title">肌群刺激</string>
     <string name="analysis_info_muscle_stimulus_message">统计近 7 天各肌群有效组数，进度条分为低容量区（&lt;10 组）、建议目标区（10–18 组）与高容量区（18+ 组）。超过 5 天未练或低于 6 组的肌群会以暖橙色提醒；推拉均衡对比推类（胸、肩、三头）与拉类（背、二头）的组数。</string>
-    <string name="analysis_info_weekly_wave_title">近 8 周负荷波浪</string>
+    <string name="analysis_info_weekly_wave_title">8 周负荷</string>
     <string name="analysis_info_weekly_wave_message">按自然周（周一至周日）统计近 8 周总有效组数。横向虚线表示每周目标组数，点击右上角目标胶囊可随时调整。</string>
     <string name="analysis_info_training_rhythm_title">训练节奏</string>
     <string name="analysis_info_training_rhythm_message">统计近 90 天周均训练频次、历史最长连续周目标达标周数与累计训练天数，并用 12 周热力图展示每日有效组数强度（蓝色越深表示当日有效组数越多）。</string>
-    <string name="analysis_info_rep_range_title">次数区间画像</string>
+    <string name="analysis_info_rep_range_title">次数区间</string>
     <string name="analysis_info_rep_range_message">按单组次数将近 30 天有效组划分为力量（1–5 次）、肌肥大（6–12 次）与耐力（12+ 次）三个区间。</string>
     <string name="analysis_info_recent_prs_title">近 30 天 PR</string>
     <string name="analysis_info_recent_prs_message">列出近 30 天内刷新历史最佳表现的动作，点击任意行可查看完整历史走势。</string>
@@ -508,9 +508,9 @@
     <string name="analysis_history_last_volume">上次容量</string>
     <string name="analysis_history_metric_weight">重量</string>
     <string name="analysis_history_metric_volume">容量</string>
-    <string name="analysis_history_range_week">最近一周</string>
-    <string name="analysis_history_range_month">最近一月</string>
-    <string name="analysis_history_range_three_months">最近三月</string>
+    <string name="analysis_history_range_week">近1周</string>
+    <string name="analysis_history_range_month">近1月</string>
+    <string name="analysis_history_range_three_months">近3月</string>
     <string name="analysis_history_range_all">全部</string>
     <string name="analysis_history_records_title">历史记录</string>
     <string name="analysis_history_pr_badge">PR</string>

@@ -120,7 +120,7 @@
     <string name="today_menu_more">More options</string>
     <string name="today_menu_change_focus">Change focus</string>
     <string name="today_menu_view_markdown">View Markdown</string>
-    <string name="today_menu_delete_record">Delete today</string>
+    <string name="today_menu_delete_record">Delete record</string>
     <string name="today_markdown_copy">Copy Markdown</string>
     <string name="today_markdown_copied">Copied</string>
     <string name="today_markdown_empty">Empty</string>
@@ -281,7 +281,7 @@
     <string name="today_confirm_rest_title">Set as rest day?</string>
     <string name="today_confirm_rest_message">Clear %1$d exercises logged today?</string>
     <string name="today_confirm_rest_action">Switch</string>
-    <string name="today_confirm_delete_title">Delete today?</string>
+    <string name="today_confirm_delete_title">Delete record?</string>
     <string name="today_confirm_delete_message_exercises_and_note">Clear %2$d exercises and note for %1$s? This can\'t be undone.</string>
     <string name="today_confirm_delete_message_exercises">Clear %2$d exercises for %1$s? This can\'t be undone.</string>
     <string name="today_confirm_delete_message_note">Clear note and record for %1$s? This can\'t be undone.</string>
@@ -424,15 +424,15 @@
     <string name="analysis_cd_decrease_target">Decrease target by 1</string>
     <string name="analysis_cd_increase_target">Increase target by 1</string>
     <string name="analysis_info_dismiss">Got it</string>
-    <string name="analysis_info_core_lifts_title">Core lift trends</string>
+    <string name="analysis_info_core_lifts_title">Core lifts</string>
     <string name="analysis_info_core_lifts_message" formatted="false">Shows up to 4 weighted core lifts from the last 60 days using estimated 1RM (Epley formula). Trend compares your latest session against your earliest session in the window; changes within ±1% are shown as flat.</string>
-    <string name="analysis_info_muscle_stimulus_title">Muscle stimulus &amp; balance</string>
+    <string name="analysis_info_muscle_stimulus_title">Muscle stimulus</string>
     <string name="analysis_info_muscle_stimulus_message">Counts effective sets per muscle group over the last 7 days across three zones: low (&lt;10), recommended (10–18), and high (18+). Groups with fewer than 6 sets or untrained for over 5 days are highlighted in amber. Push/pull balance compares push (chest, shoulders, triceps) and pull (back, biceps) sets.</string>
-    <string name="analysis_info_weekly_wave_title">8-week load wave</string>
+    <string name="analysis_info_weekly_wave_title">8-week load</string>
     <string name="analysis_info_weekly_wave_message">Tracks total effective sets per calendar week (Mon–Sun) across the last 8 weeks. The dashed line marks your weekly goal; tap the goal pill to adjust it anytime.</string>
     <string name="analysis_info_training_rhythm_title">Training rhythm</string>
     <string name="analysis_info_training_rhythm_message">Summarizes your 90-day weekly frequency, best consecutive weeks meeting your set goal, total training days, and a 12-week daily intensity heatmap (darker blue means more effective sets).</string>
-    <string name="analysis_info_rep_range_title">Rep range profile</string>
+    <string name="analysis_info_rep_range_title">Rep ranges</string>
     <string name="analysis_info_rep_range_message">Breaks down your last 30 days of effective sets into Strength (1–5 reps), Hypertrophy (6–12 reps), and Endurance (12+ reps).</string>
     <string name="analysis_info_recent_prs_title">30-day PRs</string>
     <string name="analysis_info_recent_prs_message">Lists exercises that set a new personal record within the last 30 days. Tap any row to view its full progression curve.</string>
