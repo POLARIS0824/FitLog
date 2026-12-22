@@ -425,7 +425,7 @@
     <string name="analysis_cd_increase_target">Increase target by 1</string>
     <string name="analysis_info_dismiss">Got it</string>
     <string name="analysis_info_core_lifts_title">Core lift trends</string>
-    <string name="analysis_info_core_lifts_message">Shows up to 4 weighted core lifts from the last 60 days using estimated 1RM (Epley formula). Trend compares your latest session against your earliest session in the window; changes within ±1% are shown as flat.</string>
+    <string name="analysis_info_core_lifts_message" formatted="false">Shows up to 4 weighted core lifts from the last 60 days using estimated 1RM (Epley formula). Trend compares your latest session against your earliest session in the window; changes within ±1% are shown as flat.</string>
     <string name="analysis_info_muscle_stimulus_title">Muscle stimulus &amp; balance</string>
     <string name="analysis_info_muscle_stimulus_message">Counts effective sets per muscle group over the last 7 days across three zones: low (&lt;10), recommended (10–18), and high (18+). Groups with fewer than 6 sets or untrained for over 5 days are highlighted in amber. Push/pull balance compares push (chest, shoulders, triceps) and pull (back, biceps) sets.</string>
     <string name="analysis_info_weekly_wave_title">8-week load wave</string>

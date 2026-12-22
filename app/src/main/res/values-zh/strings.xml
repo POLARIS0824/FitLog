@@ -425,7 +425,7 @@
     <string name="analysis_cd_increase_target">目标加 1 组</string>
     <string name="analysis_info_dismiss">知道了</string>
     <string name="analysis_info_core_lifts_title">核心大项走势</string>
-    <string name="analysis_info_core_lifts_message">展示近 60 天最多 4 项主要负重动作的估算 1RM（Epley 公式）走势。趋势胶囊对比窗口内最新与首次记录的变化幅度，±1% 以内记为持平。</string>
+    <string name="analysis_info_core_lifts_message" formatted="false">展示近 60 天最多 4 项主要负重动作的估算 1RM（Epley 公式）走势。趋势胶囊对比窗口内最新与首次记录的变化幅度，±1% 以内记为持平。</string>
     <string name="analysis_info_muscle_stimulus_title">肌群刺激与平衡</string>
     <string name="analysis_info_muscle_stimulus_message">统计近 7 天各肌群有效组数，进度条分为低容量区（&lt;10 组）、建议目标区（10–18 组）与高容量区（18+ 组）。超过 5 天未练或低于 6 组的肌群会以暖橙色提醒；推拉均衡对比推类（胸、肩、三头）与拉类（背、二头）的组数。</string>
     <string name="analysis_info_weekly_wave_title">近 8 周负荷波浪</string>
