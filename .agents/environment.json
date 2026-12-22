@@ -1,0 +1,3 @@
+{
+  "install": "bash -e -c 'if command -v sdkmanager >/dev/null 2>&1; then SDK_DIR=\"${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android-sdk}}\"; if [ ! -d \"$SDK_DIR/platforms/android-37.1\" ] || [ ! -d \"$SDK_DIR/build-tools/36.0.0\" ]; then yes | sdkmanager \"platforms;android-37.1\" \"build-tools;36.0.0\"; fi; fi'"
+}
