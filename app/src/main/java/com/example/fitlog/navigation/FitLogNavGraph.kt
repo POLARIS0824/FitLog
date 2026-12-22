@@ -152,9 +152,11 @@ fun FitLogNavGraph(
     val homeViewModel: HomeViewModel = viewModel(
         key = "top_home/$vaultKey",
         factory = HomeViewModel.factory(
-            app.vaults,
-            app.diaryFiles,
-            app.trainingTemplates,
+            vaults = app.vaults,
+            diaryFileStore = app.diaryFiles,
+            trainingTemplateStore = app.trainingTemplates,
+            workoutIndex = app.workoutIndex,
+            resources = app.resources,
         ),
     )
     val analysisViewModel: AnalysisViewModel = viewModel(

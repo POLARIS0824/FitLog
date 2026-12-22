@@ -5,6 +5,8 @@ import android.provider.Settings
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
@@ -203,5 +205,52 @@ object FitLogMotion {
             },
         ) + fadeOut(t2ExitTween())
         return enter togetherWith exit
+    }
+
+    val SearchMorphEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
+    const val SearchMorphMillis = 320
+    const val SearchIconTintMillis = 220
+    const val SearchInputEnterDelayMillis = 80
+    const val SearchInputEnterMillis = 180
+    const val SearchInputExitMillis = 100
+    const val SearchCalendarMillis = 220
+    const val SearchCloseEnterDelayMillis = 70
+    const val SearchCloseEnterMillis = 260
+    const val SearchCloseExitMillis = 140
+
+    fun <T> searchMorphSpec(reduced: Boolean): FiniteAnimationSpec<T> =
+        if (reduced) snap() else tween(durationMillis = SearchMorphMillis, easing = SearchMorphEasing)
+
+    fun <T> searchIconTintSpec(reduced: Boolean): FiniteAnimationSpec<T> =
+        if (reduced) snap() else tween(durationMillis = SearchIconTintMillis, easing = SearchMorphEasing)
+
+    fun <T> searchInputSpec(expanding: Boolean, reduced: Boolean): FiniteAnimationSpec<T> = when {
+        reduced -> snap()
+        expanding -> tween(
+            durationMillis = SearchInputEnterMillis,
+            delayMillis = SearchInputEnterDelayMillis,
+            easing = SearchMorphEasing,
+        )
+        else -> tween(
+            durationMillis = SearchInputExitMillis,
+            easing = FastOutLinearInEasing,
+        )
+    }
+
+    fun <T> searchCalendarSpec(reduced: Boolean): FiniteAnimationSpec<T> =
+        if (reduced) snap() else tween(durationMillis = SearchCalendarMillis, easing = SearchMorphEasing)
+
+    fun <T> searchCloseSpec(expanding: Boolean, reduced: Boolean): FiniteAnimationSpec<T> = when {
+        reduced -> snap()
+        expanding -> tween(
+            durationMillis = SearchCloseEnterMillis,
+            delayMillis = SearchCloseEnterDelayMillis,
+            easing = SearchMorphEasing,
+        )
+        else -> tween(
+            durationMillis = SearchCloseExitMillis,
+            easing = FastOutLinearInEasing,
+        )
     }
 }

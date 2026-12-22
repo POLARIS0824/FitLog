@@ -1,11 +1,14 @@
 package com.example.fitlog.feature.home
 
+import android.content.res.Resources
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.fitlog.core.index.VaultWorkoutIndex
 import com.example.fitlog.core.model.DiarySummary
+import com.example.fitlog.core.model.ParsedDiaryRecord
 import com.example.fitlog.core.model.TrainingTemplate
 import com.example.fitlog.core.model.Vault
 import com.example.fitlog.core.vault.DiaryFileStore
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -41,6 +45,8 @@ class HomeViewModel(
     private val vaults: VaultRepository,
     private val diaryFileStore: DiaryFileStore,
     private val trainingTemplateStore: TrainingTemplateStore,
+    private val workoutIndex: VaultWorkoutIndex,
+    private val resources: Resources,
     private val todayProvider: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
     private sealed interface SessionUpdate {
@@ -52,6 +58,9 @@ class HomeViewModel(
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    private val searchExpanded = MutableStateFlow(false)
+    private val searchQuery = MutableStateFlow("")
 
     private val retryTrigger = MutableSharedFlow<Unit>(
         extraBufferCapacity = 1,
@@ -77,12 +86,20 @@ class HomeViewModel(
                 .collect { update ->
                     when (update) {
                         SessionUpdate.Loading -> {
-                            _uiState.value = HomeUiState(loadState = HomeLoadState.Loading)
+                            _uiState.update {
+                                it.copy(
+                                    loadState = HomeLoadState.Loading,
+                                    error = null,
+                                )
+                            }
                         }
                         SessionUpdate.Empty -> {
-                            _uiState.value = HomeUiState(
-                                loadState = HomeLoadState.Ready(emptyList()),
-                            )
+                            _uiState.update {
+                                it.copy(
+                                    loadState = HomeLoadState.Ready(emptyList()),
+                                    error = null,
+                                )
+                            }
                         }
                         is SessionUpdate.Ready -> {
                             _uiState.update {
@@ -97,6 +114,26 @@ class HomeViewModel(
                     }
                 }
         }
+
+        viewModelScope.launch {
+            combine(
+                vaults.status,
+                searchExpanded,
+            ) { status, expanded ->
+                (status as? VaultStatus.Ready)?.vault?.takeIf { expanded }
+            }
+                .distinctUntilChanged()
+                .flatMapLatest { vault ->
+                    if (vault == null) {
+                        flowOf(emptyList())
+                    } else {
+                        observeSearchResults(vault)
+                    }
+                }
+                .collect { results ->
+                    _uiState.update { it.copy(searchResults = results) }
+                }
+        }
     }
 
     fun onAction(action: HomeAction) {
@@ -104,8 +141,35 @@ class HomeViewModel(
             is HomeAction.OpenDiary,
             HomeAction.OpenToday,
             HomeAction.OpenCalendar,
-            HomeAction.OpenSearch,
             -> Unit
+            HomeAction.OpenSearch -> {
+                searchExpanded.value = true
+                _uiState.update { it.copy(isSearchExpanded = true) }
+            }
+            HomeAction.CloseSearch -> {
+                searchExpanded.value = false
+                searchQuery.value = ""
+                _uiState.update {
+                    it.copy(
+                        isSearchExpanded = false,
+                        searchQuery = "",
+                        searchResults = emptyList(),
+                    )
+                }
+            }
+            is HomeAction.SearchQueryChanged -> {
+                searchQuery.value = action.query
+                _uiState.update { it.copy(searchQuery = action.query) }
+            }
+            HomeAction.ClearSearchQuery -> {
+                searchQuery.value = ""
+                _uiState.update {
+                    it.copy(
+                        searchQuery = "",
+                        searchResults = emptyList(),
+                    )
+                }
+            }
             HomeAction.RetryLoad -> {
                 retryTrigger.tryEmit(Unit)
             }
@@ -119,6 +183,39 @@ class HomeViewModel(
         if (_uiState.value.loadState is HomeLoadState.Ready) {
             refreshTrigger.tryEmit(Unit)
         }
+        val readyVault = (vaults.status.value as? VaultStatus.Ready)?.vault
+        if (readyVault != null && searchExpanded.value) {
+            viewModelScope.launch {
+                runCatching { workoutIndex.refreshIfChanged(readyVault) }
+            }
+        }
+    }
+
+    private fun observeSearchResults(vault: Vault): Flow<List<HomeSearchResultItem>> {
+        val formatter = HomeSearchLocaleFormatter(resources)
+        val recordsFlow: Flow<List<ParsedDiaryRecord>> = workoutIndex.observe(vault)
+            .map { it.records }
+            .catch { cause ->
+                if (cause is CancellationException || cause !is Exception) throw cause
+                emit(emptyList())
+            }
+        return combine(
+            recordsFlow,
+            observeTemplatesSafely(vault),
+            searchQuery,
+        ) { records, templates, query ->
+            if (query.isBlank()) {
+                emptyList()
+            } else {
+                searchHomeDiaries(
+                    records = records,
+                    templates = templates,
+                    query = query,
+                    today = todayProvider(),
+                    formatter = formatter,
+                )
+            }
+        }.flowOn(Dispatchers.Default)
     }
 
     private fun observeVaultSession(vault: Vault): Flow<SessionUpdate> =
@@ -186,12 +283,16 @@ class HomeViewModel(
             vaults: VaultRepository,
             diaryFileStore: DiaryFileStore,
             trainingTemplateStore: TrainingTemplateStore,
+            workoutIndex: VaultWorkoutIndex,
+            resources: Resources,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 HomeViewModel(
                     vaults = vaults,
                     diaryFileStore = diaryFileStore,
                     trainingTemplateStore = trainingTemplateStore,
+                    workoutIndex = workoutIndex,
+                    resources = resources,
                 )
             }
         }

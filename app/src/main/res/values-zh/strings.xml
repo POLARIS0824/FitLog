@@ -59,6 +59,12 @@
     <string name="home_confirm_delete_title">删除这条训练日志？</string>
     <string name="home_confirm_delete_message">将删除 %1$s 的全部记录，此操作不可撤销。</string>
     <string name="home_error_generic">加载训练日志失败，请重试</string>
+    <string name="home_search_placeholder">搜索部位、动作或日期…</string>
+    <string name="home_search_cd_close">关闭搜索</string>
+    <string name="home_search_cd_clear">清空搜索</string>
+    <string name="home_search_empty_title">没有找到相关日志</string>
+    <string name="home_search_empty_subtitle">换个动作、部位、随记关键词或日期试试。</string>
+    <string name="home_search_quote_format">“%1$s”</string>
 
     <string name="calendar_title">训练日历</string>
     <string name="calendar_month_title">%1$d年%2$s</string>
