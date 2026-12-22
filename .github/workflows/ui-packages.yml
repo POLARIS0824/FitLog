@@ -51,9 +51,9 @@ jobs:
           }
           EOF
 
-      - name: Run JVM tests, build Debug and Release APKs, and run lint
+      - name: Run verification checks, JVM tests, Debug and Release APKs, and lint
         run: >-
-          bash ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug
+          bash ./gradlew :app:verifyFeatureBoundaries :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug
           --init-script "$RUNNER_TEMP/fitlog-repositories.gradle"
           --no-daemon --no-parallel --max-workers=1
           -Dorg.gradle.jvmargs='-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8'
