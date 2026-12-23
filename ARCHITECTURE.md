@@ -45,7 +45,7 @@
 - **页面骨架与容器**：`FitLogPageScaffold.kt`, `FitLogTopBar.kt`, `FitLogBottomDock.kt`, `FitLogSurface.kt`, `FitLogDocumentTitle.kt`
 - **弹层与反馈**：`FitLogBottomSheet.kt`, `FitLogConfirmDialog.kt`, `FitLogPopoverHost.kt`, `FitLogPopoverMenu.kt`, `FitLogErrorBanner.kt`, `FitLogLoading.kt`, `DeletionUndoBar.kt`
 - **输入与选择**：`FitLogTextField.kt`, `FitLogSegmentedControl.kt`, `FitLogPill.kt`, `FitLogPressDragSelection.kt`
-- **列表与展示**：`FitLogDiaryRecordRow.kt`, `FitLogExerciseSummary.kt`, `SwipeToDeleteRow.kt`, `FitLogRollingNumber.kt`, `FitLogSharedTransition.kt`, `FitLogIridescentGlow.kt`
+- **列表与展示**：`FitLogDiaryRecordRow.kt`, `FitLogExerciseSummary.kt`, `SwipeToDeleteRow.kt`, `FitLogRollingNumber.kt`, `FitLogSharedTransition.kt`, `FitLogIridescentGlow.kt`, `FitLogBrandIcon.kt`
 
 ## 主数据流
 
