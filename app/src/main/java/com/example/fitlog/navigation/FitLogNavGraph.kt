@@ -287,19 +287,24 @@ fun FitLogNavGraph(
                 )
             }
             entry<FitLogRoute.Onboarding>(
-                clazzContentKey = { "onboarding/$vaultKey" },
+                clazzContentKey = { "onboarding" },
                 metadata = fadeMetadata,
             ) {
                 OnboardingRoute(
                     viewModel = viewModel(
                         factory = OnboardingViewModel.factory(
-                            app.vaults,
-                            app.exerciseCatalog,
-                            app.trainingTemplates,
+                            vaults = app.vaults,
+                            catalogStore = app.exerciseCatalog,
+                            templateStore = app.trainingTemplates,
+                            storage = app.vaultStorage,
+                            appPreferences = app.appPreferences,
+                            analysisPreferences = app.analysisPreferences,
                         ),
                     ),
+                    storage = app.vaultStorage,
                     onCompleted = {
-                        readyVault?.let { templateCheck = it.rootPath to true }
+                        val currentVault = (app.vaults.status.value as? VaultStatus.Ready)?.vault
+                        currentVault?.let { templateCheck = it.rootPath to true }
                         backStack.clear()
                         backStack.add(FitLogRoute.Home)
                     },

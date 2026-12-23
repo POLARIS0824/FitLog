@@ -112,6 +112,19 @@ internal val KeyboardHeaderControlHeight = 34.dp
 private const val RepeatInitialDelayMs = 350L
 private const val RepeatIntervalMs = 75L
 
+@androidx.compose.runtime.Immutable
+data class QuickKeyboardSpotlightModifiers(
+    val exercisePicker: Modifier = Modifier,
+    val loadMode: Modifier = Modifier,
+    val parameterTiles: Modifier = Modifier,
+    val addGroup: Modifier = Modifier,
+    val digitTopLeft: Modifier = Modifier,
+    val digitBottomRight: Modifier = Modifier,
+    val stepPlus: Modifier = Modifier,
+    val stepMinus: Modifier = Modifier,
+    val finishKey: Modifier = Modifier,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuickKeyboard(
@@ -136,13 +149,22 @@ fun QuickKeyboard(
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
     onDismiss: () -> Unit = onFinish,
+    embedded: Boolean = false,
+    spotlightModifiers: QuickKeyboardSpotlightModifiers = QuickKeyboardSpotlightModifiers(),
 ) {
     val colors = FitLogTokens.colors
     val surfaceInteractionSource = remember { MutableInteractionSource() }
-    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomPadding = maxOf(navBarBottom + 8.dp, 20.dp)
+    val bottomPadding = if (embedded) {
+        10.dp
+    } else {
+        val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        maxOf(navBarBottom + 8.dp, 20.dp)
+    }
+    val topPadding = if (embedded) 10.dp else 14.dp
+    val sectionSpacing = if (embedded) 8.dp else 10.dp
 
-    val sheetShape = BottomSheetDefaults.ExpandedShape
+    val sheetShape = if (embedded) MaterialTheme.shapes.large else BottomSheetDefaults.ExpandedShape
+    val shadowLevel = if (embedded) FitLogShadow.Card else FitLogShadow.BottomSheet
 
     Surface(
         shape = sheetShape,
@@ -152,7 +174,7 @@ fun QuickKeyboard(
         border = fitLogSurfaceBorder(),
         modifier = modifier
             .fillMaxWidth()
-            .fitLogShadow(level = FitLogShadow.BottomSheet, shape = sheetShape)
+            .fitLogShadow(level = shadowLevel, shape = sheetShape)
             .clickable(
                 interactionSource = surfaceInteractionSource,
                 indication = null,
@@ -161,8 +183,8 @@ fun QuickKeyboard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(start = 14.dp, end = 14.dp, top = topPadding, bottom = bottomPadding),
+            verticalArrangement = Arrangement.spacedBy(sectionSpacing),
         ) {
             KeyboardHeaderBar(
                 activeExercise = activeExercise,
@@ -174,6 +196,7 @@ fun QuickKeyboard(
                 onSelectOtherExercises = onSelectOtherExercises,
                 onSelectLoadMode = onSelectLoadMode,
                 onDismiss = onDismiss,
+                spotlightModifiers = spotlightModifiers,
             )
 
             ParameterSelectorRow(
@@ -183,6 +206,7 @@ fun QuickKeyboard(
                 fieldInputBuffer = fieldInputBuffer,
                 onFocusField = onFocusField,
                 onAddSetGroup = onAddSetGroup,
+                spotlightModifiers = spotlightModifiers,
             )
 
             NumericKeypadGrid(
@@ -193,6 +217,8 @@ fun QuickKeyboard(
                 onClearField = onClearField,
                 onStepField = onStepField,
                 onFinish = onFinish,
+                embedded = embedded,
+                spotlightModifiers = spotlightModifiers,
             )
         }
     }
@@ -209,6 +235,7 @@ private fun KeyboardHeaderBar(
     onSelectOtherExercises: () -> Unit,
     onSelectLoadMode: (WeightMode) -> Unit,
     onDismiss: () -> Unit,
+    spotlightModifiers: QuickKeyboardSpotlightModifiers,
 ) {
     val colors = FitLogTokens.colors
     val haptic = LocalHapticFeedback.current
@@ -227,12 +254,14 @@ private fun KeyboardHeaderBar(
             onSelectOtherExercises = onSelectOtherExercises,
             modifier = Modifier
                 .weight(1f)
-                .wrapContentWidth(Alignment.Start),
+                .wrapContentWidth(Alignment.Start)
+                .then(spotlightModifiers.exercisePicker),
         )
 
         LoadModeSegmentedControl(
             selectedMode = activeLoadMode,
             onSelectMode = onSelectLoadMode,
+            modifier = spotlightModifiers.loadMode,
         )
 
         KeypadKey(
@@ -283,6 +312,7 @@ private fun ParameterSelectorRow(
     fieldInputBuffer: String,
     onFocusField: (EntryField) -> Unit,
     onAddSetGroup: () -> Unit,
+    spotlightModifiers: QuickKeyboardSpotlightModifiers,
 ) {
     val colors = FitLogTokens.colors
     val haptic = LocalHapticFeedback.current
@@ -338,6 +368,7 @@ private fun ParameterSelectorRow(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .then(spotlightModifiers.parameterTiles)
                 .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -382,7 +413,8 @@ private fun ParameterSelectorRow(
             },
             modifier = Modifier
                 .width(44.dp)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .then(spotlightModifiers.addGroup),
         ) {
             Icon(
                 painter = painterResource(R.drawable.add_24px),
@@ -472,6 +504,8 @@ private fun NumericKeypadGrid(
     onClearField: () -> Unit,
     onStepField: (Int) -> Unit,
     onFinish: () -> Unit,
+    embedded: Boolean,
+    spotlightModifiers: QuickKeyboardSpotlightModifiers,
 ) {
     val colors = FitLogTokens.colors
     val scheme = MaterialTheme.colorScheme
@@ -496,11 +530,11 @@ private fun NumericKeypadGrid(
     FixedGridLayout(
         columns = 4,
         horizontalSpacing = 8.dp,
-        verticalSpacing = 8.dp,
-        rowHeight = 46.dp,
+        verticalSpacing = if (embedded) 6.dp else 8.dp,
+        rowHeight = if (embedded) 42.dp else 46.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        DigitKey('1', digitStyle, handleDigit)
+        DigitKey('1', digitStyle, handleDigit, modifier = spotlightModifiers.digitTopLeft)
         DigitKey('2', digitStyle, handleDigit)
         DigitKey('3', digitStyle, handleDigit)
         KeypadKey(
@@ -509,6 +543,7 @@ private fun NumericKeypadGrid(
             shadow = null,
             repeatOnHold = true,
             onClick = { handleStep(1) },
+            modifier = spotlightModifiers.stepPlus,
         ) {
             Text(text = plusLabel, style = actionStyle, maxLines = 1, softWrap = false)
         }
@@ -522,6 +557,7 @@ private fun NumericKeypadGrid(
             shadow = null,
             repeatOnHold = true,
             onClick = { handleStep(-1) },
+            modifier = spotlightModifiers.stepMinus,
         ) {
             Text(text = minusLabel, style = actionStyle, maxLines = 1, softWrap = false)
         }
@@ -570,6 +606,7 @@ private fun NumericKeypadGrid(
                 haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                 onClearField()
             },
+            modifier = spotlightModifiers.digitBottomRight,
         ) {
             Text(
                 text = stringResource(R.string.keypad_clear),
@@ -588,6 +625,7 @@ private fun NumericKeypadGrid(
                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                 onFinish()
             },
+            modifier = spotlightModifiers.finishKey,
         ) {
             Icon(
                 painter = painterResource(R.drawable.check_24px),
@@ -603,6 +641,7 @@ private fun DigitKey(
     digit: Char,
     textStyle: androidx.compose.ui.text.TextStyle,
     onInputDigit: (Char) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = FitLogTokens.colors
     KeypadKey(
@@ -610,6 +649,7 @@ private fun DigitKey(
         contentColor = colors.ink,
         shadow = FitLogShadow.TactileKey,
         onClick = { onInputDigit(digit) },
+        modifier = modifier,
     ) {
         Text(text = digit.toString(), style = textStyle)
     }

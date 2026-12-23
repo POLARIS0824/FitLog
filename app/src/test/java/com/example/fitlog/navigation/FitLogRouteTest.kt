@@ -23,7 +23,7 @@ class FitLogRouteTest {
         val vault = Vault(VaultId("vault-1"), "/storage/emulated/0/FitLog")
 
         assertNull(VaultStatus.Checking.rootRoute())
-        assertEquals(FitLogRoute.VaultSetup, VaultStatus.None.rootRoute())
+        assertEquals(FitLogRoute.Onboarding, VaultStatus.None.rootRoute())
         assertEquals(
             FitLogRoute.VaultSetup,
             VaultStatus.Unavailable(vault, VaultProblem.NoPermission).rootRoute(),

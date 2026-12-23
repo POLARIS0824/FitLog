@@ -72,3 +72,42 @@ fun rememberVaultFolderChooser(
         }
     }
 }
+
+@Composable
+fun rememberVaultPermissionRequester(
+    storage: VaultStorageAccess,
+    onResult: (Boolean) -> Unit,
+    onError: (VaultSetupError) -> Unit,
+): () -> Unit {
+    val context = LocalContext.current
+    val currentOnResult by rememberUpdatedState(onResult)
+    val currentOnError by rememberUpdatedState(onError)
+    val settingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { currentOnResult(storage.hasAccess()) }
+    val legacyLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { currentOnResult(storage.hasAccess()) }
+
+    return remember(context, storage, settingsLauncher, legacyLauncher) {
+        {
+            when {
+                storage.hasAccess() -> currentOnResult(true)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                    val appSettings = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
+                        .setData(Uri.parse("package:${context.packageName}"))
+                    try {
+                        settingsLauncher.launch(appSettings)
+                    } catch (_: ActivityNotFoundException) {
+                        try {
+                            settingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                        } catch (_: ActivityNotFoundException) {
+                            currentOnError(VaultSetupError.STORAGE_SETTINGS)
+                        }
+                    }
+                }
+                else -> legacyLauncher.launch(VaultStorageAccess.LEGACY_PERMISSIONS)
+            }
+        }
+    }
+}

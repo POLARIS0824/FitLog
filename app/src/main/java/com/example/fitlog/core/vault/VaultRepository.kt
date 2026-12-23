@@ -51,8 +51,16 @@ class VaultRepository(
         refreshes.update { it + 1 }
     }
 
-    suspend fun connect(directory: File): VaultProblem? = withContext(Dispatchers.IO) {
-        storage.problemWith(directory)?.let { return@withContext it }
+    suspend fun connect(
+        directory: File,
+        createIfMissing: Boolean = false,
+    ): VaultProblem? = withContext(Dispatchers.IO) {
+        val problem = if (createIfMissing) {
+            storage.ensureWritableDirectory(directory)
+        } else {
+            storage.problemWith(directory)
+        }
+        problem?.let { return@withContext it }
         val path = directory.canonicalPath
         dataStore.edit { preferences ->
             val idKey = idKeyFor(path)

@@ -55,7 +55,8 @@ enum class TodayOrigin {
 
 internal fun VaultStatus.rootRoute(hasSavedTemplates: Boolean? = null): FitLogRoute? = when (this) {
     VaultStatus.Checking -> null
-    VaultStatus.None, is VaultStatus.Unavailable -> FitLogRoute.VaultSetup
+    VaultStatus.None -> FitLogRoute.Onboarding
+    is VaultStatus.Unavailable -> FitLogRoute.VaultSetup
     is VaultStatus.Ready -> when (hasSavedTemplates) {
         null -> null
         true -> FitLogRoute.Home

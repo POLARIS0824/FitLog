@@ -47,6 +47,35 @@ class VaultStorageAccess(context: Context) {
         return null
     }
 
+    fun defaultVaultDirectory(): File? =
+        storageRoot()?.let { File(it, DEFAULT_VAULT_RELATIVE_PATH) }
+
+    fun relativeDisplayPath(directory: File): String {
+        val root = storageRoot() ?: return directory.path
+        val canonical = runCatching { directory.canonicalFile }.getOrNull() ?: directory
+        return if (canonical.toPath().startsWith(root.toPath())) {
+            val rel = root.toPath().relativize(canonical.toPath()).toString()
+            if (rel.isEmpty()) "/" else "/$rel"
+        } else {
+            canonical.path
+        }
+    }
+
+    fun ensureWritableDirectory(directory: File): VaultProblem? {
+        if (!hasAccess()) return VaultProblem.NoPermission
+        val root = storageRoot() ?: return VaultProblem.NotMounted
+        val storageState = Environment.getExternalStorageState()
+        if (!root.exists() || (storageState != Environment.MEDIA_MOUNTED && !root.canWrite())) {
+            return VaultProblem.NotMounted
+        }
+        val canonical = runCatching { directory.canonicalFile }.getOrNull() ?: return VaultProblem.Missing
+        if (!canonical.isStrictlyInside(root)) return VaultProblem.OutsidePrimaryStorage
+        if (!canonical.exists()) {
+            canonical.mkdirs()
+        }
+        return problemWith(canonical)
+    }
+
     private fun storageRoot(): File? = runCatching {
         Environment.getExternalStorageDirectory().canonicalFile
     }.getOrNull()
@@ -56,6 +85,7 @@ class VaultStorageAccess(context: Context) {
     companion object {
         private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
         private const val PRIMARY_VOLUME = "primary"
+        const val DEFAULT_VAULT_RELATIVE_PATH = "Documents/FitLog"
 
         val LEGACY_PERMISSIONS: Array<String> = arrayOf(
             Manifest.permission.READ_EXTERNAL_STORAGE,

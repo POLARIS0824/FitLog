@@ -89,6 +89,8 @@ fun ExerciseDatabaseCard(
     addButtonModifier: Modifier = Modifier,
     sharedTransitionDate: DiaryDate? = null,
     sharedTransitionSource: DiaryTransitionSource = DiaryTransitionSource.Home,
+    swipeEnabled: Boolean = true,
+    showAddRow: Boolean = true,
 ) {
     FitLogCard(modifier = modifier) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -126,6 +128,7 @@ fun ExerciseDatabaseCard(
                     SwipeToDeleteRow(
                         deleteDescription = deleteDescription,
                         onDelete = { onDeleteExercise(entry.localId) },
+                        enabled = swipeEnabled,
                         modifier = if (isActive) activeExerciseModifier else Modifier,
                     ) {
                         ExerciseRowContent(
@@ -140,15 +143,19 @@ fun ExerciseDatabaseCard(
                         )
                     }
 
-                    FitLogDivider()
+                    if (showAddRow || index < exercises.lastIndex) {
+                        FitLogDivider()
+                    }
                 }
             }
 
-            FitLogCardActionRow(
-                label = stringResource(R.string.today_add_exercise),
-                onClick = onAddExercise,
-                modifier = addButtonModifier,
-            )
+            if (showAddRow) {
+                FitLogCardActionRow(
+                    label = stringResource(R.string.today_add_exercise),
+                    onClick = onAddExercise,
+                    modifier = addButtonModifier,
+                )
+            }
         }
     }
 }
