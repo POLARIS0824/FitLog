@@ -19,6 +19,7 @@ data class CalendarDay(
     val date: DiaryDate,
     val dayOfMonth: Int,
     val status: CalendarDayStatus,
+    val isFuture: Boolean = false,
 ) {
     val hasRecord: Boolean
         get() = status != CalendarDayStatus.None
@@ -118,6 +119,7 @@ internal fun buildCalendarMonth(
             date = diaryDate,
             dayOfMonth = dayOfMonth,
             status = status,
+            isFuture = localDate.isAfter(today),
         )
         cells.add(day)
         daysByDate[diaryDate] = day

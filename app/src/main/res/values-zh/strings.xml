@@ -119,6 +119,10 @@
     <string name="calendar_cd_next_month">下个月</string>
     <string name="calendar_day_training_cd">%1$s，有训练记录</string>
     <string name="calendar_day_record_cd">%1$s，有记录</string>
+    <string name="calendar_day_backfill_cd">%1$s，补记训练</string>
+    <string name="calendar_backfill_title">补记训练记录？</string>
+    <string name="calendar_backfill_message">%1$s 暂无训练记录，是否前往补记？</string>
+    <string name="calendar_backfill_confirm">去补记</string>
     <string name="calendar_error_generic">无法加载日历</string>
     <string name="calendar_weekday_mon">一</string>
     <string name="calendar_weekday_tue">二</string>

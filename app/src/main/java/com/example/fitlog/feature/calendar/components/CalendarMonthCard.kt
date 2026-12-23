@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -65,6 +66,7 @@ fun CalendarMonthCard(
     onSelectDay: (DiaryDate) -> Unit,
     onMonthSettled: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
+    onTapEmptyDay: (DiaryDate) -> Unit = {},
 ) {
     val pagesRange = pages.range
     val pagerState = key(pagesRange) {
@@ -76,7 +78,9 @@ fun CalendarMonthCard(
     val latestMonth = rememberUpdatedState(month.yearMonth)
     val latestOnMonthSettled = rememberUpdatedState(onMonthSettled)
     val onSelectDayState = rememberUpdatedState(onSelectDay)
+    val onTapEmptyDayState = rememberUpdatedState(onTapEmptyDay)
     val selectDay = remember { { date: DiaryDate -> onSelectDayState.value(date) } }
+    val tapEmptyDay = remember { { date: DiaryDate -> onTapEmptyDayState.value(date) } }
 
     val pagerScrollSpec = FitLogMotion.t2FloatSpec()
 
@@ -139,6 +143,7 @@ fun CalendarMonthCard(
                 CalendarMonthPage(
                     month = pageData,
                     onSelectDay = selectDay,
+                    onTapEmptyDay = tapEmptyDay,
                 )
             }
         }
@@ -176,6 +181,7 @@ private fun CalendarWeekdayHeader() {
 private fun CalendarMonthPage(
     month: CalendarMonth,
     onSelectDay: (DiaryDate) -> Unit,
+    onTapEmptyDay: (DiaryDate) -> Unit,
 ) {
     val colors = FitLogTokens.colors
     val primaryColor = colors.primary
@@ -270,6 +276,7 @@ private fun CalendarMonthPage(
                         isSelected = day != null && day.isTrainingDay &&
                             day.date == month.selectedDay?.date,
                         onSelectDay = onSelectDay,
+                        onTapEmptyDay = onTapEmptyDay,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -283,10 +290,12 @@ private fun CalendarDayCell(
     day: CalendarDay?,
     isSelected: Boolean,
     onSelectDay: (DiaryDate) -> Unit,
+    onTapEmptyDay: (DiaryDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = FitLogTokens.colors
     val isTrainingDay = day?.isTrainingDay == true
+    val canBackfill = day != null && !day.hasRecord && !day.isFuture
     val selected = isTrainingDay && isSelected
     val description = when {
         day == null -> null
@@ -298,24 +307,33 @@ private fun CalendarDayCell(
             R.string.calendar_day_record_cd,
             formatDisplayDate(day.date),
         )
+        canBackfill -> stringResource(
+            R.string.calendar_day_backfill_cd,
+            formatDisplayDate(day.date),
+        )
         else -> formatDisplayDate(day.date)
     }
 
-    val interactionSource = if (isTrainingDay) {
+    val interactionSource = if (isTrainingDay || canBackfill) {
         remember { MutableInteractionSource() }
     } else {
         null
     }
-    val interactionModifier = if (day != null && isTrainingDay && interactionSource != null) {
-        Modifier.selectable(
+    val interactionModifier = when {
+        day != null && isTrainingDay && interactionSource != null -> Modifier.selectable(
             selected = selected,
             interactionSource = interactionSource,
             indication = null,
             role = Role.Button,
             onClick = { onSelectDay(day.date) },
         )
-    } else {
-        Modifier
+        day != null && canBackfill && interactionSource != null -> Modifier.clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            role = Role.Button,
+            onClick = { onTapEmptyDay(day.date) },
+        )
+        else -> Modifier
     }
     val semanticsModifier = if (description != null) {
         Modifier.semantics(mergeDescendants = true) {
@@ -337,6 +355,7 @@ private fun CalendarDayCell(
                 selected -> MaterialTheme.colorScheme.onPrimary
                 isTrainingDay -> MaterialTheme.colorScheme.onPrimaryContainer
                 day.hasRecord -> colors.ink
+                day.isFuture -> colors.inkMuted
                 else -> colors.inkSub
             }
             val dayColor by animateColorAsState(
@@ -349,7 +368,7 @@ private fun CalendarDayCell(
                 isTrainingDay || day.hasRecord -> FontWeight.Medium
                 else -> FontWeight.Normal
             }
-            val rippleModifier = if (isTrainingDay && interactionSource != null) {
+            val rippleModifier = if ((isTrainingDay || canBackfill) && interactionSource != null) {
                 Modifier.indication(
                     interactionSource = interactionSource,
                     indication = ripple(bounded = true),

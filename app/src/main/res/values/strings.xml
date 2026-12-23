@@ -119,6 +119,10 @@
     <string name="calendar_cd_next_month">Next month</string>
     <string name="calendar_day_training_cd">%1$s, training record</string>
     <string name="calendar_day_record_cd">%1$s, record</string>
+    <string name="calendar_day_backfill_cd">%1$s, log workout</string>
+    <string name="calendar_backfill_title">Backfill this day?</string>
+    <string name="calendar_backfill_message">No workout logged on %1$s. Would you like to record one?</string>
+    <string name="calendar_backfill_confirm">Log workout</string>
     <string name="calendar_error_generic">Couldn\'t load calendar</string>
     <string name="calendar_weekday_mon">Mon</string>
     <string name="calendar_weekday_tue">Tue</string>

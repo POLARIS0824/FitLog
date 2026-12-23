@@ -433,6 +433,9 @@ fun FitLogNavGraph(
                     onOpenRecord = { date ->
                         pushRoute(FitLogRoute.Today(date.iso, TodayOrigin.Calendar))
                     },
+                    onBackfillDate = { date ->
+                        pushRoute(FitLogRoute.Today(date.iso, TodayOrigin.Other))
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
             }

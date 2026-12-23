@@ -14,8 +14,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -38,6 +41,8 @@ import com.example.fitlog.core.model.TrainingFocus
 import com.example.fitlog.core.model.WeightBasis
 import com.example.fitlog.core.ui.components.FitLogBackButton
 import com.example.fitlog.core.ui.components.FitLogCard
+import com.example.fitlog.core.ui.components.FitLogConfirmDialog
+import com.example.fitlog.core.ui.components.FitLogDialogActionTone
 import com.example.fitlog.core.ui.components.FitLogDocumentTitle
 import com.example.fitlog.core.ui.components.FitLogErrorBanner
 import com.example.fitlog.core.ui.components.FitLogErrorBannerAction
@@ -49,6 +54,7 @@ import com.example.fitlog.core.ui.components.FitLogPillTone
 import com.example.fitlog.core.ui.components.FitLogTopBar
 import com.example.fitlog.core.ui.components.pageMargin
 import com.example.fitlog.core.ui.components.rememberDelayedVisibility
+import com.example.fitlog.core.ui.format.formatDisplayDate
 import com.example.fitlog.core.ui.theme.FitLogTheme
 import com.example.fitlog.core.ui.theme.FitLogTokens
 import com.example.fitlog.feature.calendar.components.CalendarMonthCard
@@ -64,6 +70,7 @@ fun CalendarRoute(
     onBack: () -> Unit,
     onOpenRecord: (DiaryDate) -> Unit,
     modifier: Modifier = Modifier,
+    onBackfillDate: (DiaryDate) -> Unit = onOpenRecord,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -76,6 +83,7 @@ fun CalendarRoute(
         onAction = viewModel::onAction,
         onBack = onBack,
         onOpenRecord = onOpenRecord,
+        onBackfillDate = onBackfillDate,
         modifier = modifier,
     )
 }
@@ -87,11 +95,15 @@ private fun CalendarScreen(
     onBack: () -> Unit,
     onOpenRecord: (DiaryDate) -> Unit,
     modifier: Modifier = Modifier,
+    onBackfillDate: (DiaryDate) -> Unit = onOpenRecord,
+    initialBackfillDate: DiaryDate? = null,
 ) {
     val scrollState = rememberScrollState()
     val isScrolled by remember(scrollState) {
         derivedStateOf { scrollState.value > 0 }
     }
+    var pendingBackfillDateIso by rememberSaveable { mutableStateOf(initialBackfillDate?.iso) }
+    val pendingBackfillDate = pendingBackfillDateIso?.let { DiaryDate.parseOrNull(it) }
     val topBarLoadState = state.loadState as? CalendarLoadState.Ready
     val latestOnAction = rememberUpdatedState(onAction)
     val selectDay = remember {
@@ -99,6 +111,9 @@ private fun CalendarScreen(
     }
     val goToMonth = remember {
         { yearMonth: YearMonth -> latestOnAction.value(CalendarAction.GoToMonth(yearMonth)) }
+    }
+    val tapEmptyDay = remember {
+        { date: DiaryDate -> pendingBackfillDateIso = date.iso }
     }
 
     FitLogPageScaffold(
@@ -200,6 +215,7 @@ private fun CalendarScreen(
                         month = month,
                         pages = loadState.pages,
                         onSelectDay = selectDay,
+                        onTapEmptyDay = tapEmptyDay,
                         onMonthSettled = goToMonth,
                         modifier = Modifier.padding(horizontal = pageMargin()),
                     )
@@ -276,6 +292,21 @@ private fun CalendarScreen(
                 }
             }
         }
+    }
+
+    pendingBackfillDate?.let { date ->
+        FitLogConfirmDialog(
+            title = stringResource(R.string.calendar_backfill_title),
+            message = stringResource(R.string.calendar_backfill_message, formatDisplayDate(date)),
+            confirmLabel = stringResource(R.string.calendar_backfill_confirm),
+            dismissLabel = stringResource(R.string.common_cancel),
+            onConfirm = {
+                pendingBackfillDateIso = null
+                onBackfillDate(date)
+            },
+            onDismiss = { pendingBackfillDateIso = null },
+            dismissTone = FitLogDialogActionTone.MUTED,
+        )
     }
 }
 
@@ -417,6 +448,26 @@ private fun CalendarScreenDarkPreview() {
             onAction = {},
             onBack = {},
             onOpenRecord = {},
+        )
+    }
+}
+
+@Preview(
+    name = "CalendarScreen - 补记弹窗",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    locale = "zh-rCN",
+)
+@Composable
+private fun CalendarScreenBackfillDialogPreview() {
+    FitLogTheme {
+        CalendarScreen(
+            state = PreviewCalendarState,
+            onAction = {},
+            onBack = {},
+            onOpenRecord = {},
+            initialBackfillDate = DiaryDate("2026-12-09"),
         )
     }
 }
