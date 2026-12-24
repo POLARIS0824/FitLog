@@ -114,7 +114,10 @@ class TemplateListViewModel(
         when (action) {
             TemplateListAction.Back,
             is TemplateListAction.OpenTemplate,
-            -> Unit
+            -> {
+                if (reorderDirty) commitReorder()
+                _uiState.update { it.copy(isReordering = false) }
+            }
             is TemplateListAction.SelectTab -> selectTab(action.tab)
             TemplateListAction.ToggleReordering -> toggleReordering()
             is TemplateListAction.MoveTemplate -> moveTemplate(action.fromIndex, action.toIndex)

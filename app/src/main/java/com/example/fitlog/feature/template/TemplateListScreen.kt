@@ -88,8 +88,14 @@ fun TemplateListRoute(
     val onAction: (TemplateListAction) -> Unit = remember(viewModel, onBack, onOpenTemplate) {
         { action ->
             when (action) {
-                TemplateListAction.Back -> onBack()
-                is TemplateListAction.OpenTemplate -> onOpenTemplate(action.templateId)
+                TemplateListAction.Back -> {
+                    viewModel.onAction(action)
+                    onBack()
+                }
+                is TemplateListAction.OpenTemplate -> {
+                    viewModel.onAction(action)
+                    onOpenTemplate(action.templateId)
+                }
                 else -> viewModel.onAction(action)
             }
         }

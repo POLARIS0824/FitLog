@@ -65,7 +65,11 @@ class VaultUnmatchedScanner(
             if (focus != null && !draft.isRestDay) {
                 val rawTag = focus.tag.trim()
                 val focusKey = normalizeLookupKey(rawTag)
-                if (focusKey.isNotEmpty() && focusKey !in knownTemplateKeys) {
+                if (
+                    focusKey.isNotEmpty() &&
+                    focusKey !in knownTemplateKeys &&
+                    com.example.fitlog.core.model.validateTemplateName(rawTag, templates) is com.example.fitlog.core.model.NameValidationResult.Valid
+                ) {
                     recordOccurrence(focusAcc, focusKey, rawTag, entry.date)
                 }
             }
@@ -74,7 +78,10 @@ class VaultUnmatchedScanner(
                 if (!exercise.exerciseId.value.startsWith(PARSED_EXERCISE_ID_PREFIX)) continue
                 val rawName = exercise.displayName.trim()
                 val exerciseKey = normalizeLookupKey(rawName)
-                if (exerciseKey.isNotEmpty()) {
+                if (
+                    exerciseKey.isNotEmpty() &&
+                    com.example.fitlog.core.model.validateExerciseName(rawName) is com.example.fitlog.core.model.NameValidationResult.Valid
+                ) {
                     recordOccurrence(exerciseAcc, exerciseKey, rawName, entry.date)
                 }
             }

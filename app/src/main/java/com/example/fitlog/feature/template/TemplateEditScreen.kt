@@ -89,7 +89,10 @@ fun TemplateEditRoute(
     val onAction: (TemplateEditAction) -> Unit = remember(viewModel, onBack) {
         { action ->
             when (action) {
-                TemplateEditAction.Back -> onBack()
+                TemplateEditAction.Back -> {
+                    viewModel.onAction(action)
+                    onBack()
+                }
                 else -> viewModel.onAction(action)
             }
         }
@@ -298,6 +301,7 @@ private fun TemplateEditScreen(
                 maxLength = TemplateNameConstraints.MAX_LENGTH,
                 errorMessage = overlay.error?.toLocalizedMessage(),
                 isSubmitting = overlay.isSubmitting,
+                onQueryChange = { onAction(TemplateEditAction.UpdateSearchQuery(it)) },
                 onConfirm = { onAction(TemplateEditAction.RenameTemplate(it)) },
                 onDismiss = { onAction(TemplateEditAction.DismissOverlay) },
                 onDelete = { onAction(TemplateEditAction.RequestDeleteTemplate) },

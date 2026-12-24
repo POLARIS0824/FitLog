@@ -15,6 +15,7 @@ import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -207,5 +208,27 @@ class VaultUnmatchedScannerTest {
             val actualBytes = File(tempFolder.root, fileName).readBytes()
             assertArrayEquals("File $fileName was modified by scan()", expectedBytes, actualBytes)
         }
+    }
+
+    @Test
+    fun scan_skipsUnresolvableInvalidExerciseAndFocusNames() = runTest {
+        val vault = testVault()
+        val invalidFocusTag = "这是一个超过十六个字符限制的非法训练标签名称"
+        val invalidExerciseName = "这是一个非常非常非常非常非常超过二十四个字符的动作名称"
+        val diaryContent = """
+            ---
+            tags:
+              - $invalidFocusTag
+            ---
+            <!-- fitlog:workout:start -->
+            - **$invalidExerciseName**：60kg 3×10
+            <!-- fitlog:workout:end -->
+        """.trimIndent() + "\n"
+        File(tempFolder.root, "2026-04-10.md").writeText(diaryContent, Charsets.UTF_8)
+
+        val report = scanner.scan(vault, emptyList(), emptyList())
+
+        assertTrue(report.unmatchedFocusTags.isEmpty())
+        assertTrue(report.unmatchedExercises.isEmpty())
     }
 }

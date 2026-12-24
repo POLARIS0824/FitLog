@@ -160,6 +160,50 @@ class TemplateBugsTest {
         assertTrue(cached == null || cached.unmatchedExercises.none { it.rawName == knownExercise.canonicalName })
     }
 
+    @Test
+    fun back_withDirtyReorder_commitsTemplateOrder() = runBlocking {
+        val vault = vaults.requireCurrentVault()
+        val vm = TemplateListViewModel(vaults, templateStore, catalogStore)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.templates.size >= 2 }
+
+        val originalIds = vm.uiState.value.templates.map { it.id }
+        val expectedIds = originalIds.toMutableList().apply {
+            val moved = removeAt(0)
+            add(1, moved)
+        }
+
+        vm.onAction(TemplateListAction.ToggleReordering)
+        vm.onAction(TemplateListAction.MoveTemplate(0, 1))
+        vm.onAction(TemplateListAction.Back)
+
+        delay(200.milliseconds)
+        ShadowLooper.idleMainLooper()
+        assertEquals(expectedIds, templateStore.load(vault).map { it.id })
+    }
+
+    @Test
+    fun back_withDirtyReorder_commitsExerciseOrder() = runBlocking {
+        val vault = vaults.requireCurrentVault()
+        val templates = templateStore.ensureInitialized(vault)
+        val target = templates.first { it.exerciseIds.size >= 2 }
+        val vm = TemplateEditViewModel(target.id, vaults, templateStore, catalogStore)
+        waitUntil { !vm.uiState.value.isLoading && vm.uiState.value.exercises.size >= 2 }
+
+        val expectedIds = vm.uiState.value.exercises.map { it.id }.toMutableList().apply {
+            val moved = removeAt(0)
+            add(1, moved)
+        }
+
+        vm.onAction(TemplateEditAction.ToggleReordering)
+        vm.onAction(TemplateEditAction.MoveExercise(0, 1))
+        vm.onAction(TemplateEditAction.Back)
+
+        delay(200.milliseconds)
+        ShadowLooper.idleMainLooper()
+        val reloaded = templateStore.load(vault).first { it.id == target.id }
+        assertEquals(expectedIds, reloaded.exerciseIds)
+    }
+
     private suspend fun waitUntil(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {

@@ -86,7 +86,10 @@ class TemplateEditViewModel(
 
     fun onAction(action: TemplateEditAction) {
         when (action) {
-            TemplateEditAction.Back -> Unit
+            TemplateEditAction.Back -> {
+                if (reorderDirty) commitReorder()
+                _uiState.update { it.copy(isReordering = false) }
+            }
             TemplateEditAction.ToggleReordering -> toggleReordering()
             is TemplateEditAction.MoveExercise -> moveExercise(action.fromIndex, action.toIndex)
             TemplateEditAction.CommitReorder -> commitReorder()

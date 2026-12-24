@@ -178,6 +178,11 @@ private fun ExerciseDetailSheetPage(
             .drop(1)
             .collect { currentOnClearError() }
     }
+    LaunchedEffect(exercise.aliases) {
+        if (aliasState.text.isNotEmpty()) {
+            aliasState.clearText()
+        }
+    }
 
     var isMuscleExpanded by remember(exercise.id) { mutableStateOf(false) }
     var mergeSearchQuery by remember(exercise.id, isMergeSubpage) { mutableStateOf("") }
@@ -477,7 +482,6 @@ private fun ExerciseDetailSheetPage(
                             if (!isSubmitting) {
                                 val text = aliasState.text.toString()
                                 onAddAlias(text)
-                                aliasState.clearText()
                             }
                         }
                         FitLogInlineTextField(
