@@ -1,7 +1,43 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+val keystoreProps = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.isFile) {
+        file.inputStream().use(::load)
+    }
+}
+
+fun signingProp(envKey: String, propKey: String): String? =
+    System.getenv(envKey)?.takeIf { it.isNotBlank() }
+        ?: keystoreProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFilePath = signingProp("FITLOG_RELEASE_STORE_FILE", "storeFile")
+val releaseStorePassword = signingProp("FITLOG_RELEASE_STORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingProp("FITLOG_RELEASE_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingProp("FITLOG_RELEASE_KEY_PASSWORD", "keyPassword")
+val releaseStoreFile = releaseStoreFilePath?.let { path ->
+    val direct = file(path)
+    if (direct.isAbsolute) direct else rootProject.file(path)
+}
+val hasReleaseSigning = releaseStoreFile != null &&
+    releaseStoreFile.isFile &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
+val requireReleaseSigning = providers.gradleProperty("requireReleaseSigning")
+    .map { it.equals("true", ignoreCase = true) }
+    .getOrElse(false)
+
+if (requireReleaseSigning && !hasReleaseSigning) {
+    throw GradleException(
+        "Release signing is required (-PrequireReleaseSigning=true) but FITLOG_RELEASE_* credentials or keystore file are missing.",
+    )
 }
 
 android {
@@ -13,7 +49,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.fitlog"
+        applicationId = "io.github.polaris0824.fitlog"
         minSdk = 28
         targetSdk = 37
         versionCode = 1
@@ -30,9 +66,27 @@ android {
         includeInBundle = false
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             optimization {
                 enable = true
             }

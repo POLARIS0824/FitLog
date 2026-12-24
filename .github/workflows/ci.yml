@@ -51,7 +51,19 @@ jobs:
               }
           }
           INIT
+      - name: Decode release keystore if configured
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FITLOG_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/fitlog-release.jks"
+            echo "FITLOG_RELEASE_STORE_FILE=$RUNNER_TEMP/fitlog-release.jks" >> "$GITHUB_ENV"
+          fi
       - name: Verification checks, JVM tests, Debug and Release builds, and lint
+        env:
+          FITLOG_RELEASE_STORE_PASSWORD: ${{ secrets.FITLOG_RELEASE_KEYSTORE_PASSWORD }}
+          FITLOG_RELEASE_KEY_ALIAS: ${{ secrets.FITLOG_RELEASE_KEY_ALIAS }}
+          FITLOG_RELEASE_KEY_PASSWORD: ${{ secrets.FITLOG_RELEASE_KEY_PASSWORD }}
         run: >-
           bash ./gradlew :app:verifyFeatureBoundaries :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug
           --init-script "$RUNNER_TEMP/fitlog-repositories.gradle"

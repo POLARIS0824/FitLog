@@ -2,7 +2,7 @@ name: APK packages
 
 on:
   push:
-    tags: ['ui-*', 'agent-*', 'refactor-*']
+    tags: ['v*', 'ui-*', 'agent-*', 'refactor-*']
 
 permissions:
   contents: write
@@ -51,14 +51,35 @@ jobs:
           }
           EOF
 
+      - name: Decode release keystore if configured
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FITLOG_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/fitlog-release.jks"
+            echo "FITLOG_RELEASE_STORE_FILE=$RUNNER_TEMP/fitlog-release.jks" >> "$GITHUB_ENV"
+            echo "FITLOG_SIGNED_RELEASE=true" >> "$GITHUB_ENV"
+          else
+            echo "FITLOG_SIGNED_RELEASE=false" >> "$GITHUB_ENV"
+          fi
+
       - name: Run verification checks, JVM tests, Debug and Release APKs, and lint
-        run: >-
-          bash ./gradlew :app:verifyFeatureBoundaries :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug
-          --init-script "$RUNNER_TEMP/fitlog-repositories.gradle"
-          --no-daemon --no-parallel --max-workers=1
-          -Dorg.gradle.jvmargs='-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8'
-          -Pkotlin.compiler.execution.strategy=in-process
-          --console=plain
+        env:
+          FITLOG_RELEASE_STORE_PASSWORD: ${{ secrets.FITLOG_RELEASE_KEYSTORE_PASSWORD }}
+          FITLOG_RELEASE_KEY_ALIAS: ${{ secrets.FITLOG_RELEASE_KEY_ALIAS }}
+          FITLOG_RELEASE_KEY_PASSWORD: ${{ secrets.FITLOG_RELEASE_KEY_PASSWORD }}
+        run: |
+          SIGNING_FLAG=""
+          if [[ "$GITHUB_REF_NAME" == v* ]]; then
+            SIGNING_FLAG="-PrequireReleaseSigning=true"
+          fi
+          bash ./gradlew :app:verifyFeatureBoundaries :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug \
+            $SIGNING_FLAG \
+            --init-script "$RUNNER_TEMP/fitlog-repositories.gradle" \
+            --no-daemon --no-parallel --max-workers=1 \
+            -Dorg.gradle.jvmargs='-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            --console=plain
 
       - name: Prepare packages
         run: |
@@ -69,14 +90,23 @@ jobs:
           sha256sum FitLog-debug.apk FitLog-release.apk > SHA256SUMS.txt
           python3 - <<'PYMETA'
           import json, os, pathlib
-          metadata = {'commit': os.environ['GITHUB_SHA'], 'tag': os.environ['GITHUB_REF_NAME']}
+          signed = os.environ.get('FITLOG_SIGNED_RELEASE') == 'true'
+          metadata = {
+              'commit': os.environ['GITHUB_SHA'],
+              'tag': os.environ['GITHUB_REF_NAME'],
+              'signed_release': signed,
+          }
           pathlib.Path('build-info.json').write_text(json.dumps(metadata, indent=2) + '\n')
+          signing_note = (
+              "Release is signed with the project's release keystore, with R8 and resource shrinking enabled.\n"
+              if signed
+              else "Release uses the fallback debug signing key, with R8 and resource shrinking enabled.\n"
+          )
           pathlib.Path('release-notes.md').write_text(
               f"Built from {metadata['tag']} at commit {metadata['commit']}.\n\n"
               "Packages: FitLog-debug.apk and FitLog-release.apk.\n"
               "Validation: JVM test task, Debug and Release builds, and lint completed.\n"
-              "Release uses the project's configured debug signing key, with R8 and resource shrinking enabled.\n"
-              "Device testing has not been performed.\n"
+              + signing_note
           )
           PYMETA
 
@@ -90,12 +120,20 @@ jobs:
             app/build/test-results/
           if-no-files-found: ignore
 
-      - name: Publish GitHub prerelease
+      - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            dist/FitLog-debug.apk dist/FitLog-release.apk dist/SHA256SUMS.txt dist/build-info.json \
-            --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "FitLog ${GITHUB_REF_NAME}" \
-            --notes-file dist/release-notes.md --prerelease --latest=false
+          if [[ "$GITHUB_REF_NAME" == v* ]]; then
+            gh release create "$GITHUB_REF_NAME" \
+              dist/FitLog-debug.apk dist/FitLog-release.apk dist/SHA256SUMS.txt dist/build-info.json \
+              --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "FitLog ${GITHUB_REF_NAME}" \
+              --notes-file dist/release-notes.md --latest
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              dist/FitLog-debug.apk dist/FitLog-release.apk dist/SHA256SUMS.txt dist/build-info.json \
+              --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "FitLog ${GITHUB_REF_NAME}" \
+              --notes-file dist/release-notes.md --prerelease --latest=false
+          fi
