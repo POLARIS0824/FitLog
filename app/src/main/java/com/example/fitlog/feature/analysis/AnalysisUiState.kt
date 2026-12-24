@@ -99,6 +99,6 @@ sealed interface ExerciseHistoryLoadState {
 data class ExerciseHistoryUiState(
     val exerciseKey: String = "",
     val selectedMetric: ExerciseHistoryMetric = ExerciseHistoryMetric.WEIGHT,
-    val selectedRange: ExerciseHistoryRange = ExerciseHistoryRange.WEEK,
+    val selectedRange: ExerciseHistoryRange = ExerciseHistoryRange.ALL,
     val loadState: ExerciseHistoryLoadState = ExerciseHistoryLoadState.Loading,
 )

@@ -415,6 +415,7 @@ private fun ExerciseSummaryAndChartCard(
                 ExerciseTrendChart(
                     points = stats.points,
                     metric = selectedMetric,
+                    isAssisted = stats.dominantBasis == com.example.fitlog.core.model.WeightBasis.ASSISTED,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(176.dp),

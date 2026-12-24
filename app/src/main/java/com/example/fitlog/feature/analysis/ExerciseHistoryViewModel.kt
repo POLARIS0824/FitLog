@@ -50,7 +50,7 @@ class ExerciseHistoryViewModel(
     }
 
     private val selectedMetric = MutableStateFlow(ExerciseHistoryMetric.WEIGHT)
-    private val selectedRange = MutableStateFlow(ExerciseHistoryRange.WEEK)
+    private val selectedRange = MutableStateFlow(ExerciseHistoryRange.ALL)
 
     private val retryTrigger = MutableSharedFlow<Unit>(
         extraBufferCapacity = 1,

@@ -47,6 +47,7 @@ fun ExerciseTrendChart(
     points: List<ExerciseHistoryPoint>,
     metric: ExerciseHistoryMetric,
     modifier: Modifier = Modifier,
+    isAssisted: Boolean = false,
 ) {
     val colors = FitLogTokens.colors
     val scheme = MaterialTheme.colorScheme
@@ -83,12 +84,20 @@ fun ExerciseTrendChart(
         }
     }
 
-    val peakIndex = remember(points, values) {
-        points.indices.maxWithOrNull(
-            compareBy<Int> { values[it] }
-                .thenBy { if (points[it].isPr) 1 else 0 }
-                .thenBy { it },
-        ) ?: 0
+    val peakIndex = remember(points, values, metric, isAssisted) {
+        if (metric == ExerciseHistoryMetric.WEIGHT && isAssisted) {
+            points.indices.maxWithOrNull(
+                compareByDescending<Int> { values[it] }
+                    .thenBy { if (points[it].isPr) 1 else 0 }
+                    .thenBy { it },
+            ) ?: 0
+        } else {
+            points.indices.maxWithOrNull(
+                compareBy<Int> { values[it] }
+                    .thenBy { if (points[it].isPr) 1 else 0 }
+                    .thenBy { it },
+            ) ?: 0
+        }
     }
 
     val yAxisTicks = remember(values, metric) {
