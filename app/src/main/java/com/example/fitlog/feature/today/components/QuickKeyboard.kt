@@ -317,11 +317,12 @@ private fun ParameterSelectorRow(
     val colors = FitLogTokens.colors
     val haptic = LocalHapticFeedback.current
 
+    val isAssisted = (activeGroup.load as? Load.Weighted)?.basis == com.example.fitlog.core.model.WeightBasis.ASSISTED
     val weightLabel = stringResource(
-        if (activeLoadMode == WeightMode.BODYWEIGHT) {
-            R.string.exercise_added_weight_label
-        } else {
-            R.string.exercise_weight_label
+        when {
+            isAssisted -> R.string.exercise_load_assisted
+            activeLoadMode == WeightMode.BODYWEIGHT -> R.string.exercise_added_weight_label
+            else -> R.string.exercise_weight_label
         },
     )
     val unitSuffix = stringResource(
@@ -335,7 +336,7 @@ private fun ParameterSelectorRow(
     } else {
         activeGroup.formatField(EntryField.WEIGHT)
     }
-    val weightValueText = if (activeLoadMode == WeightMode.BODYWEIGHT) {
+    val weightValueText = if (!isAssisted && activeLoadMode == WeightMode.BODYWEIGHT) {
         val numeric = rawWeightNumber.toDoubleOrNull() ?: 0.0
         if (numeric > 0.0) {
             stringResource(R.string.exercise_field_added_weight_value, rawWeightNumber, unitSuffix)

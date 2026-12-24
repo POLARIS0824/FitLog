@@ -516,9 +516,14 @@ class TodayViewModel(
                     overlay = TodayOverlay.FocusPicker,
                 )
             }
-            val candidate = state.suggestedExercises.firstOrNull { def ->
+            val pool = if (state.activeTemplate == null) {
+                state.suggestedExercises.ifEmpty { state.catalog }
+            } else {
+                state.suggestedExercises
+            }
+            val candidate = pool.firstOrNull { def ->
                 state.draft.exercises.none { it.exerciseId == def.id }
-            } ?: state.suggestedExercises.firstOrNull()
+            } ?: pool.firstOrNull()
             if (candidate == null) {
                 val (nextExercises, didMerge) = mergeActiveExerciseIfNeeded(state)
                 if (didMerge) merged = true
@@ -734,8 +739,7 @@ class TodayViewModel(
         _uiState.update { state ->
             val editor = state.activeEditor ?: return@update state
             val entry = state.activeExercise ?: return@update state
-            val targetMode = WeightMode.fromBasis(definition.defaultBasis)
-            val updatedGroups = entry.groups.map { it.withLoadMode(targetMode, defaultWeightUnit) }
+            val updatedGroups = entry.groups.map { it.withDefaultBasis(definition.defaultBasis, defaultWeightUnit) }
             val updated = entry.copy(
                 exerciseId = definition.id,
                 canonicalName = definition.canonicalName,
@@ -801,7 +805,14 @@ class TodayViewModel(
             val base = if (input is FieldInput.Pristine || current == "0") "" else current
             val candidate = base + digit
             val maxLen = if (field == EntryField.WEIGHT) 6 else 3
-            val next = if (candidate.length > maxLen) current else candidate
+            val rawNext = if (candidate.length > maxLen) current else candidate
+            val next = when (field) {
+                EntryField.SETS -> {
+                    val parsed = rawNext.toIntOrNull()
+                    if (parsed != null && parsed > 99) "99" else rawNext
+                }
+                else -> rawNext
+            }
             FieldInput.Editing(next)
         }
     }

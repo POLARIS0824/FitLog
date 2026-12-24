@@ -30,6 +30,33 @@ internal fun ExerciseDefinition.toDefaultEntry(
     )
 }
 
+internal fun SetGroup.withDefaultBasis(
+    basis: WeightBasis,
+    defaultUnit: WeightUnit = WeightUnit.KG,
+): SetGroup {
+    val unit = (load as? Load.Weighted)?.unit ?: defaultUnit
+    val amount = load.weightAmount()
+    val nextLoad = when (basis) {
+        WeightBasis.TOTAL -> Load.Weighted(
+            amount = if (amount > 0.0) amount else 40.0,
+            unit = unit,
+            basis = WeightBasis.TOTAL,
+        )
+        WeightBasis.PER_SIDE -> Load.Weighted(
+            amount = if (amount > 0.0) amount else 15.0,
+            unit = unit,
+            basis = WeightBasis.PER_SIDE,
+        )
+        WeightBasis.ASSISTED -> Load.Weighted(
+            amount = if (amount > 0.0) amount else 15.0,
+            unit = unit,
+            basis = WeightBasis.ASSISTED,
+        )
+        WeightBasis.BODYWEIGHT, WeightBasis.ADDED -> Load.Bodyweight
+    }
+    return copy(load = nextLoad)
+}
+
 internal fun SetGroup.withLoadMode(
     mode: WeightMode,
     defaultUnit: WeightUnit = WeightUnit.KG,
@@ -67,7 +94,7 @@ internal fun SetGroup.withFieldBuffer(
     }
     EntryField.SETS -> {
         val parsed = (buffer.toIntOrNull() ?: 1).coerceIn(1, 99)
-        copy(sets = parsed)
+        copy(sets = parsed, reps = reps.resizedForSets(parsed))
     }
 }
 
@@ -90,7 +117,22 @@ internal fun SetGroup.stepped(
         copy(reps = RepsSpec.Uniform(nextReps))
     }
     EntryField.SETS -> {
-        copy(sets = (sets + direction).coerceIn(1, 99))
+        val nextSets = (sets + direction).coerceIn(1, 99)
+        copy(sets = nextSets, reps = reps.resizedForSets(nextSets))
+    }
+}
+
+private fun RepsSpec.resizedForSets(newSets: Int): RepsSpec = when (this) {
+    is RepsSpec.Uniform -> this
+    is RepsSpec.PerSet -> {
+        val target = newSets.coerceAtLeast(1)
+        val fill = counts.lastOrNull() ?: 10
+        val nextCounts = when {
+            counts.size == target -> counts
+            counts.size > target -> counts.take(target)
+            else -> counts + List(target - counts.size) { fill }
+        }
+        RepsSpec.PerSet(nextCounts)
     }
 }
 
