@@ -147,6 +147,40 @@ class OnboardingViewModelTest {
         assertEquals(listOf(keepFirst.id, addLater.id), savedTemplates.map { it.id })
     }
 
+    @Test
+    fun startedWithReadyVault_atSelectTemplates_canGoBackToVaultConnect() {
+        val vm = OnboardingViewModel(vaults, catalogStore, templateStore)
+        assertEquals(OnboardingStep.SelectTemplates, vm.uiState.value.step)
+        assertTrue(vm.uiState.value.startedWithReadyVault)
+        assertTrue(vm.uiState.value.canGoBack)
+
+        vm.previousStep()
+        assertEquals(OnboardingStep.VaultConnect, vm.uiState.value.step)
+    }
+
+    @Test
+    fun onFolderPicked_withDifferentFolderWhenConnected_resetsIsVaultConnected() {
+        val otherDir = File(
+            Environment.getExternalStorageDirectory(),
+            "fitlog_onboarding_other_${UUID.randomUUID()}",
+        ).apply { mkdirs() }
+        try {
+            val vm = OnboardingViewModel(
+                vaults = vaults,
+                catalogStore = catalogStore,
+                templateStore = templateStore,
+                storage = VaultStorageAccess(app),
+            )
+            assertTrue(vm.uiState.value.isVaultConnected)
+
+            vm.onFolderPicked(otherDir)
+
+            assertFalse(vm.uiState.value.isVaultConnected)
+        } finally {
+            otherDir.deleteRecursively()
+        }
+    }
+
     private suspend fun waitUntil(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {

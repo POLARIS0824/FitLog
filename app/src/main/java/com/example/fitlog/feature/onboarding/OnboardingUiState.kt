@@ -106,11 +106,7 @@ data class OnboardingUiState(
         get() = (vaultHasExistingTemplates || selectedIds.isNotEmpty()) && !isSaving
 
     val canGoBack: Boolean
-        get() = when (step) {
-            OnboardingStep.Welcome -> false
-            OnboardingStep.SelectTemplates -> !startedWithReadyVault
-            else -> true
-        }
+        get() = step != OnboardingStep.Welcome
 
     val selectedTemplatesInOrder: List<TrainingTemplate>
         get() = presets.filter { it.id in selectedIds }

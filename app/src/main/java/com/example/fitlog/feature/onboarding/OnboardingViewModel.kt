@@ -166,10 +166,7 @@ class OnboardingViewModel(
             OnboardingStep.KeyboardDemo -> OnboardingStep.Welcome
             OnboardingStep.MarkdownPreview -> OnboardingStep.KeyboardDemo
             OnboardingStep.VaultConnect -> OnboardingStep.MarkdownPreview
-            OnboardingStep.SelectTemplates -> {
-                if (current.startedWithReadyVault) return
-                OnboardingStep.VaultConnect
-            }
+            OnboardingStep.SelectTemplates -> OnboardingStep.VaultConnect
             OnboardingStep.ConfirmExercises -> OnboardingStep.SelectTemplates
             OnboardingStep.Preferences -> {
                 if (current.vaultHasExistingTemplates) {
@@ -299,10 +296,15 @@ class OnboardingViewModel(
     fun onFolderPicked(directory: File) {
         targetDirectory = directory
         val displayPath = storage?.relativeDisplayPath(directory) ?: directory.path
+        val currentReadyPath = (vaults.status.value as? VaultStatus.Ready)?.vault?.rootPath
+        val pickedCanonical = runCatching { directory.canonicalPath }.getOrDefault(directory.path)
+        val sameAsConnected = currentReadyPath != null && pickedCanonical == currentReadyPath
         _uiState.update {
             it.copy(
                 targetDisplayPath = displayPath,
                 hasStoragePermission = storage?.hasAccess() == true,
+                isVaultConnected = it.isVaultConnected && sameAsConnected,
+                vaultHasExistingTemplates = it.vaultHasExistingTemplates && sameAsConnected,
                 vaultError = null,
             )
         }
@@ -525,7 +527,11 @@ class OnboardingViewModel(
     }
 
     private fun VaultProblem.toSetupError(): VaultSetupError = when (this) {
-        VaultProblem.NoPermission -> VaultSetupError.PERMISSION_STORAGE
+        VaultProblem.NoPermission -> if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            VaultSetupError.PERMISSION_ALL_FILES
+        } else {
+            VaultSetupError.PERMISSION_STORAGE
+        }
         VaultProblem.NotMounted -> VaultSetupError.NOT_MOUNTED
         VaultProblem.Missing -> VaultSetupError.MISSING
         VaultProblem.NotReadWritable -> VaultSetupError.NOT_READ_WRITABLE

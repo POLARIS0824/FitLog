@@ -57,6 +57,7 @@ fun FitLogTextField(
     placeholder: String,
     modifier: Modifier = Modifier,
     imeAction: ImeAction = ImeAction.Done,
+    keyboardType: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
     onDone: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
@@ -69,6 +70,7 @@ fun FitLogTextField(
             state = state,
             placeholder = placeholder,
             imeAction = imeAction,
+            keyboardType = keyboardType,
             onDone = onDone,
             leading = leading,
             trailing = trailing,
@@ -82,6 +84,7 @@ fun FitLogInlineTextField(
     placeholder: String,
     modifier: Modifier = Modifier,
     imeAction: ImeAction = ImeAction.Done,
+    keyboardType: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
     onDone: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
@@ -94,7 +97,10 @@ fun FitLogInlineTextField(
         lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink),
         cursorBrush = SolidColor(colors.primary),
-        keyboardOptions = KeyboardOptions(imeAction = imeAction),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = keyboardType,
+            imeAction = imeAction,
+        ),
         onKeyboardAction = { performDefaultAction ->
             if (onDone != null) {
                 onDone()

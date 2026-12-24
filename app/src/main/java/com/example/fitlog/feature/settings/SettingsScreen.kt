@@ -216,9 +216,15 @@ fun SettingsScreen(
                     horizontalMargin = horizontalMargin,
                     modifier = Modifier.padding(top = 8.dp),
                 ) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val versionName = remember(context) {
+                        runCatching {
+                            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                        }.getOrNull().orEmpty().ifBlank { "2.0" }
+                    }
                     SettingsInfoRow(
                         title = stringResource(R.string.settings_version_title),
-                        value = "2.0",
+                        value = versionName,
                         tabularValue = true,
                     )
                     FitLogDivider()
@@ -536,6 +542,7 @@ private fun SettingsWeeklyTargetSheet(
                 AnalysisPreferences.MIN_WEEKLY_TARGET_SETS,
                 AnalysisPreferences.MAX_WEEKLY_TARGET_SETS,
             ),
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
             onDone = {
                 parsed?.takeIf {
                     it in AnalysisPreferences.MIN_WEEKLY_TARGET_SETS..AnalysisPreferences.MAX_WEEKLY_TARGET_SETS

@@ -33,6 +33,14 @@ class VaultStorageAccess(context: Context) {
             ?.takeIf { it.isStrictlyInside(root) }
     }
 
+    fun isOutsidePrimaryStorage(uri: Uri): Boolean {
+        if (uri.authority != EXTERNAL_STORAGE_AUTHORITY) return false
+        val documentId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: return false
+        val volume = documentId.substringBefore(':')
+        val relativePath = documentId.substringAfter(':', "")
+        return !volume.equals(PRIMARY_VOLUME, ignoreCase = true) || relativePath.isBlank()
+    }
+
     fun problemWith(directory: File): VaultProblem? {
         if (!hasAccess()) return VaultProblem.NoPermission
         val root = storageRoot() ?: return VaultProblem.NotMounted

@@ -27,7 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -65,14 +65,15 @@ fun VaultSetupRoute(
     storage: VaultStorageAccess,
     onConnected: () -> Unit,
     onBack: (() -> Unit)? = null,
+    canCompleteNavigation: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val chooseFolder = rememberVaultFolderChooser(storage, viewModel::onFolderPicked, viewModel::showError)
     val currentOnConnected by rememberUpdatedState(onConnected)
 
-    if (uiState.connected) {
-        SideEffect(Unit) {
+    LaunchedEffect(uiState.connected, canCompleteNavigation) {
+        if (uiState.connected && canCompleteNavigation) {
             currentOnConnected()
         }
     }

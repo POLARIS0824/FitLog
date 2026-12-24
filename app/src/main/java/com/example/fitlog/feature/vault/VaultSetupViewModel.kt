@@ -129,7 +129,11 @@ class VaultSetupViewModel(private val vaults: VaultRepository) : ViewModel() {
     }
 
     private fun VaultProblem.toSetupError(): VaultSetupError = when (this) {
-        VaultProblem.NoPermission -> VaultSetupError.PERMISSION_STORAGE
+        VaultProblem.NoPermission -> if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            VaultSetupError.PERMISSION_ALL_FILES
+        } else {
+            VaultSetupError.PERMISSION_STORAGE
+        }
         VaultProblem.NotMounted -> VaultSetupError.NOT_MOUNTED
         VaultProblem.Missing -> VaultSetupError.MISSING
         VaultProblem.NotReadWritable -> VaultSetupError.NOT_READ_WRITABLE
@@ -143,6 +147,18 @@ class VaultSetupViewModel(private val vaults: VaultRepository) : ViewModel() {
     }
 }
 
+private fun VaultProblem.toUnavailableSetupError(): VaultSetupError = when (this) {
+    VaultProblem.NoPermission -> if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+        VaultSetupError.PERMISSION_ALL_FILES
+    } else {
+        VaultSetupError.PERMISSION_STORAGE
+    }
+    VaultProblem.NotMounted -> VaultSetupError.NOT_MOUNTED
+    VaultProblem.Missing -> VaultSetupError.MISSING
+    VaultProblem.NotReadWritable -> VaultSetupError.NOT_READ_WRITABLE
+    VaultProblem.OutsidePrimaryStorage -> VaultSetupError.OUTSIDE_PRIMARY_STORAGE
+}
+
 private fun toUiState(status: VaultStatus, local: LocalState): VaultSetupUiState {
     val selected = when (val selection = local.selection) {
         is Selection.Pending -> selection.directory
@@ -150,13 +166,14 @@ private fun toUiState(status: VaultStatus, local: LocalState): VaultSetupUiState
         Selection.None -> null
     }
     val ready = (status as? VaultStatus.Ready)?.vault
+    val unavailable = status as? VaultStatus.Unavailable
     return VaultSetupUiState(
         isInitializing = status is VaultStatus.Checking,
-        currentFolderName = ready?.name,
+        currentFolderName = ready?.name ?: unavailable?.vault?.name,
         selectedFolderName = selected?.name,
         isBusy = local.selection is Selection.Connecting,
         error = local.error
-            ?: VaultSetupError.UNAVAILABLE.takeIf { selected == null && status is VaultStatus.Unavailable },
+            ?: unavailable?.takeIf { selected == null }?.problem?.toUnavailableSetupError(),
         connected = local.connectedPath != null && ready?.rootPath == local.connectedPath,
     )
 }

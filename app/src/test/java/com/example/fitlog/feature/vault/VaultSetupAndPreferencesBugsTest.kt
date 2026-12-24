@@ -85,6 +85,51 @@ class VaultSetupAndPreferencesBugsTest {
         }
     }
 
+    @Test
+    fun vaultSetup_whenVaultUnavailableDueToMissing_preservesFolderNameAndMapsMissingError() = runBlocking {
+        val vm = VaultSetupViewModel(vaults)
+        val collector = launch { vm.uiState.collect {} }
+        try {
+            vm.onFolderPicked(vaultDirA)
+            vm.confirm()
+            waitUntil { vm.uiState.value.connected }
+
+            vaultDirA.deleteRecursively()
+            vaults.refresh()
+            waitUntil { vaults.status.value is VaultStatus.Unavailable }
+            waitUntil { vm.uiState.value.error != null }
+
+            assertEquals(vaultDirA.name, vm.uiState.value.currentFolderName)
+            assertEquals(VaultSetupError.MISSING, vm.uiState.value.error)
+        } finally {
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun vaultSetup_whenVaultUnavailableDueToNoPermission_preservesFolderNameAndMapsPermissionError() = runBlocking {
+        val vm = VaultSetupViewModel(vaults)
+        val collector = launch { vm.uiState.collect {} }
+        try {
+            vm.onFolderPicked(vaultDirA)
+            vm.confirm()
+            waitUntil { vm.uiState.value.connected }
+
+            shadowOf(app).denyPermissions(
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            )
+            vaults.refresh()
+            waitUntil { vaults.status.value is VaultStatus.Unavailable }
+            waitUntil { vm.uiState.value.error != null }
+
+            assertEquals(vaultDirA.name, vm.uiState.value.currentFolderName)
+            assertEquals(VaultSetupError.PERMISSION_STORAGE, vm.uiState.value.error)
+        } finally {
+            collector.cancel()
+        }
+    }
+
     private suspend fun waitUntil(timeoutMs: Long = 3_000L, predicate: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {

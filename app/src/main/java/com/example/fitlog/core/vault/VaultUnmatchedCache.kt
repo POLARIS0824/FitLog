@@ -49,6 +49,11 @@ class VaultUnmatchedCache(
         return _invalidations.filter { it == key }.map { }
     }
 
+    fun observe(vault: Vault): Flow<VaultUnmatchedReport?> {
+        val key = canonicalVaultKey(vault)
+        return reports.map { it[key] }
+    }
+
     fun get(vault: Vault): VaultUnmatchedReport? = reports.value[canonicalVaultKey(vault)]
 
     fun put(vault: Vault, report: VaultUnmatchedReport) {

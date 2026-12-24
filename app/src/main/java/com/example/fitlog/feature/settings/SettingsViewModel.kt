@@ -59,9 +59,8 @@ class SettingsViewModel(
                 combine(
                     templateStore.observe(ready).catch { emit(emptyList()) },
                     catalogStore.observe(ready).catch { emit(emptyList()) },
-                    unmatchedCache.observeInvalidations(ready).onStart { emit(Unit) },
-                ) { templates, catalog, _ ->
-                    val report = unmatchedCache.get(ready)
+                    unmatchedCache.observe(ready),
+                ) { templates, catalog, report ->
                     val unmatched = (report?.unmatchedExercises?.size ?: 0) + (report?.unmatchedFocusTags?.size ?: 0)
                     VaultMeta(
                         vaultName = ready.name,
