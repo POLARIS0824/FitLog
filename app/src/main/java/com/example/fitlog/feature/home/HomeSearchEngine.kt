@@ -93,9 +93,18 @@ internal fun searchHomeDiaries(
     query: String,
     today: LocalDate,
     formatter: HomeSearchLocaleFormatter,
+    catalog: List<com.example.fitlog.core.model.ExerciseDefinition> = emptyList(),
 ): List<HomeSearchResultItem> {
     val trimmed = query.trim()
     if (trimmed.isEmpty() || records.isEmpty()) return emptyList()
+
+    val catalogByKey = HashMap<String, com.example.fitlog.core.model.ExerciseDefinition>(catalog.size * 2)
+    for (definition in catalog) {
+        catalogByKey[com.example.fitlog.core.model.normalizeLookupKey(definition.canonicalName)] = definition
+        for (alias in definition.aliases) {
+            catalogByKey.putIfAbsent(com.example.fitlog.core.model.normalizeLookupKey(alias), definition)
+        }
+    }
 
     val results = ArrayList<HomeSearchResultItem>()
     for (record in records.asReversed()) {
@@ -113,15 +122,29 @@ internal fun searchHomeDiaries(
         )
 
         val matchedExercises = record.exercises.mapNotNull { exercise ->
-            val ranges = findHighlightRanges(exercise.rawName, trimmed)
-            if (ranges.isEmpty()) {
-                null
-            } else {
+            val directRanges = findHighlightRanges(exercise.rawName, trimmed)
+            if (directRanges.isNotEmpty()) {
                 HomeSearchExerciseRow(
                     name = exercise.rawName,
-                    nameHighlights = ranges,
+                    nameHighlights = directRanges,
                     groups = exercise.groups,
                 )
+            } else {
+                val definition = catalogByKey[com.example.fitlog.core.model.normalizeLookupKey(exercise.rawName)]
+                val matchedCanonical = definition != null && (
+                    findHighlightRanges(definition.canonicalName, trimmed).isNotEmpty() ||
+                        definition.aliases.any { findHighlightRanges(it, trimmed).isNotEmpty() }
+                    )
+                if (matchedCanonical) {
+                    val displayName = definition.canonicalName
+                    HomeSearchExerciseRow(
+                        name = displayName,
+                        nameHighlights = findHighlightRanges(displayName, trimmed),
+                        groups = exercise.groups,
+                    )
+                } else {
+                    null
+                }
             }
         }
 

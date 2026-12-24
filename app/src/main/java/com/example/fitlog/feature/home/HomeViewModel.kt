@@ -47,6 +47,7 @@ class HomeViewModel(
     private val trainingTemplateStore: TrainingTemplateStore,
     private val workoutIndex: VaultWorkoutIndex,
     private val resources: Resources,
+    private val exerciseCatalog: com.example.fitlog.core.vault.ExerciseCatalogStore? = null,
     private val todayProvider: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
     private sealed interface SessionUpdate {
@@ -103,7 +104,10 @@ class HomeViewModel(
                         }
                         is SessionUpdate.Ready -> {
                             _uiState.update {
-                                it.copy(loadState = HomeLoadState.Ready(update.sections))
+                                it.copy(
+                                    loadState = HomeLoadState.Ready(update.sections),
+                                    error = null,
+                                )
                             }
                         }
                         is SessionUpdate.LoadError -> {
@@ -145,6 +149,12 @@ class HomeViewModel(
             HomeAction.OpenSearch -> {
                 searchExpanded.value = true
                 _uiState.update { it.copy(isSearchExpanded = true) }
+                val readyVault = (vaults.status.value as? VaultStatus.Ready)?.vault
+                if (readyVault != null) {
+                    viewModelScope.launch {
+                        runCatching { workoutIndex.refreshIfChanged(readyVault) }
+                    }
+                }
             }
             HomeAction.CloseSearch -> {
                 searchExpanded.value = false
@@ -184,7 +194,7 @@ class HomeViewModel(
             refreshTrigger.tryEmit(Unit)
         }
         val readyVault = (vaults.status.value as? VaultStatus.Ready)?.vault
-        if (readyVault != null && searchExpanded.value) {
+        if (readyVault != null) {
             viewModelScope.launch {
                 runCatching { workoutIndex.refreshIfChanged(readyVault) }
             }
@@ -199,11 +209,17 @@ class HomeViewModel(
                 if (cause is CancellationException || cause !is Exception) throw cause
                 emit(emptyList())
             }
+        val catalogFlow: Flow<List<com.example.fitlog.core.model.ExerciseDefinition>> =
+            exerciseCatalog?.observe(vault)?.catch { cause ->
+                if (cause is CancellationException || cause !is Exception) throw cause
+                emit(emptyList())
+            } ?: flowOf(emptyList())
         return combine(
             recordsFlow,
             observeTemplatesSafely(vault),
+            catalogFlow,
             searchQuery,
-        ) { records, templates, query ->
+        ) { records, templates, catalog, query ->
             if (query.isBlank()) {
                 emptyList()
             } else {
@@ -213,6 +229,7 @@ class HomeViewModel(
                     query = query,
                     today = todayProvider(),
                     formatter = formatter,
+                    catalog = catalog,
                 )
             }
         }.flowOn(Dispatchers.Default)
@@ -285,6 +302,7 @@ class HomeViewModel(
             trainingTemplateStore: TrainingTemplateStore,
             workoutIndex: VaultWorkoutIndex,
             resources: Resources,
+            exerciseCatalog: com.example.fitlog.core.vault.ExerciseCatalogStore? = null,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 HomeViewModel(
@@ -293,6 +311,7 @@ class HomeViewModel(
                     trainingTemplateStore = trainingTemplateStore,
                     workoutIndex = workoutIndex,
                     resources = resources,
+                    exerciseCatalog = exerciseCatalog,
                 )
             }
         }

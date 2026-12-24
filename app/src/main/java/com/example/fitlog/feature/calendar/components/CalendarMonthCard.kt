@@ -186,12 +186,13 @@ private fun CalendarMonthPage(
     val colors = FitLogTokens.colors
     val primaryColor = colors.primary
     val primarySoftColor = colors.primarySoft
+    val recordedSoftColor = colors.stone
     val glideSpec = FitLogMotion.t2FloatSpec()
     val selectedPosition = remember(month.weeks, month.selectedDay) {
         val selectedDate = month.selectedDay?.date ?: return@remember null
         month.weeks.forEachIndexed { rowIndex, week ->
             week.forEachIndexed { colIndex, day ->
-                if (day != null && day.isTrainingDay && day.date == selectedDate) {
+                if (day != null && day.hasRecord && day.date == selectedDate) {
                     return@remember rowIndex to colIndex
                 }
             }
@@ -240,10 +241,15 @@ private fun CalendarMonthPage(
 
                 month.weeks.forEachIndexed { rowIndex, week ->
                     week.forEachIndexed { colIndex, day ->
-                        if (day?.isTrainingDay == true) {
+                        val bgColor = when {
+                            day?.isTrainingDay == true -> primarySoftColor
+                            day?.hasRecord == true -> recordedSoftColor
+                            else -> null
+                        }
+                        if (bgColor != null) {
                             val visualCol = if (isRtl) CalendarColumns - 1 - colIndex else colIndex
                             drawCircle(
-                                color = primarySoftColor,
+                                color = bgColor,
                                 radius = circleRadius,
                                 center = Offset(
                                     x = (visualCol + 0.5f) * colWidth,
@@ -273,7 +279,7 @@ private fun CalendarMonthPage(
                 week.forEach { day ->
                     CalendarDayCell(
                         day = day,
-                        isSelected = day != null && day.isTrainingDay &&
+                        isSelected = day != null && day.hasRecord &&
                             day.date == month.selectedDay?.date,
                         onSelectDay = onSelectDay,
                         onTapEmptyDay = onTapEmptyDay,
@@ -295,8 +301,9 @@ private fun CalendarDayCell(
 ) {
     val colors = FitLogTokens.colors
     val isTrainingDay = day?.isTrainingDay == true
+    val hasRecord = day?.hasRecord == true
     val canBackfill = day != null && !day.hasRecord && !day.isFuture
-    val selected = isTrainingDay && isSelected
+    val selected = hasRecord && isSelected
     val description = when {
         day == null -> null
         day.isTrainingDay -> stringResource(
@@ -314,13 +321,13 @@ private fun CalendarDayCell(
         else -> formatDisplayDate(day.date)
     }
 
-    val interactionSource = if (isTrainingDay || canBackfill) {
+    val interactionSource = if (hasRecord || canBackfill) {
         remember { MutableInteractionSource() }
     } else {
         null
     }
     val interactionModifier = when {
-        day != null && isTrainingDay && interactionSource != null -> Modifier.selectable(
+        day != null && hasRecord && interactionSource != null -> Modifier.selectable(
             selected = selected,
             interactionSource = interactionSource,
             indication = null,

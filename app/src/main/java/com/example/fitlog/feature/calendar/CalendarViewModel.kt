@@ -149,7 +149,7 @@ class CalendarViewModel(
     private fun handleSessionEvent(event: SessionEvent) {
         when (event) {
             SessionEvent.Checking -> {
-                resetSession()
+                resetSession(clearNavigationMemory = true)
                 _uiState.update {
                     it.copy(
                         loadState = CalendarLoadState.Loading,
@@ -158,7 +158,8 @@ class CalendarViewModel(
                 }
             }
             SessionEvent.Loading -> {
-                resetSession()
+                rememberNavigationState()
+                resetSession(clearNavigationMemory = false)
                 _uiState.update {
                     it.copy(
                         loadState = CalendarLoadState.Loading,
@@ -168,7 +169,7 @@ class CalendarViewModel(
                 }
             }
             SessionEvent.Empty -> {
-                resetSession()
+                resetSession(clearNavigationMemory = true)
                 val today = todayProvider()
                 val pages = buildCalendarMonthPages(
                     summaries = emptyList(),
@@ -187,23 +188,32 @@ class CalendarViewModel(
             }
             is SessionEvent.Loaded -> {
                 val previous = sessionData.value
-                val isNewSession = previous?.vault?.id != event.data.vault.id
+                val sameAsRememberedVault = lastViewedVaultId == event.data.vault.id
+                val isNewSession = if (previous != null) {
+                    previous.vault.id != event.data.vault.id
+                } else {
+                    !sameAsRememberedVault
+                }
                 sessionData.value = event.data
                 sessionActive = true
+                lastViewedVaultId = event.data.vault.id
                 val pages = buildCalendarMonthPages(
                     summaries = event.data.summaries,
                     today = todayProvider(),
                 )
                 val previousMonth = currentMonth()?.takeIf { pages.range.contains(it.yearMonth) }
-                val targetYearMonth = if (isNewSession || previousMonth == null) {
-                    YearMonth.from(pages.today)
-                } else {
-                    previousMonth.yearMonth
+                val rememberedMonth = lastViewedYearMonth?.takeIf { sameAsRememberedVault && pages.range.contains(it) }
+                val targetYearMonth = when {
+                    isNewSession -> YearMonth.from(pages.today)
+                    previousMonth != null -> previousMonth.yearMonth
+                    rememberedMonth != null -> rememberedMonth
+                    else -> YearMonth.from(pages.today)
                 }
-                val preferredDate = if (isNewSession) {
-                    null
-                } else {
-                    previousMonth?.selectedDay?.date
+                val preferredDate = when {
+                    isNewSession -> null
+                    previousMonth != null -> previousMonth.selectedDay?.date
+                    sameAsRememberedVault -> lastSelectedDate
+                    else -> null
                 }
                 publishMonth(
                     data = event.data,
@@ -214,7 +224,7 @@ class CalendarViewModel(
                 )
             }
             is SessionEvent.LoadFailed -> {
-                resetSession()
+                resetSession(clearNavigationMemory = false)
                 _uiState.update {
                     it.copy(
                         loadState = CalendarLoadState.Error(event.error),
@@ -223,18 +233,35 @@ class CalendarViewModel(
                 }
             }
             is SessionEvent.RefreshFailed -> {
+                rememberNavigationState()
                 sessionActive = false
                 _uiState.update { it.copy(error = event.error) }
             }
         }
     }
 
-    private fun resetSession() {
+    private var lastViewedVaultId: com.example.fitlog.core.model.VaultId? = null
+    private var lastViewedYearMonth: YearMonth? = null
+    private var lastSelectedDate: DiaryDate? = null
+
+    private fun rememberNavigationState() {
+        val month = currentMonth() ?: return
+        lastViewedYearMonth = month.yearMonth
+        lastSelectedDate = month.selectedDay?.date
+        sessionData.value?.vault?.id?.let { lastViewedVaultId = it }
+    }
+
+    private fun resetSession(clearNavigationMemory: Boolean = false) {
         previewJob?.cancel()
         sessionData.value = null
         sessionActive = false
         lastPreviewDate = null
         lastPreviewRevision = -1L
+        if (clearNavigationMemory) {
+            lastViewedVaultId = null
+            lastViewedYearMonth = null
+            lastSelectedDate = null
+        }
     }
 
     private fun selectDay(date: DiaryDate) {

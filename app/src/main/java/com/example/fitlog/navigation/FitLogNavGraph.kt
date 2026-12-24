@@ -157,6 +157,7 @@ fun FitLogNavGraph(
             trainingTemplateStore = app.trainingTemplates,
             workoutIndex = app.workoutIndex,
             resources = app.resources,
+            exerciseCatalog = app.exerciseCatalog,
         ),
     )
     val analysisViewModel: AnalysisViewModel = viewModel(
@@ -283,6 +284,7 @@ fun FitLogNavGraph(
                         }
                     },
                     onBack = if (backStack.size > 1) onBack else null,
+                    canCompleteNavigation = hasSavedTemplates != null,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
